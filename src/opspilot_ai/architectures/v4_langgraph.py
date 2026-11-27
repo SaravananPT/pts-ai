@@ -1,0 +1,272 @@
+"""V4 — stateful, parallel multi-agent orchestration with LangGraph.
+
+A ``StateGraph`` wires specialists into a graph rather than a line:
+
+    supervisor ──▶ telemetry_agent ─┐
+               └─▶ dependency_agent ─┴─▶ root_cause ──▶ critic ──▶ END
+                                                    ▲            │
+                                                    └────────────┘  (re-investigate
+                                                        if the critique rejects it,
+                                                        bounded by max_iterations)
+
+What this architecture demonstrates that V1-V3 cannot:
+- **Parallel execution:** telemetry_agent and dependency_agent run concurrently
+  (fan-out), their evidence merged via reducers (fan-in).
+- **Shared state** across agents (``_State`` with ``operator.add`` reducers).
+- **Reflection / self-correction:** a critic validates the hypothesis and can
+  send the graph back for another pass — a bounded loop, not an open one.
+
+The cost is more LLM calls and orchestration overhead; the benchmark measures
+whether parallel investigation + critique pays off on harder incidents.
+"""
+
+from __future__ import annotations
+
+import operator
+import time
+from typing import Annotated, Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+
+from opspilot_ai.architectures.base import Architecture, TelemetrySource
+from opspilot_ai.architectures.langchain_model import estimate_cost, structured_call
+from opspilot_ai.architectures.v2_single_agent import _normalize_fault
+from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
+from opspilot_ai.tools.topology import Topology
+
+
+class _TelemetryFindings(BaseModel):
+    summary: str = Field(description="Summary of metric anomalies across services.")
+    suspect_services: list[str] = Field(default_factory=list)
+
+
+class _DependencyFindings(BaseModel):
+    analysis: str = Field(description="Cause-vs-symptom analysis along the dependency chain.")
+    likely_origin: str = Field(description="The service most likely to be the origin.")
+
+
+class _RootCause(BaseModel):
+    root_cause_service: str
+    fault_type: str = Field(description="One of: latency, error, cpu, memory, crash.")
+    confidence: float = Field(default=0.7, ge=0.0, le=1.0)
+    rationale: str = ""
+    remediation: str = ""
+
+
+class _Critique(BaseModel):
+    valid: bool = Field(description="Is the hypothesis well-supported by the evidence?")
+    reason: str = ""
+
+
+class _State(TypedDict):
+    incident: Incident
+    metrics_block: str
+    topology_str: str
+    evidence: Annotated[list[Evidence], operator.add]
+    findings: Annotated[list[str], operator.add]
+    llm_calls: Annotated[int, operator.add]
+    tool_calls: Annotated[int, operator.add]
+    in_tokens: Annotated[int, operator.add]
+    out_tokens: Annotated[int, operator.add]
+    hypothesis: dict[str, Any] | None
+    critique: dict[str, Any] | None
+    iterations: int
+
+
+_TELEMETRY_SYS = """You are the telemetry analyst agent. Summarize the metric \
+anomalies and list suspect services. Distinguish cause from symptom. Record via the tool."""
+
+_DEPENDENCY_SYS = """You are the dependency-analysis agent. Using the service \
+topology and metrics, trace failures along the dependency chain and name the likely \
+origin (the deepest service whose problem is not explained by a slow/failing \
+downstream). Record via the tool."""
+
+_RCA_SYS = """You are the root-cause agent. Correlate the specialists' evidence and \
+findings into a single root-cause service and fault_type (latency, error, cpu, memory, \
+crash). Record via the tool."""
+
+_CRITIC_SYS = """You are the critic/validation agent. Decide whether the proposed \
+root-cause hypothesis is well-supported by the collected evidence. If it is unsupported \
+or contradicted, mark it invalid so the team re-investigates. Record via the tool."""
+
+
+class V4LangGraph(Architecture):
+    name = "v4_langgraph"
+
+    def __init__(
+        self,
+        chat_model: Any,
+        telemetry: TelemetrySource,
+        topology: Topology,
+        *,
+        max_iterations: int = 2,
+    ) -> None:
+        self._model = chat_model
+        self._telemetry = telemetry
+        self._topology = topology
+        self._max_iterations = max_iterations
+        self._graph = self._build_graph()
+
+    async def investigate(self, incident: Incident) -> Diagnosis:
+        start = time.perf_counter()
+        metrics_block, evidence, fetches = await self._collect_metrics()
+        initial: _State = {
+            "incident": incident,
+            "metrics_block": metrics_block,
+            "topology_str": self._topology_str(),
+            "evidence": evidence,
+            "findings": [],
+            "llm_calls": 0,
+            "tool_calls": fetches,
+            "in_tokens": 0,
+            "out_tokens": 0,
+            "hypothesis": None,
+            "critique": None,
+            "iterations": 0,
+        }
+        final: _State = await self._graph.ainvoke(initial)
+
+        hyp = final.get("hypothesis") or {}
+        hypotheses: list[Hypothesis] = []
+        remediation: str | None = None
+        if hyp.get("root_cause_service"):
+            hypotheses.append(
+                Hypothesis(
+                    service=str(hyp["root_cause_service"]),
+                    fault_type=_normalize_fault(str(hyp.get("fault_type", ""))),
+                    confidence=float(hyp.get("confidence", 0.7)),
+                    rationale=str(hyp.get("rationale", "")),
+                )
+            )
+            remediation = str(hyp.get("remediation") or "") or None
+
+        return Diagnosis(
+            incident_id=incident.incident_id,
+            architecture=self.name,
+            hypotheses=hypotheses,
+            evidence=final.get("evidence", []),
+            recommended_remediation=remediation,
+            llm_calls=final.get("llm_calls", 0),
+            tool_calls=final.get("tool_calls", 0),
+            tokens=final.get("in_tokens", 0) + final.get("out_tokens", 0),
+            cost_usd=estimate_cost(
+                getattr(self._model, "model", ""),
+                final.get("in_tokens", 0),
+                final.get("out_tokens", 0),
+            ),
+            latency_s=time.perf_counter() - start,
+        )
+
+    # --- graph construction ------------------------------------------------
+    def _build_graph(self) -> Any:
+        # Typed as Any: LangGraph's add_node overloads don't match bound methods.
+        builder: Any = StateGraph(_State)
+        builder.add_node("supervisor", self._supervisor)
+        builder.add_node("telemetry_agent", self._telemetry_agent)
+        builder.add_node("dependency_agent", self._dependency_agent)
+        builder.add_node("root_cause", self._root_cause)
+        builder.add_node("critic", self._critic)
+
+        builder.add_edge(START, "supervisor")
+        # Fan-out: both specialists run in parallel after the supervisor.
+        builder.add_edge("supervisor", "telemetry_agent")
+        builder.add_edge("supervisor", "dependency_agent")
+        # Fan-in: root_cause waits for both specialists.
+        builder.add_edge("telemetry_agent", "root_cause")
+        builder.add_edge("dependency_agent", "root_cause")
+        builder.add_edge("root_cause", "critic")
+        # Reflection: critic ends or sends the team back to re-investigate.
+        builder.add_conditional_edges(
+            "critic", self._route_after_critic, {"retry": "root_cause", "end": END}
+        )
+        return builder.compile()
+
+    # --- nodes -------------------------------------------------------------
+    async def _supervisor(self, _state: _State) -> dict[str, Any]:
+        # Entry/decomposition point; the plan here is the static fan-out below.
+        return {}
+
+    async def _telemetry_agent(self, state: _State) -> dict[str, Any]:
+        args, i, o = await structured_call(
+            self._model,
+            _TELEMETRY_SYS,
+            f"Metrics:\n{state['metrics_block']}",
+            _TelemetryFindings,
+        )
+        finding = (
+            f"[telemetry] {args.get('summary', '')} suspects={args.get('suspect_services', [])}"
+        )
+        return {"findings": [finding], "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+
+    async def _dependency_agent(self, state: _State) -> dict[str, Any]:
+        args, i, o = await structured_call(
+            self._model,
+            _DEPENDENCY_SYS,
+            f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}",
+            _DependencyFindings,
+        )
+        finding = (
+            f"[dependency] {args.get('analysis', '')} likely_origin={args.get('likely_origin', '')}"
+        )
+        return {"findings": [finding], "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+
+    async def _root_cause(self, state: _State) -> dict[str, Any]:
+        prior = ""
+        critique = state.get("critique")
+        if critique:
+            prior = f"\nPrevious attempt was rejected: {critique.get('reason', '')}"
+        args, i, o = await structured_call(
+            self._model,
+            _RCA_SYS,
+            f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}\n\n"
+            f"Specialist findings:\n- " + "\n- ".join(state["findings"]) + prior,
+            _RootCause,
+        )
+        return {"hypothesis": args, "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+
+    async def _critic(self, state: _State) -> dict[str, Any]:
+        args, i, o = await structured_call(
+            self._model,
+            _CRITIC_SYS,
+            "Evidence findings:\n- " + "\n- ".join(state["findings"]) + "\n\n"
+            f"Proposed hypothesis: {state.get('hypothesis')}",
+            _Critique,
+        )
+        return {
+            "critique": args,
+            "iterations": state["iterations"] + 1,
+            "llm_calls": 1,
+            "in_tokens": i,
+            "out_tokens": o,
+        }
+
+    def _route_after_critic(self, state: _State) -> str:
+        critique = state.get("critique") or {}
+        valid = bool(critique.get("valid", True))
+        if valid or state["iterations"] >= self._max_iterations:
+            return "end"
+        return "retry"
+
+    # --- helpers -----------------------------------------------------------
+    async def _collect_metrics(self) -> tuple[str, list[Evidence], int]:
+        lines: list[str] = []
+        evidence: list[Evidence] = []
+        fetches = 0
+        for service in self._topology.names():
+            m = await self._telemetry.fetch_metrics(service)
+            fetches += 1
+            line = (
+                f"- {service}: error_rate={m.error_rate:.2f}, avg_latency={m.avg_latency_s:.2f}s, "
+                f"dependency_failures={m.dependency_failures or '{}'}"
+            )
+            lines.append(line)
+            evidence.append(
+                Evidence(source=f"metrics:{service}", observation=line, data=m.model_dump())
+            )
+        return "\n".join(lines), evidence, fetches
+
+    def _topology_str(self) -> str:
+        return "; ".join(
+            f"{s.name}->[{', '.join(s.depends_on) or 'none'}]" for s in self._topology.services
+        )

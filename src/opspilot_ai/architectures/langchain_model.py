@@ -8,8 +8,12 @@ to the provider through LiteLLM, exactly like our own client does.
 from __future__ import annotations
 
 import os
+from typing import Any
 
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.tools import StructuredTool
 from langchain_litellm import ChatLiteLLM
+from pydantic import BaseModel
 
 from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.llm.provider import get_provider_spec, resolve_model
@@ -28,6 +32,31 @@ def build_chat_model(settings: LLMSettings) -> ChatLiteLLM:
         model=resolve_model(settings.provider, settings.model),
         temperature=settings.temperature,
     )
+
+
+async def structured_call(
+    model: Any, system: str, user: str, schema: type[BaseModel]
+) -> tuple[dict[str, Any], int, int]:
+    """Get one structured result from the model via a single bound tool.
+
+    Returns (args, input_tokens, output_tokens). Robust to parallel execution:
+    the result is keyed only by this call's own prompt, not call order.
+    """
+
+    async def _record(**_: Any) -> str:
+        return "ok"
+
+    tool = StructuredTool.from_function(
+        coroutine=_record,
+        name="record",
+        description="Record the structured result for this step.",
+        args_schema=schema,
+    )
+    bound = model.bind_tools([tool])
+    ai = await bound.ainvoke([SystemMessage(content=system), HumanMessage(content=user)])
+    usage: Any = ai.usage_metadata or {}
+    args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
+    return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:

@@ -132,4 +132,34 @@ so there is **no failure trail**; defeats deterministic failure-walking).
 Phase 7 will repeat and report variance); only 3 scenarios so far; costs are
 LiteLLM theoretical list prices (free-tier actual = $0).
 
-_V4 (LangGraph parallel + critic) and more scenarios appended next._
+### Phase 4b — V4 LangGraph added; all four + router (measured 2026-11-27)
+
+V4 = `StateGraph`: supervisor → **parallel** telemetry + dependency agents →
+root-cause → **critic** (bounded re-investigation). Same 3 scenarios.
+
+| Architecture | Accuracy | Avg latency | Total cost | Character |
+|---|---|---|---|---|
+| V1 deterministic | 2/3 (67%) | 66 ms | $0 | fails hard case |
+| V2 single agent | 3/3 (100%) | 3462 ms | $0.0051 | autonomous loop |
+| V3 sequential | 3/3 (100%) | 2375 ms | $0.0025 | fixed 2-step pipeline |
+| V4 LangGraph | 3/3 (100%) | 3861 ms | $0.0047 | parallel + critic |
+| **adaptive router** | 3/3 (100%) | **1225 ms** | **$0.0016** | V1 easy, escalate hard |
+
+**The key finding — "more agents is not automatically better" (measured):**
+V4 is the **most expensive and slowest** of the LLM architectures yet adds **zero
+accuracy** over V2/V3 on these incidents. Its machinery (parallel specialists, a
+critic, bounded re-investigation) only pays off on incidents that are genuinely
+hard enough to need cross-checking and multiple viewpoints — which the current 3
+scenarios are not. This is the disciplined, honest conclusion the project exists
+to produce: **justify complexity with evidence, don't assume it.**
+
+- V3 (fixed pipeline) remains the cheapest/fastest LLM option here.
+- The **adaptive router** still dominates overall: full accuracy at ~⅓ the cost
+  and latency of any always-on LLM architecture.
+
+**Next (Phase 7 rigor):** add multi-fault / ambiguous / incomplete-evidence
+scenarios where V4's critic and parallelism can actually earn their cost, and
+repeat every cell N times to report variance (single runs here).
+
+_All four architectures (V1–V4) + adaptive router are now implemented and
+benchmarked end-to-end against a live Gemini model._

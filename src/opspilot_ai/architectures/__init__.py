@@ -4,6 +4,7 @@ from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.v1_deterministic import V1Deterministic
 from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 from opspilot_ai.architectures.v3_sequential import V3Sequential
+from opspilot_ai.architectures.v4_langgraph import V4LangGraph
 
 __all__ = [
     "Architecture",
@@ -11,4 +12,5 @@ __all__ = [
     "V1Deterministic",
     "V2SingleAgent",
     "V3Sequential",
+    "V4LangGraph",
 ]

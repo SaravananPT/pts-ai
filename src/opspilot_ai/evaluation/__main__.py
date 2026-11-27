@@ -33,12 +33,19 @@ def build_architecture(name: str) -> Architecture:
         from opspilot_ai.architectures.v3_sequential import V3Sequential
 
         return V3Sequential(_chat_model(), telemetry, topology)
-    if name == "router":
+    if name == "v4":
+        from opspilot_ai.architectures.v4_langgraph import V4LangGraph
+
+        return V4LangGraph(_chat_model(), telemetry, topology)
+    if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 
         v1 = V1Deterministic(telemetry, topology)
-        v2 = V2SingleAgent(_chat_model(), telemetry, topology)
-        return AdaptiveRouter(v1, v2)
+        if name == "router4":
+            from opspilot_ai.architectures.v4_langgraph import V4LangGraph
+
+            return AdaptiveRouter(v1, V4LangGraph(_chat_model(), telemetry, topology))
+        return AdaptiveRouter(v1, V2SingleAgent(_chat_model(), telemetry, topology))
     raise ValueError(f"unknown/unsupported architecture: {name}")
 
 

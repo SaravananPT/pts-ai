@@ -1,0 +1,113 @@
+"""Offline tests for the V4 LangGraph architecture (content-routing fake model).
+
+The fake routes by the node's system prompt (not call order), so it is robust to
+the parallel execution of the telemetry and dependency agents.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langchain_core.messages import AIMessage
+
+from opspilot_ai.architectures.v4_langgraph import V4LangGraph
+from opspilot_ai.schemas.incident import Incident
+from opspilot_ai.tools.telemetry import ServiceMetrics
+from opspilot_ai.tools.topology import default_topology
+
+
+class FakeTelemetry:
+    def __init__(self, metrics: dict[str, ServiceMetrics]) -> None:
+        self._metrics = metrics
+
+    async def fetch_metrics(self, service: str) -> ServiceMetrics:
+        return self._metrics[service]
+
+
+class RoutingFakeModel:
+    """Returns a structured result keyed by which agent's system prompt it sees."""
+
+    model = "fake/model"
+
+    def __init__(self, reject_critiques: int = 0) -> None:
+        self._critic_calls = 0
+        self._reject = reject_critiques
+
+    def bind_tools(self, _tools: list[Any]) -> RoutingFakeModel:
+        return self
+
+    async def ainvoke(self, messages: Any) -> AIMessage:
+        sys = messages[0].content.lower()
+        if "telemetry analyst" in sys:
+            args: dict[str, Any] = {"summary": "all slow", "suspect_services": ["payment-service"]}
+        elif "dependency-analysis" in sys:
+            args = {"analysis": "gateway/order wait on payment", "likely_origin": "payment-service"}
+        elif "critic" in sys:  # checked before 'root-cause' (critic prompt mentions both)
+            self._critic_calls += 1
+            valid = self._critic_calls > self._reject
+            args = {"valid": valid, "reason": "grounded" if valid else "insufficient evidence"}
+        elif "root-cause" in sys:
+            args = {
+                "root_cause_service": "payment-service",
+                "fault_type": "latency",
+                "confidence": 0.85,
+                "rationale": "deepest slow service, no slow downstream",
+                "remediation": "scale payment-service",
+            }
+        else:
+            args = {}
+        return AIMessage(
+            content="",
+            tool_calls=[{"name": "record", "args": args, "id": "c", "type": "tool_call"}],
+            usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+        )
+
+
+def _slow_metrics() -> dict[str, ServiceMetrics]:
+    return {
+        name: ServiceMetrics(service=name, total_requests=10, avg_latency_s=1.5)
+        for name in default_topology().names()
+    }
+
+
+async def test_graph_runs_parallel_specialists_then_diagnoses() -> None:
+    v4 = V4LangGraph(RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology())
+    diag = await v4.investigate(Incident(incident_id="t", description="slow checkout"))
+
+    assert diag.architecture == "v4_langgraph"
+    top = diag.top_hypothesis
+    assert top is not None
+    assert top.service == "payment-service"
+    assert top.fault_type == "latency"
+    # telemetry + dependency + root_cause + critic (critic accepts first time)
+    assert diag.llm_calls == 4
+    assert diag.tool_calls == 3  # one metric fetch per service
+    # both specialists contributed findings into the merged state
+    assert len(diag.evidence) == 3
+
+
+async def test_critic_rejection_triggers_bounded_reinvestigation() -> None:
+    # Critic rejects the first hypothesis -> root_cause + critic run again.
+    v4 = V4LangGraph(
+        RoutingFakeModel(reject_critiques=1), FakeTelemetry(_slow_metrics()), default_topology()
+    )
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+
+    top = diag.top_hypothesis
+    assert top is not None
+    assert top.service == "payment-service"
+    # telemetry + dependency + root_cause + critic(reject) + root_cause + critic(accept)
+    assert diag.llm_calls == 6
+
+
+async def test_bounded_loop_terminates_even_if_always_rejected() -> None:
+    # Critic always rejects; the loop must still stop at max_iterations.
+    v4 = V4LangGraph(
+        RoutingFakeModel(reject_critiques=99),
+        FakeTelemetry(_slow_metrics()),
+        default_topology(),
+        max_iterations=2,
+    )
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+    # 2 specialists + 2x(root_cause + critic) = 6 LLM calls, then stop.
+    assert diag.llm_calls == 6

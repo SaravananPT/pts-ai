@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 4a complete (V3 + router); Phase 4b (V4 LangGraph) next
+**Current phase:** Phase 4 COMPLETE (V1–V4 + router benchmarked); Phase 5 next
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -93,18 +93,31 @@ provider for later. See ADR-0001 and ADR-0002.
 - [x] `AdaptiveRouter`: run V1; if confident (>=0.7, not "unknown") keep it, else
       escalate to V2; folds the cheap probe's cost into the result.
 - [x] Shared `estimate_cost` helper; wired `v3` + `router` into benchmark CLI.
-- [x] 9 new offline tests (scripted fake models / fake architectures); **92 passed**.
+- [x] 9 new offline tests (scripted fake models / fake architectures); **83 passed**.
 - [x] **Measured (3 scenarios):** V1 67% / 66ms / $0; V2 100% / 3462ms / $0.0051;
       V3 100% / 2375ms / $0.0025; **router 100% / 1225ms / $0.0016**. See EVALUATION.
 
+### Phase 4b (done — V4 LangGraph)
+- [x] `langgraph` added; `V4LangGraph`: `StateGraph` with supervisor →
+      **parallel** telemetry + dependency agents (reducer fan-in) → root_cause →
+      **critic** with bounded re-investigation loop (`operator.add` reducers).
+- [x] `structured_call` helper shared across V3/V4; `v4` + `router4` in CLI.
+- [x] 3 offline tests incl. the critic rejection→re-investigation loop; **86 passed**.
+- [x] **Measured (3 scenarios):** V4 100% / 3861 ms / $0.0047 — most expensive,
+      no accuracy gain vs V2/V3 here → "more agents ≠ better" (see EVALUATION).
+
+**Phase 4 complete: all four architectures (V1–V4) + adaptive router implemented
+and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
+
 ## Pending
 
-- [ ] **Phase 4b: V4 LangGraph** — StateGraph supervisor + parallel specialist
-      nodes + critic/validation + bounded re-investigation. Needs `langgraph`
-      (verify API vs current docs). Then make router escalate to V4 and compare.
-- [ ] Phase 5+: MCP, persistent memory, HITL remediation, verification, FastAPI,
-      auth/audit, CI/CD, dashboard.
-- [ ] Phase 7 rigor: repeat runs for nondeterminism; more/multi-fault scenarios.
+- [ ] Phase 5: MCP tool integration, persistent memory, runbook retrieval,
+      checkpointing, HITL approval, controlled remediation + recovery verification,
+      cost-aware model routing.
+- [ ] Phase 6: FastAPI backend, authz, audit logging, guardrails, CI/CD.
+- [ ] Phase 7: harder/multi-fault scenarios (so V4 earns its cost); repeat runs
+      for nondeterminism variance; optimize tokens/latency; charts.
+- [ ] Phase 8: dashboard, architecture diagrams, resume bullets, interview Q&A.
 - [ ] Deferred from Phase 2: full OpenTelemetry spans.
 
 ## Known notes
