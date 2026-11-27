@@ -1,0 +1,69 @@
+"""Build an architecture by name. Single source used by the CLI and the API.
+
+LLM/LangGraph architectures are imported lazily so a V1-only path needs neither
+LangChain nor model configuration.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from opspilot_ai.architectures.base import Architecture
+from opspilot_ai.architectures.v1_deterministic import V1Deterministic
+from opspilot_ai.config.settings import LLMSettings
+from opspilot_ai.tools.telemetry import TelemetryTool
+from opspilot_ai.tools.topology import Topology, default_topology
+
+ARCHITECTURE_IDS = ("v1", "v2", "v3", "v4", "router", "router4")
+
+
+def build_architecture(
+    name: str,
+    *,
+    telemetry: TelemetryTool | None = None,
+    topology: Topology | None = None,
+    llm_settings: LLMSettings | None = None,
+) -> Architecture:
+    topology = topology or default_topology()
+    telemetry = telemetry or TelemetryTool(topology.endpoints())
+
+    def chat_model() -> Any:
+        from opspilot_ai.architectures.langchain_model import build_chat_model
+        from opspilot_ai.config.settings import get_settings
+
+        return build_chat_model(llm_settings or get_settings().llm)
+
+    if name == "v1":
+        return V1Deterministic(telemetry, topology)
+    if name == "v2":
+        from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
+
+        return V2SingleAgent(chat_model(), telemetry, topology)
+    if name == "v3":
+        from opspilot_ai.architectures.v3_sequential import V3Sequential
+
+        return V3Sequential(chat_model(), telemetry, topology)
+    if name == "v4":
+        from opspilot_ai.architectures.v4_langgraph import V4LangGraph
+
+        return V4LangGraph(chat_model(), telemetry, topology)
+    if name in ("router", "router4"):
+        from opspilot_ai.routing.router import AdaptiveRouter
+
+        v1 = V1Deterministic(telemetry, topology)
+        escalation = _build_escalation(name, chat_model, telemetry, topology)
+        return AdaptiveRouter(v1, escalation)
+    raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
+
+
+def _build_escalation(
+    name: str, chat_model: Callable[[], Any], telemetry: TelemetryTool, topology: Topology
+) -> Architecture:
+    if name == "router4":
+        from opspilot_ai.architectures.v4_langgraph import V4LangGraph
+
+        return V4LangGraph(chat_model(), telemetry, topology)
+    from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
+
+    return V2SingleAgent(chat_model(), telemetry, topology)

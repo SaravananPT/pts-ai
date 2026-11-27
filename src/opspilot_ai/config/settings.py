@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = False
 
+    # API key for the FastAPI backend. If unset, auth is disabled (local dev).
+    api_key: SecretStr | None = None
+
     llm: LLMSettings = Field(default_factory=LLMSettings)
 
 

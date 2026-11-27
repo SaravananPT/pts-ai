@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 5a done (safe resolution loop); Phase 5b/6 next
+**Current phase:** Phase 6a done (FastAPI backend); Phase 5b/6-rest next
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -123,8 +123,22 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
 - [x] **Live demo verified:** payment-latency-cascade → diagnose→authorize→approve
       →restart payment→verify → **RESOLVED**. (restart clears the in-memory fault.)
 
+### Phase 6a (done — FastAPI backend)
+- [x] `architectures/registry.py`: single `build_architecture(name, …)` used by
+      both the benchmark CLI and the API (CLI refactored to use it).
+- [x] `api/app.py`: `create_app` factory with `GET /health`, `GET /scenarios`,
+      `POST /diagnose` (runs any architecture against live telemetry); API-key
+      auth (`X-API-Key`, disabled if unset); request/audit logging middleware.
+      Execution is deliberately NOT exposed (stays behind the approval pipeline).
+- [x] Injectable architecture builder → API tested offline (stub arch, no sim/LLM).
+- [x] `OPSPILOT_API_KEY` setting; Makefile `api` target; `python -m opspilot_ai.api`.
+- [x] 7 API tests; full suite **111 passed**. **Live-verified** with curl:
+      /health, /scenarios, /diagnose(v1) → real Diagnosis JSON.
+
 ## Pending
 
+- [ ] Phase 6 rest: `POST /resolve` over HTTP (two-step HITL), CI/CD (GitHub
+      Actions), containerize the API.
 - [ ] Phase 5b: MCP tool integration, persistent incident memory, runbook
       retrieval, LangGraph checkpointing, cost-aware model routing.
 - [ ] Phase 6: FastAPI backend, authz, audit logging, guardrails, CI/CD.

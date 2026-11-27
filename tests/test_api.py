@@ -1,0 +1,80 @@
+"""Tests for the FastAPI backend (offline: stub architecture, no sim/LLM)."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from opspilot_ai.api.app import create_app
+from opspilot_ai.config.settings import Settings
+from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+
+
+class _StubArch:
+    name = "stub"
+
+    async def investigate(self, incident: Incident) -> Diagnosis:
+        return Diagnosis(
+            incident_id=incident.incident_id,
+            architecture="stub",
+            hypotheses=[
+                Hypothesis(
+                    service="payment-service", fault_type="latency", confidence=0.9, rationale="x"
+                )
+            ],
+        )
+
+
+def _client(api_key: str | None = None) -> TestClient:
+    settings = Settings(_env_file=None, api_key=api_key)  # type: ignore[call-arg]
+    app = create_app(settings, architecture_builder=lambda _name: _StubArch())
+    return TestClient(app)
+
+
+def test_health() -> None:
+    assert _client().get("/health").json()["status"] == "ok"
+
+
+def test_scenarios_lists_ground_truth() -> None:
+    body = _client().get("/scenarios").json()
+    ids = {s["id"] for s in body}
+    assert {"payment-latency-cascade", "order-error-spike"} <= ids
+    assert all("expected_root_cause" in s for s in body)
+
+
+def test_diagnose_without_auth_disabled_is_open() -> None:
+    # No api_key configured -> auth disabled (local dev).
+    resp = _client().post("/diagnose", json={"incident_id": "i1", "description": "d"})
+    assert resp.status_code == 200
+    assert resp.json()["hypotheses"][0]["service"] == "payment-service"
+
+
+def test_diagnose_requires_key_when_configured() -> None:
+    client = _client(api_key="secret123")
+    assert (
+        client.post("/diagnose", json={"incident_id": "i", "description": "d"}).status_code == 401
+    )
+    ok = client.post(
+        "/diagnose",
+        json={"incident_id": "i", "description": "d"},
+        headers={"x-api-key": "secret123"},
+    )
+    assert ok.status_code == 200
+
+
+def test_diagnose_rejects_unknown_architecture() -> None:
+    resp = _client().post(
+        "/diagnose",
+        json={"incident_id": "i", "description": "d", "architecture": "v9"},
+    )
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("arch", ["v1", "v2", "v3", "v4", "router", "router4"])
+def test_known_architectures_accepted(arch: str) -> None:
+    # Builder is stubbed, so this exercises validation + wiring, not real arch.
+    resp = _client().post(
+        "/diagnose",
+        json={"incident_id": "i", "description": "d", "architecture": arch},
+    )
+    assert resp.status_code == 200

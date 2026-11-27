@@ -60,6 +60,9 @@ sim-smoke: ## Drive a healthy checkout through the chain
 sim-scenario: ## Run a labeled incident scenario (SCENARIO=<id>)
 	uv run python simulation/scenarios/run_scenario.py --scenario $(SCENARIO)
 
+api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
+	uv run python -m opspilot_ai.api
+
 bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router)
 	uv run python -m opspilot_ai.evaluation --architecture $(ARCH)
 

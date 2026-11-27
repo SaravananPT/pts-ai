@@ -10,50 +10,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 
-from opspilot_ai.architectures.base import Architecture
-from opspilot_ai.architectures.v1_deterministic import V1Deterministic
-from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
-from opspilot_ai.config.settings import get_settings
+from opspilot_ai.architectures.registry import build_architecture
 from opspilot_ai.evaluation.harness import SimHarness
 from opspilot_ai.evaluation.runner import ScenarioOutcome, score_diagnosis
 from opspilot_ai.evaluation.scenarios import load_scenarios
 from opspilot_ai.schemas.incident import Incident
-from opspilot_ai.tools.telemetry import TelemetryTool
-from opspilot_ai.tools.topology import default_topology
-
-
-def build_architecture(name: str) -> Architecture:
-    topology = default_topology()
-    telemetry = TelemetryTool(topology.endpoints())
-    if name == "v1":
-        return V1Deterministic(telemetry, topology)
-    if name == "v2":
-        return V2SingleAgent(_chat_model(), telemetry, topology)
-    if name == "v3":
-        from opspilot_ai.architectures.v3_sequential import V3Sequential
-
-        return V3Sequential(_chat_model(), telemetry, topology)
-    if name == "v4":
-        from opspilot_ai.architectures.v4_langgraph import V4LangGraph
-
-        return V4LangGraph(_chat_model(), telemetry, topology)
-    if name in ("router", "router4"):
-        from opspilot_ai.routing.router import AdaptiveRouter
-
-        v1 = V1Deterministic(telemetry, topology)
-        if name == "router4":
-            from opspilot_ai.architectures.v4_langgraph import V4LangGraph
-
-            return AdaptiveRouter(v1, V4LangGraph(_chat_model(), telemetry, topology))
-        return AdaptiveRouter(v1, V2SingleAgent(_chat_model(), telemetry, topology))
-    raise ValueError(f"unknown/unsupported architecture: {name}")
-
-
-def _chat_model() -> object:
-    # Imported lazily so V1-only runs need no LangChain / LLM config.
-    from opspilot_ai.architectures.langchain_model import build_chat_model
-
-    return build_chat_model(get_settings().llm)
 
 
 async def run(architecture: str) -> list[ScenarioOutcome]:
