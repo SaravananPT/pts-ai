@@ -99,4 +99,37 @@ and real money — V1 wins decisively. The agent's value must come from incident
 V1 *can't* encode (novel, multi-fault, ambiguous). That is precisely what the
 adaptive router (Phase 4) exploits and what harder scenarios will test.
 
-_More architectures and harder scenarios appended as phases land._
+### Phase 4a — all four* + adaptive router (measured 2026-11-27)
+
+*V4 (LangGraph) lands in Phase 4b; this is V1, V2, V3, and the router.*
+
+Three scenarios: `order-error-spike` (simple), `payment-latency-cascade`
+(moderate), `payment-slow-degradation` (hard — soft latency under the timeout,
+so there is **no failure trail**; defeats deterministic failure-walking).
+
+| Architecture | Accuracy | Avg latency | Total cost | Notes |
+|---|---|---|---|---|
+| V1 deterministic | **2/3 (67%)** | **66 ms** | **$0** | blames api-gateway on the hard case |
+| V2 single agent | 3/3 (100%) | 3462 ms | $0.0051 | autonomous tool loop (5–8 tool calls) |
+| V3 sequential | 3/3 (100%) | 2375 ms | $0.0025 | 2 focused LLM steps — cheaper + faster than V2 |
+| **adaptive router** | **3/3 (100%)** | **1225 ms** | **$0.0016** | V1 on easy (60–74 ms, $0); escalate hard → V2 |
+
+**Findings (measured, not asserted):**
+1. **V1 fails the hard scenario** exactly as predicted: with no errors/timeouts to
+   trace, it stops at the entry service (api-gateway) instead of the true origin
+   (payment). Hand-coded failure-walking cannot see "soft" degradation.
+2. **All LLM architectures (V2, V3) get it right** — they reason that payment is
+   the deepest service with high latency and no slow downstream. This is the
+   concrete case where LLM reasoning earns its cost.
+3. **The router dominates on cost-efficiency:** same 100% accuracy as V2/V3, but
+   it spends $0 and ~70 ms on the two easy incidents and only pays for the LLM on
+   the one that needs it — ~⅓ the latency and ⅓ the cost of always-on V2.
+4. **V3 < V2 on cost/latency:** a fixed 2-step pipeline beat the autonomous loop's
+   exploratory 5–8 tool calls while matching accuracy — more agents/steps is not
+   automatically better; structure helped here.
+
+**Limitations (honesty):** single run per cell (LLM output is nondeterministic —
+Phase 7 will repeat and report variance); only 3 scenarios so far; costs are
+LiteLLM theoretical list prices (free-tier actual = $0).
+
+_V4 (LangGraph parallel + critic) and more scenarios appended next._

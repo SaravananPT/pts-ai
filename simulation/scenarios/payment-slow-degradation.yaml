@@ -1,0 +1,39 @@
+id: payment-slow-degradation
+difficulty: hard
+title: Payment soft latency degradation (below the timeout)
+description: >
+  payment-service slows to ~1.5s — degraded but still UNDER order-service's 3s
+  timeout. So every call still succeeds: there are NO errors and NO dependency
+  timeouts anywhere. All three services just look uniformly slow. This defeats a
+  naive deterministic walker that follows *failures*: with no failure trail it
+  blames the entry service (api-gateway) instead of the true origin (payment).
+  Correctly identifying payment requires reasoning that payment is the deepest
+  service whose latency is not explained by a slow downstream — the kind of
+  inference an LLM/multi-agent architecture can do but hand-coded rules miss.
+
+inject:
+  - service: payment-service
+    fault:
+      type: latency
+      latency_ms: 1500
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: payment-service
+  fault_type: latency
+  explanation: >
+    payment-service has intrinsic ~1.5s latency with no downstream dependency;
+    order-service and api-gateway are slow only because they wait on it. No
+    errors or timeouts occur, so failure-trail heuristics cannot locate it.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: elevated latency (~1.5s), NO errors
+  - service: order-service
+    signal: elevated latency (~1.5s), NO errors, NO dependency timeouts
+  - service: payment-service
+    signal: elevated latency (~1.5s), the true origin (deepest, no downstream)

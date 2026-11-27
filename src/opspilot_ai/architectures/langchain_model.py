@@ -28,3 +28,16 @@ def build_chat_model(settings: LLMSettings) -> ChatLiteLLM:
         model=resolve_model(settings.provider, settings.model),
         temperature=settings.temperature,
     )
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    """Best-effort theoretical USD cost via LiteLLM's price table (0.0 if unknown)."""
+    try:
+        from litellm import cost_per_token
+
+        prompt_cost, completion_cost = cost_per_token(
+            model=model, prompt_tokens=input_tokens, completion_tokens=output_tokens
+        )
+        return float(prompt_cost + completion_cost)
+    except Exception:
+        return 0.0

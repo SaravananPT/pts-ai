@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 3 complete (V1 + V2 benchmarked); Phase 4 next
+**Current phase:** Phase 4a complete (V3 + router); Phase 4b (V4 LangGraph) next
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -85,13 +85,27 @@ provider for later. See ADR-0001 and ADR-0002.
       same accuracy, ~100× slower, real cost → see EVALUATION.md.
 - [x] Full suite **78 passed**; ruff + mypy clean.
 
+### Phase 4a (done — V3 sequential + adaptive router)
+- [x] Hard scenario `payment-slow-degradation` (soft latency under timeout; no
+      failure trail) — makes V1 break (blames api-gateway).
+- [x] `V3Sequential`: deterministic evidence → telemetry-analyst LLM →
+      root-cause-analyst LLM (structured output via a bound tool per step).
+- [x] `AdaptiveRouter`: run V1; if confident (>=0.7, not "unknown") keep it, else
+      escalate to V2; folds the cheap probe's cost into the result.
+- [x] Shared `estimate_cost` helper; wired `v3` + `router` into benchmark CLI.
+- [x] 9 new offline tests (scripted fake models / fake architectures); **92 passed**.
+- [x] **Measured (3 scenarios):** V1 67% / 66ms / $0; V2 100% / 3462ms / $0.0051;
+      V3 100% / 2375ms / $0.0025; **router 100% / 1225ms / $0.0016**. See EVALUATION.
+
 ## Pending
 
-- [ ] Phase 4: **V3 sequential multi-agent**, **V4 LangGraph** (parallel +
-      supervisor + critic/validation), **adaptive router**, first full comparison.
-      Needs `langgraph` (verify API vs current docs). Harder/multi-fault scenarios
-      to expose where V1 breaks and agents earn their cost.
-- [ ] Deferred from Phase 2: full OpenTelemetry spans; more scenarios/fault types.
+- [ ] **Phase 4b: V4 LangGraph** — StateGraph supervisor + parallel specialist
+      nodes + critic/validation + bounded re-investigation. Needs `langgraph`
+      (verify API vs current docs). Then make router escalate to V4 and compare.
+- [ ] Phase 5+: MCP, persistent memory, HITL remediation, verification, FastAPI,
+      auth/audit, CI/CD, dashboard.
+- [ ] Phase 7 rigor: repeat runs for nondeterminism; more/multi-fault scenarios.
+- [ ] Deferred from Phase 2: full OpenTelemetry spans.
 
 ## Known notes
 

@@ -28,12 +28,25 @@ def build_architecture(name: str) -> Architecture:
     if name == "v1":
         return V1Deterministic(telemetry, topology)
     if name == "v2":
-        # Imported lazily so V1-only runs need no LangChain / LLM config.
-        from opspilot_ai.architectures.langchain_model import build_chat_model
+        return V2SingleAgent(_chat_model(), telemetry, topology)
+    if name == "v3":
+        from opspilot_ai.architectures.v3_sequential import V3Sequential
 
-        chat_model = build_chat_model(get_settings().llm)
-        return V2SingleAgent(chat_model, telemetry, topology)
+        return V3Sequential(_chat_model(), telemetry, topology)
+    if name == "router":
+        from opspilot_ai.routing.router import AdaptiveRouter
+
+        v1 = V1Deterministic(telemetry, topology)
+        v2 = V2SingleAgent(_chat_model(), telemetry, topology)
+        return AdaptiveRouter(v1, v2)
     raise ValueError(f"unknown/unsupported architecture: {name}")
+
+
+def _chat_model() -> object:
+    # Imported lazily so V1-only runs need no LangChain / LLM config.
+    from opspilot_ai.architectures.langchain_model import build_chat_model
+
+    return build_chat_model(get_settings().llm)
 
 
 async def run(architecture: str) -> list[ScenarioOutcome]:
@@ -72,7 +85,7 @@ async def run(architecture: str) -> list[ScenarioOutcome]:
     return outcomes
 
 
-def _report(outcomes: list[ScenarioOutcome]) -> None:
+def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
     if not outcomes:
         print("\nno outcomes.")
         return
@@ -82,8 +95,7 @@ def _report(outcomes: list[ScenarioOutcome]) -> None:
     topk = sum(o.service_in_topk for o in outcomes)
     avg_latency = sum(o.latency_s for o in outcomes) / n
     total_cost = sum(o.cost_usd for o in outcomes)
-    arch = outcomes[0].architecture
-    print(f"\n=== {arch}: {n} scenarios ===")
+    print(f"\n=== {label}: {n} scenarios ===")
     print(f"  full root-cause accuracy : {correct}/{n} ({correct / n:.0%})")
     print(f"  service accuracy (top-1) : {svc}/{n} ({svc / n:.0%})")
     print(f"  service in top-k         : {topk}/{n} ({topk / n:.0%})")
@@ -93,10 +105,12 @@ def _report(outcomes: list[ScenarioOutcome]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="OpsPilot AI architecture benchmark.")
-    parser.add_argument("--architecture", default="v1", help="architecture id (v1)")
+    parser.add_argument(
+        "--architecture", default="v1", help="architecture id: v1 | v2 | v3 | router"
+    )
     args = parser.parse_args()
     outcomes = asyncio.run(run(args.architecture))
-    _report(outcomes)
+    _report(outcomes, args.architecture)
     return 0
 
 

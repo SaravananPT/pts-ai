@@ -256,13 +256,6 @@ class V2SingleAgent(Architecture):
         )
 
     def _estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
-        model = getattr(self._model, "model", "")
-        try:
-            from litellm import cost_per_token
+        from opspilot_ai.architectures.langchain_model import estimate_cost
 
-            prompt_cost, completion_cost = cost_per_token(
-                model=model, prompt_tokens=input_tokens, completion_tokens=output_tokens
-            )
-            return float(prompt_cost + completion_cost)
-        except Exception:
-            return 0.0
+        return estimate_cost(getattr(self._model, "model", ""), input_tokens, output_tokens)
