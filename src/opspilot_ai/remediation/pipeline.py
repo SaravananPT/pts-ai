@@ -14,6 +14,7 @@ from typing import Protocol
 
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
+from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionError
 from opspilot_ai.remediation.planner import propose_action
 from opspilot_ai.schemas.incident import Incident
@@ -53,6 +54,7 @@ class ResolutionPipeline:
         approval: ApprovalPolicy,
         *,
         settle: SettleHook | None = None,
+        memory: IncidentMemory | None = None,
     ) -> None:
         self._detector = detector
         self._authorizer = authorizer
@@ -60,8 +62,15 @@ class ResolutionPipeline:
         self._verifier = verifier
         self._approval = approval
         self._settle = settle
+        self._memory = memory
 
     async def resolve(self, incident: Incident) -> ResolutionReport:
+        report = await self._resolve_inner(incident)
+        if self._memory is not None:
+            self._memory.record(report)
+        return report
+
+    async def _resolve_inner(self, incident: Incident) -> ResolutionReport:
         report = ResolutionReport(incident_id=incident.incident_id)
         audit = report.audit
 
@@ -74,6 +83,19 @@ class ResolutionPipeline:
                 step="diagnose", detail=f"{report.diagnosed_service}/{report.diagnosed_fault}"
             )
         )
+
+        if self._memory is not None and top is not None:
+            prior = self._memory.find_similar(top.service, top.fault_type)
+            if prior:
+                last = prior[0]
+                audit.append(
+                    AuditEvent(
+                        step="recall",
+                        detail=f"{len(prior)} similar past incident(s); last "
+                        f"{last.incident_id} resolved={last.resolved} via "
+                        f"{last.action_type} {last.action_target}",
+                    )
+                )
 
         action = propose_action(diagnosis)
         if action is None:

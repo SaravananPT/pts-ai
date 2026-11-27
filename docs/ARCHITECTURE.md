@@ -123,6 +123,16 @@ detect (architecture) ─▶ propose (deterministic planner) ─▶ AUTHORIZE (a
 
 Run: `make resolve SCENARIO=payment-latency-cascade`. See ADR-0005.
 
+## Memory layer (Phase 5b)
+
+`memory/store.py` — `IncidentMemory`, a SQLite-backed long-term store of past
+incidents and their resolutions (`record` / `recent` / `find_similar`). The
+resolution pipeline records every report and, during diagnosis, surfaces a
+`recall` audit step when a similar `(service, fault)` incident was seen before.
+SQLite keeps the footprint tiny; the interface is the seam to upgrade to
+Postgres/pgvector for semantic recall (ADR-0006). DB lives in `data/local/`
+(gitignored).
+
 ## Planned layers (future phases)
 
 `agents/`, `orchestration/`, `routing/`, `tools/`, `memory/`, `knowledge/`,

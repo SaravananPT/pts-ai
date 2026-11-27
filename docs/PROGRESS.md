@@ -146,10 +146,19 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       measured results), `docs/RESUME.md` (honest bullets), README results table.
 - [x] 3 report tests; full suite **114 passed**; ruff + mypy clean.
 
-## Pending (true backlog — core is complete)
+### Phase 5b — persistent incident memory (done)
+- [x] `memory/store.py`: SQLite-backed `IncidentMemory` (record / recent /
+      find_similar by service+fault); stdlib only, no extra service (ADR-0006).
+- [x] Wired into `ResolutionPipeline` (optional `memory=`): records every report;
+      surfaces a `recall` audit step for similar past incidents during diagnosis.
+- [x] Live-verified: running a scenario twice → 2nd run shows
+      "1 similar past incident; last resolved=True via restart …".
+- [x] 4 memory tests; full suite **118 passed**; ruff + mypy clean.
 
-- [ ] Phase 5b: MCP tools, persistent incident memory, runbook retrieval,
-      LangGraph checkpointing, cost-aware model routing.
+## Pending (true backlog — core + memory complete)
+
+- [ ] Phase 5b rest: MCP tools, runbook retrieval, LangGraph checkpointing,
+      cost-aware model routing; upgrade memory to pgvector for semantic recall.
 - [ ] `POST /resolve` over HTTP (two-step HITL); containerize the API.
 - [ ] Phase 7+: harder multi-fault / ambiguous scenarios (so V4 earns its cost);
       Next.js dashboard (Phase 8).
