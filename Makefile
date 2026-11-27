@@ -35,6 +35,8 @@ clean: ## Remove caches and build artifacts
 
 # --- Simulation (Phase 2) --------------------------------------------------
 COMPOSE := docker compose -f simulation/docker-compose.yml
+ARCH ?= router
+SCENARIO ?= payment-latency-cascade
 
 sim-build: ## Build the simulation image
 	$(COMPOSE) build
@@ -57,6 +59,12 @@ sim-smoke: ## Drive a healthy checkout through the chain
 
 sim-scenario: ## Run a labeled incident scenario (SCENARIO=<id>)
 	uv run python simulation/scenarios/run_scenario.py --scenario $(SCENARIO)
+
+bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router)
+	uv run python -m opspilot_ai.evaluation --architecture $(ARCH)
+
+resolve: ## Live autonomous resolution demo (SCENARIO=<id>, auto-approve)
+	uv run python -m opspilot_ai.remediation --scenario $(SCENARIO) --auto
 
 sim-mem: ## Show per-container memory usage
 	docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" \

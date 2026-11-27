@@ -100,6 +100,29 @@ Runtime control: `POST /_control/fault` injects an incident; the driver
 outcomes vs. the labeled ground truth, and always clears faults afterwards.
 Runs on **Colima** (2 CPU / 3 GB), each container capped at 256 MB. See ADR-0003.
 
+## Resolution layer (Phase 5)
+
+Closed-loop, safe autonomous remediation:
+
+```
+detect (architecture) ─▶ propose (deterministic planner) ─▶ AUTHORIZE (allow-list,
+  no LLM) ─▶ APPROVE (human-in-the-loop) ─▶ execute (least-privilege docker restart)
+  ─▶ settle ─▶ verify recovery (fresh telemetry) ─▶ audit
+```
+
+- **`schemas/remediation.py`** — RemediationAction, AuthorizationResult,
+  ApprovalDecision, VerificationResult, AuditEvent, ResolutionReport.
+- **`guardrails/authorization.py`** — `ActionAuthorizer`: deterministic
+  `(action_type, target)` allow-list. The LLM proposes; it never authorizes.
+- **`remediation/planner.py`** — deterministic fault → restart mapping.
+- **`remediation/executor.py`** — `DockerRestartExecutor`: can only restart an
+  allow-listed container; validated argv; idempotent.
+- **`remediation/pipeline.py`** — orchestrates the stages; any stage can veto;
+  every step audited. `ApprovalPolicy` (AutoApprove / interactive prompt).
+- **`verification/verifier.py`** — confirms recovery from fresh metrics.
+
+Run: `make resolve SCENARIO=payment-latency-cascade`. See ADR-0005.
+
 ## Planned layers (future phases)
 
 `agents/`, `orchestration/`, `routing/`, `tools/`, `memory/`, `knowledge/`,

@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 4 COMPLETE (V1–V4 + router benchmarked); Phase 5 next
+**Current phase:** Phase 5a done (safe resolution loop); Phase 5b/6 next
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -109,11 +109,24 @@ provider for later. See ADR-0001 and ADR-0002.
 **Phase 4 complete: all four architectures (V1–V4) + adaptive router implemented
 and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
 
+### Phase 5a (done — safe autonomous resolution loop)
+- [x] `schemas/remediation.py`: action / authorization / approval / verification /
+      audit / ResolutionReport contracts.
+- [x] `guardrails/authorization.py`: **deterministic allow-list** authorizer —
+      the LLM proposes, it never authorizes (anti-injection enforcement point).
+- [x] `remediation/`: deterministic planner (fault→restart), least-privilege
+      `DockerRestartExecutor`, `ResolutionPipeline` (any stage can veto; audited),
+      `ApprovalPolicy` (AutoApprove / interactive HITL prompt).
+- [x] `verification/`: `RecoveryVerifier` confirms recovery from fresh telemetry.
+- [x] ADR-0005 (deterministic authz + HITL). Makefile `resolve` / `bench` targets.
+- [x] 17 new tests (every veto path); full suite **100 passed**.
+- [x] **Live demo verified:** payment-latency-cascade → diagnose→authorize→approve
+      →restart payment→verify → **RESOLVED**. (restart clears the in-memory fault.)
+
 ## Pending
 
-- [ ] Phase 5: MCP tool integration, persistent memory, runbook retrieval,
-      checkpointing, HITL approval, controlled remediation + recovery verification,
-      cost-aware model routing.
+- [ ] Phase 5b: MCP tool integration, persistent incident memory, runbook
+      retrieval, LangGraph checkpointing, cost-aware model routing.
 - [ ] Phase 6: FastAPI backend, authz, audit logging, guardrails, CI/CD.
 - [ ] Phase 7: harder/multi-fault scenarios (so V4 earns its cost); repeat runs
       for nondeterminism variance; optimize tokens/latency; charts.
