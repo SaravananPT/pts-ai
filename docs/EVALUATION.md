@@ -69,4 +69,34 @@ beating*. V1 is unbeatable on cost and latency for incidents that fit its
 heuristics; the open question the benchmark answers is how it fares on messier,
 novel, or multi-fault incidents where hand-coded rules break down.
 
+### V2 — single LangChain agent (Phase 3b, measured 2026-11-27)
+
+Run: `python -m opspilot_ai.evaluation --architecture v2` (live Gemini
+`gemini-flash-lite-latest`). Cost is LiteLLM's theoretical list price; on the
+free tier the **actual** cost is $0.
+
+| Scenario | Predicted | Correct | Latency | Tool calls | LLM cost |
+|---|---|---|---|---|---|
+| order-error-spike | order-service / error | ✓ | 7117 ms | 7 | $0.00275 |
+| payment-latency-cascade | payment-service / latency | ✓ | 6351 ms | 7 | $0.00278 |
+
+**V2 aggregate:** accuracy **2/2 (100%)**, avg latency **~6.7 s**, cost
+**$0.0055** total.
+
+### V1 vs V2 (so far)
+
+| Metric | V1 deterministic | V2 single agent |
+|---|---|---|
+| Root-cause accuracy | 100% (2/2) | 100% (2/2) |
+| Avg diagnose latency | **~67 ms** | ~6700 ms (**~100× slower**) |
+| LLM cost | $0 | ~$0.0028/incident (theoretical) |
+| Tool calls | 3 | 7 |
+| Handles novel/unseen incidents | ✗ (hardcoded heuristics) | ✓ (reasons from evidence) |
+
+**Honest takeaway (the project's thesis in miniature):** on *simple, known*
+incidents the LLM agent buys **nothing** on accuracy while costing ~100× latency
+and real money — V1 wins decisively. The agent's value must come from incidents
+V1 *can't* encode (novel, multi-fault, ambiguous). That is precisely what the
+adaptive router (Phase 4) exploits and what harder scenarios will test.
+
 _More architectures and harder scenarios appended as phases land._

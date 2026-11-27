@@ -2,5 +2,6 @@
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.v1_deterministic import V1Deterministic
+from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 
-__all__ = ["Architecture", "TelemetrySource", "V1Deterministic"]
+__all__ = ["Architecture", "TelemetrySource", "V1Deterministic", "V2SingleAgent"]

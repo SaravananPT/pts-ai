@@ -12,6 +12,8 @@ import asyncio
 
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.v1_deterministic import V1Deterministic
+from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
+from opspilot_ai.config.settings import get_settings
 from opspilot_ai.evaluation.harness import SimHarness
 from opspilot_ai.evaluation.runner import ScenarioOutcome, score_diagnosis
 from opspilot_ai.evaluation.scenarios import load_scenarios
@@ -25,7 +27,13 @@ def build_architecture(name: str) -> Architecture:
     telemetry = TelemetryTool(topology.endpoints())
     if name == "v1":
         return V1Deterministic(telemetry, topology)
-    raise ValueError(f"unknown/unsupported architecture for this phase: {name}")
+    if name == "v2":
+        # Imported lazily so V1-only runs need no LangChain / LLM config.
+        from opspilot_ai.architectures.langchain_model import build_chat_model
+
+        chat_model = build_chat_model(get_settings().llm)
+        return V2SingleAgent(chat_model, telemetry, topology)
+    raise ValueError(f"unknown/unsupported architecture: {name}")
 
 
 async def run(architecture: str) -> list[ScenarioOutcome]:

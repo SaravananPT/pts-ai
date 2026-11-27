@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 3 — Baselines (V1 done; V2 next)
+**Current phase:** Phase 3 complete (V1 + V2 benchmarked); Phase 4 next
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -74,11 +74,23 @@ provider for later. See ADR-0001 and ADR-0002.
 - [x] 16 new tests; full suite **74 passed**. Fixed the latency-cascade "None"
       bug (upstream timeout cancels the slow call → classify from the outcome).
 
+### Phase 3b (done — V2 single LangChain agent)
+- [x] `langchain-core` + `langchain-litellm` added; `ChatLiteLLM` built from our
+      provider-independent settings (`architectures/langchain_model.py`).
+- [x] `V2SingleAgent`: bounded tool-calling loop; tools wrap `TelemetryTool`;
+      finishes via a `submit_diagnosis` final-tool. Injectable chat model →
+      fully offline-testable (scripted fake). Tracks llm_calls/tool_calls/tokens/cost.
+- [x] Wired into benchmark CLI (`--architecture v2`); 5 offline tests.
+- [x] **V2 live result: 2/2 (100%), ~6.7 s, ~$0.0028/incident.** vs V1 (67 ms, $0):
+      same accuracy, ~100× slower, real cost → see EVALUATION.md.
+- [x] Full suite **78 passed**; ruff + mypy clean.
+
 ## Pending
 
-- [ ] **Phase 3b: V2 single LangChain agent** (needs langchain deps; makes live
-      Gemini calls — verify LangChain↔LiteLLM integration vs current docs first).
-- [ ] Phase 4: V3 sequential + V4 LangGraph + adaptive router + comparison.
+- [ ] Phase 4: **V3 sequential multi-agent**, **V4 LangGraph** (parallel +
+      supervisor + critic/validation), **adaptive router**, first full comparison.
+      Needs `langgraph` (verify API vs current docs). Harder/multi-fault scenarios
+      to expose where V1 breaks and agents earn their cost.
 - [ ] Deferred from Phase 2: full OpenTelemetry spans; more scenarios/fault types.
 
 ## Known notes
