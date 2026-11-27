@@ -1,0 +1,82 @@
+"""Typed application settings, loaded from the environment.
+
+All configuration flows through :class:`Settings`. Nothing in the codebase reads
+``os.environ`` directly. LLM provider/model selection is env-driven so that no
+provider identifier is hardcoded in agents or tools.
+
+Environment variables use the ``OPSPILOT_`` prefix and ``__`` as the nested
+delimiter, e.g.::
+
+    OPSPILOT_LLM__PROVIDER=gemini
+    OPSPILOT_LLM__MODEL=gemini-flash-lite-latest
+    OPSPILOT_LLM__REQUESTS_PER_MINUTE=15
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from functools import lru_cache
+
+from pydantic import BaseModel, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class LLMProvider(StrEnum):
+    """Supported LLM providers. ``MOCK`` short-circuits to an offline client."""
+
+    GEMINI = "gemini"
+    ANTHROPIC = "anthropic"
+    OPENAI = "openai"
+    GROQ = "groq"
+    OPENROUTER = "openrouter"
+    BEDROCK = "bedrock"
+    MOCK = "mock"
+
+
+class LLMSettings(BaseModel):
+    """Provider-independent LLM configuration.
+
+    ``model`` is the bare provider model name (e.g. ``gemini-flash-lite-latest``); the
+    LLM client prefixes it with the provider slug for LiteLLM. If an API key is
+    not set here, LiteLLM falls back to the provider's standard env var
+    (``GEMINI_API_KEY``, ``ANTHROPIC_API_KEY``, ...).
+    """
+
+    provider: LLMProvider = LLMProvider.GEMINI
+    model: str = "gemini-flash-lite-latest"
+    api_key: SecretStr | None = None
+
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    max_tokens: int | None = Field(default=None, gt=0)
+
+    # Reliability / cost controls.
+    timeout_seconds: float = Field(default=60.0, gt=0)
+    max_retries: int = Field(default=3, ge=0)
+    retry_base_delay: float = Field(default=1.0, gt=0)
+    retry_max_delay: float = Field(default=30.0, gt=0)
+    # Client-side rate limit to respect free-tier quotas; 0 disables it.
+    requests_per_minute: int = Field(default=15, ge=0)
+
+
+class Settings(BaseSettings):
+    """Root application settings."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="OPSPILOT_",
+        env_nested_delimiter="__",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    environment: str = "local"
+    log_level: str = "INFO"
+    log_json: bool = False
+
+    llm: LLMSettings = Field(default_factory=LLMSettings)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings singleton (cached)."""
+    return Settings()

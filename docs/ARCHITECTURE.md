@@ -1,0 +1,80 @@
+# OpsPilot AI — Architecture
+
+This document tracks the **current** system architecture. It grows with each
+phase. As of Phase 1 only the foundation exists.
+
+## Design principles
+
+1. **Provider independence.** The system depends on an `LLMClient` abstraction
+   and Pydantic data contracts, never on a vendor SDK. LiteLLM is the only
+   component that speaks a provider's wire protocol.
+2. **Config at the edge.** All configuration is typed and loaded once from the
+   environment in `config/settings.py`. No other module reads `os.environ`.
+3. **Determinism outside the model.** Routing, authorization, and validation
+   are deterministic code. The LLM reasons; it does not hold privileges.
+4. **Measure, don't assume.** Architectures exist to be benchmarked, not
+   asserted superior.
+
+## Current layers (Phase 1)
+
+```
+            ┌─────────────────────────────────────────────┐
+            │                config (settings)             │
+            │   env → typed Settings (LLM provider/model)  │
+            └───────────────┬─────────────────────────────┘
+                            │ injected
+                            ▼
+   schemas (Pydantic) ──► llm (provider-independent client layer)
+   Message / LLMResponse    ├─ provider.py   registry: provider → LiteLLM slug
+   TokenUsage / ToolCall    ├─ base.py       LLMClient ABC + UsageTotals
+                            ├─ client.py     LiteLLMClient (retry/rate/cost)
+                            ├─ mock.py       MockLLMClient (offline, for tests)
+                            └─ factory.py    build_llm_client(settings)
+                            │
+                            ▼
+                     logging (structlog)
+```
+
+### `config/`
+`Settings` (root) + nested `LLMSettings`. Env prefix `OPSPILOT_`, nested
+delimiter `__`. API keys are `SecretStr`. `get_settings()` is a cached
+singleton.
+
+### `schemas/`
+Provider-neutral contracts: `Role`, `Message`, `ToolCall`, `TokenUsage`,
+`LLMResponse`. `Message.to_wire()` / `ToolCall.to_wire()` render the OpenAI/
+LiteLLM dict format at the boundary.
+
+### `llm/`
+- **`provider.py`** — the *only* place provider strings live. Maps each provider
+  to its LiteLLM slug and standard API-key env var. `resolve_model()` builds the
+  fully-qualified model id (and passes through already-qualified ids).
+- **`base.py`** — `LLMClient` ABC (async `complete`) and `UsageTotals` for
+  cumulative token/cost accounting (feeds benchmarking later).
+- **`client.py`** — `LiteLLMClient`: builds params, applies a client-side rate
+  limiter, retries transient errors with exponential backoff (via `tenacity`),
+  normalizes the response, tracks tokens and theoretical cost.
+- **`mock.py`** — `MockLLMClient`: scripted/queued/callable responses, fully
+  offline. Lets the whole stack run in CI without keys or cost.
+- **`factory.py`** — `build_llm_client()`: returns the mock client when provider
+  is `mock`, otherwise the LiteLLM client. The single seam agents use.
+
+### `logging.py`
+structlog configuration. Console renderer locally, JSON renderer in production
+(`OPSPILOT_LOG_JSON=true`). Secrets never enter log output.
+
+## Reliability & cost controls (Phase 1)
+
+| Concern | Mechanism | Config |
+|---|---|---|
+| Timeouts | per-call `timeout` passed to LiteLLM | `timeout_seconds` |
+| Transient failures | `tenacity` retry on `Timeout`/`RateLimitError`/connection/5xx | `max_retries`, `retry_base_delay`, `retry_max_delay` |
+| Free-tier quotas | in-process spacing limiter | `requests_per_minute` |
+| Cost/token tracking | `LLMResponse.usage` + `UsageTotals`; `litellm.completion_cost` | — |
+| Offline testing | `mock` provider | `OPSPILOT_LLM__PROVIDER=mock` |
+
+## Planned layers (future phases)
+
+`agents/`, `orchestration/`, `routing/`, `tools/`, `memory/`, `knowledge/`,
+`guardrails/`, `evaluation/`, `api/` — added as each phase implements them, per
+`PROJECT_PLAN.md`. Each introduction is justified in an ADR.
