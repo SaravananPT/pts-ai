@@ -73,6 +73,33 @@ structlog configuration. Console renderer locally, JSON renderer in production
 | Cost/token tracking | `LLMResponse.usage` + `UsageTotals`; `litellm.completion_cost` | — |
 | Offline testing | `mock` provider | `OPSPILOT_LLM__PROVIDER=mock` |
 
+## Simulation layer (Phase 2)
+
+A deliberately breakable microservice environment lives under `simulation/`
+(package `opspilot_sim`, a uv workspace member). It produces the real telemetry
+the agents investigate.
+
+```
+   client → api-gateway → order-service → payment-service
+              :8080          :8081            :8082
+   one image (opspilot-sim), three roles chosen by SIM_* env vars
+```
+
+- **config.py** — env-driven `ServiceConfig` (name, port, business path,
+  downstream dependencies as JSON).
+- **telemetry.py** — JSON logs to stdout, Prometheus metrics (`/metrics`),
+  trace-id propagated via the `x-trace-id` header across the chain.
+- **faults.py** — `FaultStore` applies injected faults (latency/error/cpu/
+  memory/crash) per request.
+- **clients.py** — downstream calls with timeouts; a failure here is how one
+  service's fault cascades upstream.
+- **app.py / __main__.py** — FastAPI factory + uvicorn entrypoint.
+
+Runtime control: `POST /_control/fault` injects an incident; the driver
+(`simulation/scenarios/run_scenario.py`) injects, drives traffic, reports
+outcomes vs. the labeled ground truth, and always clears faults afterwards.
+Runs on **Colima** (2 CPU / 3 GB), each container capped at 256 MB. See ADR-0003.
+
 ## Planned layers (future phases)
 
 `agents/`, `orchestration/`, `routing/`, `tools/`, `memory/`, `knowledge/`,

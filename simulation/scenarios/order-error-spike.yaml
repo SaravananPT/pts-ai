@@ -1,0 +1,34 @@
+id: order-error-spike
+difficulty: simple
+title: Order-service error spike
+description: >
+  The order-service starts returning server errors for every request (e.g. a
+  bad deploy or an unhandled exception path). api-gateway surfaces these as
+  failed checkouts. payment-service is completely healthy — a distractor for
+  naive "blame the deepest service" heuristics.
+
+inject:
+  - service: order-service
+    fault:
+      type: error
+      error_rate: 1.0
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: order-service
+  fault_type: error
+  explanation: >
+    order-service returns 503 for all requests; api-gateway reports a
+    dependency_failure on order-service. payment-service is not involved.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: checkout requests return 502 (dependency_failure on order-service)
+  - service: order-service
+    signal: business.injected_error logs; 503 responses
+  - service: payment-service
+    signal: no traffic / healthy (NOT the cause)

@@ -75,6 +75,21 @@ make check
 All unit tests run fully offline against a **mock LLM** — no API key, quota, or
 cost required. A live inference smoke test exists but is opt-in and billable.
 
+## Simulation (Phase 2)
+
+A breakable 3-service e-commerce chain (`api-gateway → order-service →
+payment-service`) that emits real logs/metrics and accepts fault injection —
+the material the agents investigate. Runs on Docker (Colima), ~140 MB total.
+
+```bash
+make sim-up                                   # build + start the 3 services
+make sim-smoke                                # healthy checkout end-to-end
+make sim-scenario SCENARIO=payment-latency-cascade   # inject an incident
+make sim-mem && make sim-down                 # memory, then stop
+```
+
+See [`simulation/README.md`](simulation/README.md) and ADR-0003.
+
 ## Development commands
 
 | Command | Description |

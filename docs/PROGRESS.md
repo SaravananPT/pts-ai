@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 1 — Project initialization
+**Current phase:** Phase 2 — Infrastructure & data foundation (core complete)
 **Last updated:** 2026-11-27
 
 ## Architecture note (supersedes original spec)
@@ -41,9 +41,29 @@ provider for later. See ADR-0001 and ADR-0002.
       end-to-end: `gemini-flash-lite-latest` → `gemini-3.5-flash-lite`, returned
       `'Pong'`, 21 tokens, ~$0.000008. Key stored in gitignored `.env` only.
 
-## Pending (Phase 1 close-out)
+- [x] First git commit — `8fcc356` (Phase 1).
 
-- [ ] First git commit (awaiting operator preference: commit now vs review first).
+### Phase 2 (core complete)
+- [x] Docker runtime: **Colima** (2 CPU / 3 GB / 20 GB), not Docker Desktop
+      (8 GB budget). Fixed stale `credsStore: "desktop"` in `~/.docker/config.json`.
+- [x] Simulation package `opspilot_sim` (uv workspace member): one image, three
+      roles set by env (`api-gateway → order-service → payment-service`).
+- [x] Health checks (`/health`, `/ready`), structured **JSON logs** (trace-id
+      propagated across the chain), Prometheus **`/metrics`**.
+- [x] Runtime **fault injection** (`/_control/fault`): latency, error, cpu,
+      memory, crash.
+- [x] Docker Compose (3 services, 256 MB cap each) + Makefile `sim-*` targets.
+- [x] 2 labeled scenarios (`payment-latency-cascade`, `order-error-spike`) +
+      driver `run_scenario.py`; RAM/CPU monitor (`make sim-mem`).
+- [x] Verified end-to-end: smoke 5/5×200; latency 10/10×502 @ ~3.4s (cascade);
+      error 10/10×502 (payment healthy = distractor). ~140 MB total RAM.
+- [x] 16 new sim tests (TestClient, no Docker); full suite **58 passed**.
+
+## Pending (Phase 2 — intentionally deferred, add when needed)
+
+- [ ] Full OpenTelemetry spans (currently lightweight trace-id propagation).
+- [ ] More services / fault types / scenarios (expand when agents need them).
+- [ ] Phase 3: investigation tools that consume this telemetry + V1/V2 baselines.
 
 ## Known notes
 
@@ -56,7 +76,19 @@ provider for later. See ADR-0001 and ADR-0002.
 
 ## Next steps
 
-1. Operator reviews Phase 1.
-2. (Optional) provide `GEMINI_API_KEY` → run approved live smoke test.
-3. On approval, begin **Phase 2 — Infrastructure & data foundation**
-   (minimal microservice subset + Docker Compose; mind the 8 GB budget).
+1. Operator reviews Phase 2 (simulation).
+2. On approval, begin **Phase 3 — Baseline implementations**: investigation
+   tools that read the sim's logs/metrics, then V1 (deterministic Python) and
+   V2 (single LangChain agent) incident handling, with structured incident
+   schemas and baseline accuracy/latency/cost.
+
+## How to run the simulation
+
+```
+make sim-up        # build + start the 3 services
+make sim-smoke     # healthy checkout through the chain
+make sim-scenario SCENARIO=payment-latency-cascade
+make sim-mem       # memory per container
+make sim-down      # stop
+colima stop        # free the VM's RAM when done for the day
+```

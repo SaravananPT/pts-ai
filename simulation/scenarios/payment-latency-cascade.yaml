@@ -1,0 +1,34 @@
+id: payment-latency-cascade
+difficulty: moderate
+title: Payment latency causes a checkout cascade
+description: >
+  The payment-service develops high latency (e.g. a slow external provider or
+  GC pauses). Calls from order-service exceed its downstream timeout, so
+  order-service fails, and api-gateway returns errors to the customer. A single
+  root fault manifests as failures in three services.
+
+inject:
+  - service: payment-service
+    fault:
+      type: latency
+      latency_ms: 4000
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: payment-service
+  fault_type: latency
+  explanation: >
+    Elevated latency in payment-service exceeded order-service's 3s dependency
+    timeout, cascading upstream to api-gateway.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: checkout requests return 502 (dependency_failure)
+  - service: order-service
+    signal: dependency.timeout logs for payment-service; 502 responses
+  - service: payment-service
+    signal: request latency ~4s; otherwise healthy (the true origin)

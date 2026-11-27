@@ -1,22 +1,25 @@
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test test-cov check clean
+.PHONY: help install lint format typecheck test test-cov check clean \
+        sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem
+
+CODE := src tests simulation/src
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 install: ## Create venv and install dev dependencies
 	uv sync --extra dev
 
 lint: ## Run Ruff linter
-	uv run ruff check src tests
+	uv run ruff check $(CODE)
 
 format: ## Auto-format with Ruff
-	uv run ruff format src tests
-	uv run ruff check --fix src tests
+	uv run ruff format $(CODE)
+	uv run ruff check --fix $(CODE)
 
-typecheck: ## Run mypy (strict)
-	uv run mypy src
+typecheck: ## Run mypy (strict on core, relaxed decorators for sim)
+	uv run mypy src simulation/src
 
 test: ## Run the test suite
 	uv run pytest
@@ -29,3 +32,32 @@ check: lint typecheck test ## Run lint + typecheck + tests (CI gate)
 clean: ## Remove caches and build artifacts
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage coverage.xml
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+
+# --- Simulation (Phase 2) --------------------------------------------------
+COMPOSE := docker compose -f simulation/docker-compose.yml
+
+sim-build: ## Build the simulation image
+	$(COMPOSE) build
+
+sim-up: ## Build + start the 3 simulated services
+	$(COMPOSE) up -d --build
+	$(COMPOSE) ps
+
+sim-down: ## Stop and remove the simulated services
+	$(COMPOSE) down
+
+sim-ps: ## Show simulation container status
+	$(COMPOSE) ps
+
+sim-logs: ## Tail simulation logs
+	$(COMPOSE) logs -f --tail=50
+
+sim-smoke: ## Drive a healthy checkout through the chain
+	uv run python simulation/scenarios/run_scenario.py --smoke
+
+sim-scenario: ## Run a labeled incident scenario (SCENARIO=<id>)
+	uv run python simulation/scenarios/run_scenario.py --scenario $(SCENARIO)
+
+sim-mem: ## Show per-container memory usage
+	docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" \
+		opspilot-api-gateway opspilot-order-service opspilot-payment-service
