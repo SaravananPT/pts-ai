@@ -32,6 +32,12 @@ need.
 > backend; CI. See [`docs/PROGRESS.md`](docs/PROGRESS.md),
 > [`docs/EVALUATION.md`](docs/EVALUATION.md) (results), and [`docs/adr/`](docs/adr/).
 
+## Dashboard
+
+A self-contained visual dashboard (benchmark, architectures, resolution loop,
+findings) lives at [`frontend/index.html`](frontend/index.html) — open it in a
+browser; no build step. Theme-aware, all real data.
+
 ## Results (measured, live Gemini)
 
 Four architectures + the adaptive router on identical labeled scenarios
