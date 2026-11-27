@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The entire test suite is offline (mock LLM, no Docker, no network), so CI needs
+# no API keys and no simulation stack — the live smoke test is skipped by default.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Ruff lint
+        run: uv run ruff check src tests simulation/src
+
+      - name: Ruff format check
+        run: uv run ruff format --check src tests simulation/src
+
+      - name: mypy (strict)
+        run: uv run mypy src simulation/src
+
+      - name: Tests + coverage
+        run: uv run pytest --cov --cov-report=term-missing
