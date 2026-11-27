@@ -25,8 +25,7 @@ need.
 > **Status:** V1–V4 + adaptive router implemented and benchmarked live; safe
 > closed-loop auto-remediation (authorize → approve → execute → verify); FastAPI
 > backend; CI. See [`docs/PROGRESS.md`](docs/PROGRESS.md),
-> [`docs/EVALUATION.md`](docs/EVALUATION.md) (results),
-> [`docs/INTERVIEW.md`](docs/INTERVIEW.md), and [`docs/adr/`](docs/adr/).
+> [`docs/EVALUATION.md`](docs/EVALUATION.md) (results), and [`docs/adr/`](docs/adr/).
 
 ## Results (measured, live Gemini)
 

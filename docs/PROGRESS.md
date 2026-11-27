@@ -142,8 +142,9 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       runs every architecture and writes `benchmarks/report.json`; `report.py`
       aggregation (accuracy, mean±stdev latency, per-scenario success) + markdown.
       Runner **hardened** to tolerate per-cell LLM errors (record miss, continue).
-- [x] **Interview deliverables:** `docs/INTERVIEW.md` (senior Q&A grounded in
-      measured results), `docs/RESUME.md` (honest bullets), README results table.
+- [x] **Interview deliverables** (kept OUTSIDE the repo, in a personal prep
+      folder — not pushed): senior Q&A + résumé bullets + errors/fixes log.
+      README results table stays in-repo.
 - [x] 3 report tests; full suite **114 passed**; ruff + mypy clean.
 
 ### Phase 5b — persistent incident memory (done)
