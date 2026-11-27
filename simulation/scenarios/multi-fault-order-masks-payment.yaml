@@ -1,0 +1,41 @@
+id: multi-fault-order-masks-payment
+difficulty: hard
+title: Two simultaneous faults, one masks the other
+description: >
+  order-service errors (5xx) AND payment-service is slow at the same time. But
+  order fails BEFORE it ever calls payment, so payment's latency never manifests
+  upstream — the order error masks it. The correct, honest answer is the fault
+  that is actually blocking traffic (order/error); the payment latency is latent
+  and would only surface after order is fixed. Tests behavior under multiple
+  concurrent faults and the "fix the blocker first" reality of incident response.
+
+inject:
+  - service: order-service
+    fault:
+      type: error
+      error_rate: 1.0
+  - service: payment-service
+    fault:
+      type: latency
+      latency_ms: 2000
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: order-service
+  fault_type: error
+  explanation: >
+    order-service returns 5xx and short-circuits before calling payment, so the
+    payment latency is masked. The blocking root cause is order/error; payment is
+    a latent second fault to address on the next pass.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: dependency 5xx to order-service; 502s
+  - service: order-service
+    signal: high 5xx rate; no outbound calls to payment (short-circuits)
+  - service: payment-service
+    signal: no traffic (its latency is masked by the order error)

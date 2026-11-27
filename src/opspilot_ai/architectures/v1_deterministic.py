@@ -142,7 +142,10 @@ class V1Deterministic(Architecture):
 
     def _classify(self, m: ServiceMetrics, arrival_outcome: str | None) -> tuple[str, float] | None:
         """Classify the root fault from the service's own signals, else from how
-        its upstream caller observed it failing (timeout -> latency, 5xx -> error)."""
+        its upstream caller observed it failing (timeout -> latency, 5xx -> error,
+        conn_error / unreachable -> crash)."""
+        if not m.reachable:
+            return "crash", 0.8
         high_latency = m.avg_latency_s >= self._latency_threshold
         high_errors = m.error_rate >= self._error_threshold
         if high_latency and not high_errors:

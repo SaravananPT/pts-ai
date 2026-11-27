@@ -118,7 +118,9 @@ class V2SingleAgent(Architecture):
         diagnosis_args: dict[str, Any] | None = None
 
         for _ in range(self._max_steps):
-            ai: AIMessage = await model.ainvoke(messages)
+            from opspilot_ai.architectures.langchain_model import ainvoke_with_retry
+
+            ai: AIMessage = await ainvoke_with_retry(model, messages)
             llm_calls += 1
             usage: Any = ai.usage_metadata or {}
             input_tokens += int(usage.get("input_tokens", 0))

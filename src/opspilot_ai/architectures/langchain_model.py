@@ -10,13 +10,32 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 from langchain_litellm import ChatLiteLLM
 from pydantic import BaseModel
+from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.llm.provider import get_provider_spec, resolve_model
+
+
+async def ainvoke_with_retry(
+    model: Any, messages: list[BaseMessage], *, max_retries: int = 3
+) -> Any:
+    """Invoke a LangChain chat model, retrying transient failures (e.g. 429s)
+    with exponential backoff. ChatLiteLLM has no built-in retry, so a burst of
+    calls on a free tier would otherwise crash mid-run."""
+    retryer: AsyncRetrying = AsyncRetrying(
+        stop=stop_after_attempt(max_retries + 1),
+        wait=wait_exponential(multiplier=1.0, max=20.0),
+        retry=retry_if_exception_type(Exception),
+        reraise=True,
+    )
+    async for attempt in retryer:
+        with attempt:
+            return await model.ainvoke(messages)
+    raise RuntimeError("unreachable: AsyncRetrying exhausted")
 
 
 def build_chat_model(settings: LLMSettings) -> ChatLiteLLM:
@@ -53,7 +72,9 @@ async def structured_call(
         args_schema=schema,
     )
     bound = model.bind_tools([tool])
-    ai = await bound.ainvoke([SystemMessage(content=system), HumanMessage(content=user)])
+    ai = await ainvoke_with_retry(
+        bound, [SystemMessage(content=system), HumanMessage(content=user)]
+    )
     usage: Any = ai.usage_metadata or {}
     args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
     return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))

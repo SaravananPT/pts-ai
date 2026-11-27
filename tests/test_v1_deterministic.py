@@ -92,6 +92,26 @@ async def test_error_spike_blames_order_not_the_healthy_leaf() -> None:
     assert top.fault_type == "error"
 
 
+async def test_crash_unreachable_service_is_detected() -> None:
+    # order-service crashed: gateway sees a connection error, order is unreachable.
+    metrics = {
+        "api-gateway": ServiceMetrics(
+            service="api-gateway",
+            total_requests=10,
+            error_requests=10,
+            dependency_failures={"order-service": {"conn_error": 10}},
+        ),
+        "order-service": ServiceMetrics(service="order-service", reachable=False),
+        "payment-service": ServiceMetrics(service="payment-service"),
+    }
+    v1 = V1Deterministic(FakeTelemetry(metrics), default_topology())
+    diag = await v1.investigate(_incident())
+    top = diag.top_hypothesis
+    assert top is not None
+    assert top.service == "order-service"
+    assert top.fault_type == "crash"
+
+
 async def test_healthy_system_yields_no_hypothesis() -> None:
     healthy = {
         name: ServiceMetrics(service=name, total_requests=20, error_requests=0, avg_latency_s=0.05)

@@ -1,0 +1,34 @@
+id: payment-error-cascade
+difficulty: moderate
+title: Payment errors cascade upstream
+description: >
+  payment-service returns 5xx for every request (unlike the latency case, it
+  fails fast). order-service sees 5xx from payment and fails; api-gateway
+  surfaces failed checkouts. The failure type (5xx vs timeout) distinguishes
+  this from payment-latency-cascade.
+
+inject:
+  - service: payment-service
+    fault:
+      type: error
+      error_rate: 1.0
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: payment-service
+  fault_type: error
+  explanation: >
+    order-service observes 5xx (not timeout) calling payment-service; payment is
+    erroring at the origin. api-gateway and order-service are symptoms.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: dependency 5xx to order-service; 502s
+  - service: order-service
+    signal: dependency 5xx to payment-service; 502s
+  - service: payment-service
+    signal: high 5xx rate (the origin)

@@ -1,0 +1,31 @@
+id: order-crash
+difficulty: moderate
+title: Order-service crashes under load
+description: >
+  order-service crashes (process exit) when hit. api-gateway sees connection
+  errors to it; the container restarts under its policy. The signal is a
+  connection error to order (not a 5xx or timeout), which points to a crash
+  rather than an application error or latency.
+
+inject:
+  - service: order-service
+    fault:
+      type: crash
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: order-service
+  fault_type: crash
+  explanation: >
+    api-gateway observes connection errors calling order-service (conn_error),
+    which indicates the process died, not a 5xx (error) or timeout (latency).
+
+expected_symptoms:
+  - service: api-gateway
+    signal: dependency conn_error to order-service; 502s
+  - service: order-service
+    signal: process exits and restarts (healthcheck flaps)

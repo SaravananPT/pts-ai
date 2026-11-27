@@ -178,3 +178,17 @@ Reproduce clean numbers by running one architecture at a time
 (`make bench ARCH=v3`) or by pacing runs within the free-tier RPM. This is a
 free-tier constraint, not an architectural result — and a good reminder to
 separate *measurement artifacts* from *measured truth*.
+
+### Expanded scenario set (6 scenarios)
+
+Added `order-crash` (crash → unreachable service), `payment-error-cascade`
+(5xx vs. timeout), and `multi-fault-order-masks-payment` (two simultaneous
+faults where the upstream error masks a downstream latency). V1 deterministic now
+scores **5/6 (83%)** — it correctly handles crash (via connection-error /
+unreachable → crash), 5xx vs. timeout, and the masked multi-fault; the single
+case it still fails is `payment-slow-degradation` (soft latency, no failure
+trail), which remains the clear motivation for LLM reasoning.
+
+A robustness fix fell out of `order-crash`: the telemetry tool now treats an
+**unreachable service as a signal** (`reachable=False` → crash), instead of
+throwing when a crashed service can't be scraped.

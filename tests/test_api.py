@@ -25,9 +25,13 @@ class _StubArch:
         )
 
 
-def _client(api_key: str | None = None) -> TestClient:
+def _client(api_key: str | None = None, memory: object | None = None) -> TestClient:
     settings = Settings(_env_file=None, api_key=api_key)  # type: ignore[call-arg]
-    app = create_app(settings, architecture_builder=lambda _name: _StubArch())
+    app = create_app(
+        settings,
+        architecture_builder=lambda _name: _StubArch(),
+        memory=memory,  # type: ignore[arg-type]
+    )
     return TestClient(app)
 
 
@@ -78,3 +82,30 @@ def test_known_architectures_accepted(arch: str) -> None:
         json={"incident_id": "i", "description": "d", "architecture": arch},
     )
     assert resp.status_code == 200
+
+
+def test_resolve_is_dry_run_with_authorized_plan() -> None:
+    resp = _client().post("/resolve", json={"incident_id": "i", "description": "d"})
+    body = resp.json()
+    assert resp.status_code == 200
+    assert body["proposed_action"]["action_type"] == "restart_service"
+    assert body["proposed_action"]["target"] == "payment-service"
+    assert body["authorized"] is True
+    assert "dry-run" in body["note"]  # execution not exposed over HTTP
+
+
+def test_incidents_empty_without_memory() -> None:
+    assert _client().get("/incidents").json() == []
+
+
+def test_incidents_returns_recorded(tmp_path: object) -> None:
+    from pathlib import Path
+
+    from opspilot_ai.memory.store import IncidentMemory
+    from opspilot_ai.schemas.remediation import ResolutionReport
+
+    mem = IncidentMemory(Path(str(tmp_path)) / "m.db")
+    mem.record(ResolutionReport(incident_id="past-1", diagnosed_service="payment-service"))
+    body = _client(memory=mem).get("/incidents").json()
+    assert len(body) == 1
+    assert body[0]["incident_id"] == "past-1"

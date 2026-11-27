@@ -23,8 +23,13 @@ from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.registry import ARCHITECTURE_IDS, build_architecture
 from opspilot_ai.config.settings import Settings, get_settings
 from opspilot_ai.evaluation.scenarios import load_scenarios
+from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.logging import configure_logging, get_logger
+from opspilot_ai.memory.store import IncidentMemory
+from opspilot_ai.remediation.planner import propose_action
 from opspilot_ai.schemas.incident import Diagnosis, Incident
+from opspilot_ai.schemas.memory import MemoryRecord
+from opspilot_ai.tools.topology import default_topology
 
 ArchitectureBuilder = Callable[[str], Architecture]
 
@@ -40,6 +45,7 @@ def create_app(
     settings: Settings | None = None,
     *,
     architecture_builder: ArchitectureBuilder | None = None,
+    memory: IncidentMemory | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.log_json)
@@ -49,7 +55,9 @@ def create_app(
         return build_architecture(name, llm_settings=settings.llm)
 
     builder = architecture_builder or default_builder
-    app = FastAPI(title="OpsPilot AI", version="0.1.0")
+    topology = default_topology()
+    authorizer = ActionAuthorizer({"restart_service"}, topology.names())
+    app = FastAPI(title="PTS AI — OpsPilot", version="0.1.0")
 
     def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
         expected = settings.api_key.get_secret_value() if settings.api_key else None
@@ -101,5 +109,38 @@ def create_app(
             affected_services=req.affected_services,
         )
         return await arch.investigate(incident)
+
+    @app.post("/resolve", dependencies=[Depends(require_api_key)])
+    async def resolve(req: DiagnoseRequest) -> dict[str, object]:
+        """DRY-RUN: diagnose + propose + authorize. Execution is deliberately NOT
+        exposed over HTTP — infra-changing actions stay behind the approval-gated
+        pipeline (ADR-0005). Returns the plan a human would then approve."""
+        if req.architecture not in ARCHITECTURE_IDS:
+            raise HTTPException(
+                status_code=400, detail=f"unknown architecture '{req.architecture}'"
+            )
+        arch = builder(req.architecture)
+        incident = Incident(
+            incident_id=req.incident_id,
+            description=req.description,
+            affected_services=req.affected_services,
+        )
+        diagnosis = await arch.investigate(incident)
+        action = propose_action(diagnosis)
+        authz = authorizer.authorize(action) if action else None
+        return {
+            "diagnosis": diagnosis.model_dump(),
+            "proposed_action": action.model_dump() if action else None,
+            "authorized": authz.allowed if authz else False,
+            "authorization_reason": authz.reason if authz else "no actionable hypothesis",
+            "note": "dry-run: execution requires human approval via the resolution "
+            "pipeline (CLI `make resolve`), not over HTTP",
+        }
+
+    @app.get("/incidents", dependencies=[Depends(require_api_key)])
+    async def incidents(limit: int = 20) -> list[MemoryRecord]:
+        if memory is None:
+            return []
+        return memory.recent(limit)
 
     return app

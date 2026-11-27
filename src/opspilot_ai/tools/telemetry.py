@@ -24,6 +24,7 @@ class ServiceMetrics(BaseModel):
     """Aggregated, business-traffic view of one service's metrics."""
 
     service: str
+    reachable: bool = True
     total_requests: int = 0
     error_requests: int = 0
     avg_latency_s: float = 0.0
@@ -69,8 +70,13 @@ class TelemetryTool:
         return logs
 
     async def fetch_metrics(self, service: str) -> ServiceMetrics:
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
-            resp = await client.get(f"{self._base(service)}/metrics")
+        # An unreachable service is not an error to swallow silently — it's a
+        # signal (the service is down/crashed). Return it as such, never throw.
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                resp = await client.get(f"{self._base(service)}/metrics")
+        except httpx.HTTPError:
+            return ServiceMetrics(service=service, reachable=False)
         return self._parse_metrics(service, resp.text)
 
     @staticmethod
