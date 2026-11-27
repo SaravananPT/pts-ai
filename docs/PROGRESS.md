@@ -2,8 +2,11 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 2 — Infrastructure & data foundation (core complete)
+**Current phase:** Phase 3 — Baselines (V1 done; V2 next)
 **Last updated:** 2026-11-27
+
+> Interview-prep: running errors-and-fixes log kept at
+> `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
 
 ## Architecture note (supersedes original spec)
 
@@ -59,11 +62,24 @@ provider for later. See ADR-0001 and ADR-0002.
       error 10/10×502 (payment healthy = distractor). ~140 MB total RAM.
 - [x] 16 new sim tests (TestClient, no Docker); full suite **58 passed**.
 
-## Pending (Phase 2 — intentionally deferred, add when needed)
+### Phase 3a (done — V1 baseline)
+- [x] Incident/diagnosis schemas (`schemas/incident.py`) — shared contract for V1–V4.
+- [x] Investigation tools: `TelemetryTool` (health/metrics/logs over HTTP; parses
+      Prometheus, **excludes the `sim_active_faults` answer-key gauge**),
+      `Topology` dependency graph. Added `/_debug/logs` ring-buffer to the sim.
+- [x] **V1 deterministic** RCA: graph walk from entry, follows dependency-failure
+      *outcomes* (timeout→latency, 5xx→error) to the root. No LLM.
+- [x] Benchmark harness + runner + CLI (`python -m opspilot_ai.evaluation`).
+- [x] **V1 baseline measured: 2/2 (100%), ~67 ms, $0.00** (see EVALUATION.md).
+- [x] 16 new tests; full suite **74 passed**. Fixed the latency-cascade "None"
+      bug (upstream timeout cancels the slow call → classify from the outcome).
 
-- [ ] Full OpenTelemetry spans (currently lightweight trace-id propagation).
-- [ ] More services / fault types / scenarios (expand when agents need them).
-- [ ] Phase 3: investigation tools that consume this telemetry + V1/V2 baselines.
+## Pending
+
+- [ ] **Phase 3b: V2 single LangChain agent** (needs langchain deps; makes live
+      Gemini calls — verify LangChain↔LiteLLM integration vs current docs first).
+- [ ] Phase 4: V3 sequential + V4 LangGraph + adaptive router + comparison.
+- [ ] Deferred from Phase 2: full OpenTelemetry spans; more scenarios/fault types.
 
 ## Known notes
 

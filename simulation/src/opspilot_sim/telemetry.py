@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import sys
 import uuid
+from collections import deque
 from contextvars import ContextVar
 
 import structlog
@@ -18,6 +19,10 @@ from prometheus_client import Counter, Gauge, Histogram
 from structlog.typing import EventDict, WrappedLogger
 
 TRACE_HEADER = "x-trace-id"
+
+# In-memory ring buffer of recent log events, so an investigation tool can query
+# logs over HTTP (mirroring a log backend like Loki) without shelling to Docker.
+RECENT_LOGS: deque[dict[str, object]] = deque(maxlen=500)
 _trace_id: ContextVar[str] = ContextVar("trace_id", default="-")
 
 # --- Prometheus metrics ----------------------------------------------------
@@ -53,6 +58,7 @@ def configure_logging(service_name: str) -> None:
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
             _add_trace_id,
+            _capture_to_ring,
             structlog.processors.EventRenamer("event"),
             structlog.processors.JSONRenderer(),
         ],
@@ -65,6 +71,11 @@ def configure_logging(service_name: str) -> None:
 
 def _add_trace_id(_logger: WrappedLogger, _name: str, event_dict: EventDict) -> EventDict:
     event_dict.setdefault("trace_id", _trace_id.get())
+    return event_dict
+
+
+def _capture_to_ring(_logger: WrappedLogger, _name: str, event_dict: EventDict) -> EventDict:
+    RECENT_LOGS.append(dict(event_dict))
     return event_dict
 
 

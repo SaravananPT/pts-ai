@@ -49,5 +49,24 @@ Reported **separately** for simple / moderate / complex incidents.
 - `UsageTotals` accumulates calls, tokens, and cost per client instance.
 - Deterministic `mock` provider for repeatable, zero-cost correctness tests.
 
-Results tables will be appended here starting in Phase 4 (first comparison) and
-completed in Phase 7.
+## Results
+
+### V1 — deterministic (Phase 3a, measured 2026-11-27)
+
+Run: `python -m opspilot_ai.evaluation --architecture v1` (stack restarted per
+scenario for clean counters).
+
+| Scenario | Difficulty | Predicted | Expected | Correct | Latency | Cost |
+|---|---|---|---|---|---|---|
+| order-error-spike | simple | order-service / error | order-service / error | ✓ | 66 ms | $0 |
+| payment-latency-cascade | moderate | payment-service / latency | payment-service / latency | ✓ | 68 ms | $0 |
+
+**V1 aggregate:** root-cause accuracy **2/2 (100%)**, avg diagnose latency
+**~67 ms**, LLM cost **$0.00**, 3 tool calls each.
+
+This is the baseline the LLM/multi-agent architectures (V2–V4) must *justify
+beating*. V1 is unbeatable on cost and latency for incidents that fit its
+heuristics; the open question the benchmark answers is how it fares on messier,
+novel, or multi-fault incidents where hand-coded rules break down.
+
+_More architectures and harder scenarios appended as phases land._

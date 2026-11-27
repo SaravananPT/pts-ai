@@ -1,0 +1,58 @@
+"""Tests for scenario loading and diagnosis scoring."""
+
+from __future__ import annotations
+
+from opspilot_ai.evaluation.runner import score_diagnosis
+from opspilot_ai.evaluation.scenarios import load_scenario, load_scenarios
+from opspilot_ai.schemas.incident import Diagnosis, Hypothesis
+
+
+def test_load_scenarios_from_repo() -> None:
+    scenarios = load_scenarios()
+    ids = {s.id for s in scenarios}
+    assert {"payment-latency-cascade", "order-error-spike"} <= ids
+
+
+def test_load_single_scenario_ground_truth() -> None:
+    s = load_scenario("payment-latency-cascade")
+    assert s.expected_root_cause.service == "payment-service"
+    assert s.expected_root_cause.fault_type == "latency"
+    assert s.drive.target == "api-gateway"
+
+
+def test_score_fully_correct() -> None:
+    s = load_scenario("order-error-spike")
+    diag = Diagnosis(
+        incident_id=s.id,
+        architecture="v1_deterministic",
+        hypotheses=[
+            Hypothesis(service="order-service", fault_type="error", confidence=0.9, rationale="x")
+        ],
+    )
+    outcome = score_diagnosis(s, diag)
+    assert outcome.correct
+    assert outcome.service_correct and outcome.fault_correct
+    assert outcome.service_in_topk
+
+
+def test_score_wrong_service() -> None:
+    s = load_scenario("order-error-spike")
+    diag = Diagnosis(
+        incident_id=s.id,
+        architecture="v1_deterministic",
+        hypotheses=[
+            Hypothesis(service="payment-service", fault_type="error", confidence=0.5, rationale="x")
+        ],
+    )
+    outcome = score_diagnosis(s, diag)
+    assert not outcome.correct
+    assert not outcome.service_correct
+    assert not outcome.service_in_topk
+
+
+def test_score_empty_diagnosis() -> None:
+    s = load_scenario("payment-latency-cascade")
+    diag = Diagnosis(incident_id=s.id, architecture="v1_deterministic")
+    outcome = score_diagnosis(s, diag)
+    assert outcome.predicted_service is None
+    assert not outcome.correct

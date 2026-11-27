@@ -18,6 +18,7 @@ from opspilot_sim.clients import DependencyError, call_dependency
 from opspilot_sim.config import ServiceConfig, load_config
 from opspilot_sim.faults import Fault, FaultInjectedError, FaultStore, FaultType
 from opspilot_sim.telemetry import (
+    RECENT_LOGS,
     REQUEST_LATENCY,
     REQUESTS,
     TRACE_HEADER,
@@ -73,6 +74,11 @@ def create_app(config: ServiceConfig | None = None) -> FastAPI:
     @app.get("/metrics")
     async def metrics() -> Response:
         return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.get("/_debug/logs")
+    async def logs(limit: int = 100) -> dict[str, object]:
+        recent = list(RECENT_LOGS)[-limit:]
+        return {"service": config.service_name, "count": len(recent), "logs": recent}
 
     @app.get("/_control/fault")
     async def list_faults() -> dict[str, object]:

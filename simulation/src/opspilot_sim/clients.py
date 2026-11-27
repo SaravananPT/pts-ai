@@ -30,9 +30,7 @@ class DependencyError(Exception):
         self.reason = reason
 
 
-async def call_dependency(
-    service: str, dep: Dependency, timeout_s: float
-) -> dict[str, Any]:
+async def call_dependency(service: str, dep: Dependency, timeout_s: float) -> dict[str, Any]:
     """Call one downstream dependency, propagating the trace id.
 
     Raises :class:`DependencyError` on timeout/connection/5xx so the caller can
@@ -45,9 +43,7 @@ async def call_dependency(
             response = await client.post(url, headers=headers, json={})
         if response.status_code >= 500:
             DEP_REQUESTS.labels(service=service, dependency=dep.name, outcome="5xx").inc()
-            logger.warning(
-                "dependency.error", dependency=dep.name, status=response.status_code
-            )
+            logger.warning("dependency.error", dependency=dep.name, status=response.status_code)
             raise DependencyError(dep.name, f"status {response.status_code}")
         DEP_REQUESTS.labels(service=service, dependency=dep.name, outcome="ok").inc()
         return {"dependency": dep.name, "status": response.status_code}
