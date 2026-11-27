@@ -1,8 +1,13 @@
-# OpsPilot AI
+# PTS AI — OpsPilot
 
-**Adaptive Multi-Agent Orchestration Platform for Autonomous Cloud Incident Investigation and Resolution.**
+**PTS AI · Platform Troubleshooting & Stability** — *Detect. Investigate. Resolve.*
+Adaptive Multi-Agent Intelligence for IT Operations.
 
-OpsPilot AI investigates distributed microservice incidents, identifies root
+> **OpsPilot** is PTS AI's first product: an **Adaptive Multi-Agent AIOps Platform
+> for Autonomous Incident Resolution**. (PTS AI is the umbrella brand; future AI
+> products ship under it. Name/trademark not yet verified.)
+
+OpsPilot investigates distributed microservice incidents, identifies root
 causes, recommends remediation, executes *authorized* actions, and verifies
 recovery. It is built to answer a hard engineering question honestly: **when is
 a multi-agent system actually better than a single agent or plain deterministic
