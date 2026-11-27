@@ -31,3 +31,8 @@ htmlcov/
 *.db
 *.sqlite3
 data/local/
+
+# Generated benchmark artifacts (reproducible via `make bench ARCH=all`).
+# A single burst run can be rate-limited on the free tier; authoritative
+# numbers are the clean per-architecture runs recorded in docs/EVALUATION.md.
+benchmarks/*.json

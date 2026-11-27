@@ -22,9 +22,30 @@ An **adaptive router** picks the cheapest architecture that can handle a given
 incident, so simple incidents never pay for LLMs or multiple agents they don't
 need.
 
-> **Status:** Phase 1 (project + provider-independent LLM foundation). See
-> [`docs/PROGRESS.md`](docs/PROGRESS.md) for the live status and
-> [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) for the full roadmap.
+> **Status:** V1–V4 + adaptive router implemented and benchmarked live; safe
+> closed-loop auto-remediation (authorize → approve → execute → verify); FastAPI
+> backend; CI. See [`docs/PROGRESS.md`](docs/PROGRESS.md),
+> [`docs/EVALUATION.md`](docs/EVALUATION.md) (results),
+> [`docs/INTERVIEW.md`](docs/INTERVIEW.md), and [`docs/adr/`](docs/adr/).
+
+## Results (measured, live Gemini)
+
+Four architectures + the adaptive router on identical labeled scenarios
+(simple → hard). Full detail and methodology in [`docs/EVALUATION.md`](docs/EVALUATION.md);
+raw numbers in `benchmarks/report.json`.
+
+| Architecture | Root-cause accuracy | Avg latency | Cost / incident |
+|---|---|---|---|
+| V1 deterministic | 67% (fails "soft" degradation) | **66 ms** | **$0** |
+| V2 single agent | 100% | ~3.5 s | ~$0.0017 |
+| V3 sequential | 100% | ~2.4 s | ~$0.0008 |
+| V4 LangGraph (parallel + critic) | 100% | ~3.9 s | ~$0.0016 |
+| **Adaptive router** | **100%** | **~1.2 s** | **~$0.0005** |
+
+**Takeaways:** (1) the router matches LLM accuracy at ~⅓ the latency/cost of
+always-on LLM by escalating only when cheap deterministic logic is unsure;
+(2) the most complex architecture (V4) added **no** accuracy on these incidents —
+*complexity must be earned, not assumed*.
 
 ---
 

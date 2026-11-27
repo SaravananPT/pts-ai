@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 6a done (FastAPI backend); Phase 5b/6-rest next
+**Current phase:** Phases 6b/7/8 done (CI, benchmark report, interview docs)
 **Last updated:** 2026-11-27
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -135,12 +135,24 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
 - [x] 7 API tests; full suite **111 passed**. **Live-verified** with curl:
       /health, /scenarios, /diagnose(v1) → real Diagnosis JSON.
 
-## Pending
+### Phase 6b / 7 / 8 (done)
+- [x] **CI** (`.github/workflows/ci.yml`): ruff + format-check + mypy + pytest,
+      fully offline. Verified locally.
+- [x] **Benchmark rigor:** `--repeats N` for nondeterminism; `--architecture all`
+      runs every architecture and writes `benchmarks/report.json`; `report.py`
+      aggregation (accuracy, mean±stdev latency, per-scenario success) + markdown.
+      Runner **hardened** to tolerate per-cell LLM errors (record miss, continue).
+- [x] **Interview deliverables:** `docs/INTERVIEW.md` (senior Q&A grounded in
+      measured results), `docs/RESUME.md` (honest bullets), README results table.
+- [x] 3 report tests; full suite **114 passed**; ruff + mypy clean.
 
-- [ ] Phase 6 rest: `POST /resolve` over HTTP (two-step HITL), CI/CD (GitHub
-      Actions), containerize the API.
-- [ ] Phase 5b: MCP tool integration, persistent incident memory, runbook
-      retrieval, LangGraph checkpointing, cost-aware model routing.
+## Pending (true backlog — core is complete)
+
+- [ ] Phase 5b: MCP tools, persistent incident memory, runbook retrieval,
+      LangGraph checkpointing, cost-aware model routing.
+- [ ] `POST /resolve` over HTTP (two-step HITL); containerize the API.
+- [ ] Phase 7+: harder multi-fault / ambiguous scenarios (so V4 earns its cost);
+      Next.js dashboard (Phase 8).
 - [ ] Phase 6: FastAPI backend, authz, audit logging, guardrails, CI/CD.
 - [ ] Phase 7: harder/multi-fault scenarios (so V4 earns its cost); repeat runs
       for nondeterminism variance; optimize tokens/latency; charts.

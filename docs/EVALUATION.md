@@ -163,3 +163,18 @@ repeat every cell N times to report variance (single runs here).
 
 _All four architectures (V1–V4) + adaptive router are now implemented and
 benchmarked end-to-end against a live Gemini model._
+
+### Note on `--architecture all` burst runs vs. free-tier rate limits
+
+The authoritative numbers above come from **clean, per-architecture** runs. A
+single `--architecture all --repeats 1` burst (5 architectures × 3 scenarios in
+quick succession) can trip the **Gemini free-tier rate limit**, causing some
+LLM cells to error. The benchmark runner is hardened to record such a cell as a
+*miss* and continue (so a run always completes), but the resulting
+`benchmarks/report.json` from a rate-limited burst **understates** V3/V4 (they
+show fewer LLM calls and lower accuracy than their true, un-throttled results).
+
+Reproduce clean numbers by running one architecture at a time
+(`make bench ARCH=v3`) or by pacing runs within the free-tier RPM. This is a
+free-tier constraint, not an architectural result — and a good reminder to
+separate *measurement artifacts* from *measured truth*.
