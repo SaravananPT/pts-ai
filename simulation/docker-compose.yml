@@ -1,5 +1,6 @@
 # OpsPilot AI simulation — 3 services, one image, roles set by env.
-# Each container is memory-capped to stay within an 8 GB host budget.
+# Each container is memory- AND CPU-capped to stay within an 8 GB / 2-CPU host
+# budget (Colima), and ports bind to 127.0.0.1 only — never all interfaces.
 
 name: opspilot-sim
 
@@ -9,6 +10,8 @@ x-service-base: &service-base
   image: opspilot-sim:latest
   restart: unless-stopped
   mem_limit: 256m
+  # CPU cap per container; three services stay within Colima's 2-CPU budget.
+  cpus: 0.5
   networks: [opsnet]
 
 services:
@@ -20,7 +23,7 @@ services:
       SIM_PORT: "8080"
       SIM_BUSINESS_PATH: /checkout
       SIM_DEPENDENCIES: '[{"name":"order-service","url":"http://order-service:8081","path":"/orders"}]'
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on: [order-service]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/health').getcode()==200 else 1)"]
@@ -37,7 +40,7 @@ services:
       SIM_PORT: "8081"
       SIM_BUSINESS_PATH: /orders
       SIM_DEPENDENCIES: '[{"name":"payment-service","url":"http://payment-service:8082","path":"/payments"}]'
-    ports: ["8081:8081"]
+    ports: ["127.0.0.1:8081:8081"]
     depends_on: [payment-service]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8081/health').getcode()==200 else 1)"]
@@ -54,7 +57,7 @@ services:
       SIM_PORT: "8082"
       SIM_BUSINESS_PATH: /payments
       SIM_DEPENDENCIES: "[]"
-    ports: ["8082:8082"]
+    ports: ["127.0.0.1:8082:8082"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8082/health').getcode()==200 else 1)"]
       interval: 10s

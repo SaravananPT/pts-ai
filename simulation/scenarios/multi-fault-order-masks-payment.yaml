@@ -32,6 +32,15 @@ expected_root_cause:
     payment latency is masked. The blocking root cause is order/error; payment is
     a latent second fault to address on the next pass.
 
+# Secondary (latent) cause: payment is genuinely slow, but masked by the order
+# error. A multi-cause-aware diagnosis should surface it too (P1-12).
+expected_root_causes_secondary:
+  - service: payment-service
+    fault_type: latency
+    explanation: >
+      payment-service is injected with 2s latency but receives no traffic while
+      order short-circuits; it surfaces only after order/error is fixed.
+
 expected_symptoms:
   - service: api-gateway
     signal: dependency 5xx to order-service; 502s

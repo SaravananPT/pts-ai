@@ -56,3 +56,41 @@ def test_score_empty_diagnosis() -> None:
     outcome = score_diagnosis(s, diag)
     assert outcome.predicted_service is None
     assert not outcome.correct
+    assert outcome.status.value == "abstained"
+
+
+def test_symptom_description_does_not_leak_root_cause() -> None:
+    # P1-9: the text handed to an architecture must not name the root-cause
+    # service or fault type (those live in the id/title/explanation only).
+    for s in load_scenarios():
+        desc = s.symptom_description().lower()
+        assert s.expected_root_cause.service not in desc
+        assert s.expected_root_cause.fault_type not in desc
+
+
+def test_multi_cause_recall_counts_all_expected() -> None:
+    # P1-12: the multi-fault scenario has two expected causes; a diagnosis that
+    # names both scores full recall, one scores half.
+    s = load_scenario("multi-fault-order-masks-payment")
+    assert len(s.all_expected_root_causes()) == 2
+
+    both = Diagnosis(
+        incident_id=s.id,
+        architecture="x",
+        hypotheses=[
+            Hypothesis(service="order-service", fault_type="error", confidence=0.9, rationale="x"),
+            Hypothesis(
+                service="payment-service", fault_type="latency", confidence=0.6, rationale="y"
+            ),
+        ],
+    )
+    assert score_diagnosis(s, both).multi_cause_recall == 1.0
+
+    one = Diagnosis(
+        incident_id=s.id,
+        architecture="x",
+        hypotheses=[
+            Hypothesis(service="order-service", fault_type="error", confidence=0.9, rationale="x")
+        ],
+    )
+    assert score_diagnosis(s, one).multi_cause_recall == 0.5

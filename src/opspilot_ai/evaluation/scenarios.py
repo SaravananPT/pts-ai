@@ -37,9 +37,33 @@ class Scenario(BaseModel):
     difficulty: str = "unknown"
     title: str = ""
     description: str = ""
+    # Optional customer-facing symptom shown to the architecture at trigger time.
+    # If unset, one is derived from the entry point (never naming the root cause).
+    symptom: str = ""
     inject: list[FaultInjection] = Field(default_factory=list)
     drive: DriveSpec
     expected_root_cause: RootCause
+    # Additional concurrent root causes for multi-fault scenarios (P1-12). The
+    # primary cause above is the blocking one; these are secondary/latent.
+    expected_root_causes_secondary: list[RootCause] = Field(default_factory=list)
+
+    def all_expected_root_causes(self) -> list[RootCause]:
+        """Primary (blocking) cause first, then any secondary causes."""
+        return [self.expected_root_cause, *self.expected_root_causes_secondary]
+
+    def symptom_description(self) -> str:
+        """A leak-free description for the architecture (P1-9).
+
+        Describes only the customer-facing symptom at the entry point — never the
+        root-cause service or fault type, which the scenario id/title/explanation
+        would otherwise reveal. An on-call engineer starts from exactly this.
+        """
+        if self.symptom:
+            return self.symptom
+        return (
+            f"Customer-facing requests to {self.drive.target}{self.drive.path} are "
+            f"failing or degraded. Investigate and determine the root cause."
+        )
 
 
 def load_scenario(scenario_id: str, scenarios_dir: Path = DEFAULT_SCENARIOS_DIR) -> Scenario:

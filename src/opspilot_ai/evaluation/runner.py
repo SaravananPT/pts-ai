@@ -1,6 +1,13 @@
-"""Score an architecture's diagnosis against a scenario's ground truth."""
+"""Score an architecture's diagnosis against a scenario's ground truth.
+
+Outcomes are typed by *why* they turned out as they did (P1-10): a provider 429
+and an infrastructure failure are not the same as a wrong answer or an honest
+abstention, and must not be averaged together into "accuracy".
+"""
 
 from __future__ import annotations
+
+from enum import StrEnum
 
 from pydantic import BaseModel
 
@@ -8,11 +15,22 @@ from opspilot_ai.evaluation.scenarios import Scenario
 from opspilot_ai.schemas.incident import Diagnosis
 
 
+class OutcomeStatus(StrEnum):
+    """Why a benchmark cell turned out the way it did."""
+
+    CORRECT = "correct"  # top-1 service AND fault match ground truth
+    INCORRECT = "incorrect"  # produced a hypothesis, but it was wrong
+    ABSTAINED = "abstained"  # produced no actionable hypothesis
+    PROVIDER_ERROR = "provider_error"  # LLM/provider failure (e.g. 429, timeout)
+    INFRA_ERROR = "infra_error"  # simulation not healthy / unreachable
+
+
 class ScenarioOutcome(BaseModel):
     """The scored result of one architecture on one scenario."""
 
     scenario_id: str
     architecture: str
+    status: OutcomeStatus
     expected_service: str
     expected_fault: str
     predicted_service: str | None
@@ -21,6 +39,8 @@ class ScenarioOutcome(BaseModel):
     fault_correct: bool
     # Did the correct service appear anywhere in the ranked hypotheses (top-k)?
     service_in_topk: bool
+    # Fraction of ALL expected root causes (multi-fault) found in the hypotheses.
+    multi_cause_recall: float
     latency_s: float
     tool_calls: int
     llm_calls: int
@@ -32,25 +52,77 @@ class ScenarioOutcome(BaseModel):
         """A diagnosis is fully correct when both service and fault type match."""
         return self.service_correct and self.fault_correct
 
+    @property
+    def attempted(self) -> bool:
+        """Did the architecture actually produce a scoreable attempt? Infra and
+        provider failures are not attempts and are excluded from accuracy."""
+        return self.status not in (OutcomeStatus.INFRA_ERROR, OutcomeStatus.PROVIDER_ERROR)
+
 
 def score_diagnosis(scenario: Scenario, diagnosis: Diagnosis) -> ScenarioOutcome:
     expected = scenario.expected_root_cause
     top = diagnosis.top_hypothesis
     predicted_service = top.service if top else None
     predicted_fault = top.fault_type if top else None
+    service_correct = predicted_service == expected.service
+    fault_correct = predicted_fault == expected.fault_type
+
+    expected_all = scenario.all_expected_root_causes()
+    predicted_services = {h.service for h in diagnosis.hypotheses}
+    found = sum(1 for rc in expected_all if rc.service in predicted_services)
+    multi_cause_recall = found / len(expected_all) if expected_all else 0.0
+
+    if top is None:
+        status = OutcomeStatus.ABSTAINED
+    elif service_correct and fault_correct:
+        status = OutcomeStatus.CORRECT
+    else:
+        status = OutcomeStatus.INCORRECT
+
     return ScenarioOutcome(
         scenario_id=scenario.id,
         architecture=diagnosis.architecture,
+        status=status,
         expected_service=expected.service,
         expected_fault=expected.fault_type,
         predicted_service=predicted_service,
         predicted_fault=predicted_fault,
-        service_correct=predicted_service == expected.service,
-        fault_correct=predicted_fault == expected.fault_type,
+        service_correct=service_correct,
+        fault_correct=fault_correct,
         service_in_topk=any(h.service == expected.service for h in diagnosis.hypotheses),
+        multi_cause_recall=multi_cause_recall,
         latency_s=diagnosis.latency_s,
         tool_calls=diagnosis.tool_calls,
         llm_calls=diagnosis.llm_calls,
         tokens=diagnosis.tokens,
         cost_usd=diagnosis.cost_usd,
+    )
+
+
+def error_outcome(
+    scenario: Scenario, architecture: str, status: OutcomeStatus
+) -> ScenarioOutcome:
+    """An outcome for a cell that never produced a scoreable diagnosis (P1-10).
+
+    Used for infrastructure and provider failures so they are *recorded and
+    classified*, never silently dropped or counted as an incorrect diagnosis.
+    """
+    expected = scenario.expected_root_cause
+    return ScenarioOutcome(
+        scenario_id=scenario.id,
+        architecture=architecture,
+        status=status,
+        expected_service=expected.service,
+        expected_fault=expected.fault_type,
+        predicted_service=None,
+        predicted_fault=None,
+        service_correct=False,
+        fault_correct=False,
+        service_in_topk=False,
+        multi_cause_recall=0.0,
+        latency_s=0.0,
+        tool_calls=0,
+        llm_calls=0,
+        tokens=0,
+        cost_usd=0.0,
     )

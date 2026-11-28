@@ -9,12 +9,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from uuid import uuid4
 
 from opspilot_ai.architectures.registry import build_architecture
 from opspilot_ai.evaluation.harness import SimHarness
-from opspilot_ai.evaluation.runner import ScenarioOutcome, score_diagnosis
+from opspilot_ai.evaluation.runner import (
+    OutcomeStatus,
+    ScenarioOutcome,
+    error_outcome,
+    score_diagnosis,
+)
 from opspilot_ai.evaluation.scenarios import load_scenarios
-from opspilot_ai.schemas.incident import Diagnosis, Incident
+from opspilot_ai.schemas.incident import Incident
 
 
 async def run(architecture: str, repeats: int = 1) -> list[ScenarioOutcome]:
@@ -23,36 +29,54 @@ async def run(architecture: str, repeats: int = 1) -> list[ScenarioOutcome]:
     scenarios = load_scenarios()
     outcomes: list[ScenarioOutcome] = []
 
+    # A unique id per benchmark run; combined with a per-cell counter it yields a
+    # distinct, anonymized incident id for every cell. That id is also the V4
+    # checkpoint thread_id, so repeated trials never resume a prior cell's state
+    # (P1-11) — and it leaks nothing about the root cause (P1-9).
+    run_id = uuid4().hex[:8]
+    counter = 0
+
     for rep in range(repeats):
         for scenario in scenarios:
+            counter += 1
+            incident_id = f"INC-{run_id}-{counter:03d}"
             tag = f" (run {rep + 1}/{repeats})" if repeats > 1 else ""
-            print(f"\n▶ {scenario.id} ({scenario.difficulty}){tag}")
+            print(f"\n▶ {scenario.id} ({scenario.difficulty}) [{incident_id}]{tag}")
             harness.restart()
             if not harness.wait_healthy():
-                print("  !! services not healthy; skipping")
+                print("  !! services not healthy; recording as infra_error")
+                outcomes.append(
+                    error_outcome(scenario, architecture, OutcomeStatus.INFRA_ERROR)
+                )
                 continue
             harness.clear_faults()
             harness.inject(scenario)
             harness.drive(scenario)
 
+            # P1-9: hand the architecture an anonymized id and a symptom-only
+            # description — never the scenario's answer-bearing title/id.
             incident = Incident(
-                incident_id=scenario.id,
-                description=scenario.title,
+                incident_id=incident_id,
+                description=scenario.symptom_description(),
                 affected_services=[scenario.drive.target],
             )
             try:
                 diagnosis = await arch.investigate(incident)
-            except Exception as exc:  # one bad cell must not kill the whole run
-                print(f"  ! cell failed ({type(exc).__name__}); recording as miss")
-                diagnosis = Diagnosis(incident_id=scenario.id, architecture=architecture)
+            except Exception as exc:  # a provider failure is not a wrong answer
+                print(f"  ! cell failed ({type(exc).__name__}); recording as provider_error")
+                outcomes.append(
+                    error_outcome(scenario, architecture, OutcomeStatus.PROVIDER_ERROR)
+                )
+                continue
             finally:
                 harness.clear_faults()
 
             outcome = score_diagnosis(scenario, diagnosis)
             outcomes.append(outcome)
-            mark = "✓" if outcome.correct else "✗"
+            mark = {"correct": "✓", "incorrect": "✗", "abstained": "∅"}.get(outcome.status, "?")
             print(
-                f"  {mark} predicted {outcome.predicted_service}/{outcome.predicted_fault} "
+                f"  {mark} [{outcome.status}] predicted "
+                f"{outcome.predicted_service}/{outcome.predicted_fault} "
                 f"| expected {outcome.expected_service}/{outcome.expected_fault} "
                 f"| {diagnosis.latency_s * 1000:.0f}ms, {outcome.tool_calls} tool calls, "
                 f"${outcome.cost_usd:.6f}"
@@ -65,17 +89,24 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
         print("\nno outcomes.")
         return
     n = len(outcomes)
-    correct = sum(o.correct for o in outcomes)
-    svc = sum(o.service_correct for o in outcomes)
-    topk = sum(o.service_in_topk for o in outcomes)
-    avg_latency = sum(o.latency_s for o in outcomes) / n
-    total_cost = sum(o.cost_usd for o in outcomes)
-    print(f"\n=== {label}: {n} scenarios ===")
-    print(f"  full root-cause accuracy : {correct}/{n} ({correct / n:.0%})")
-    print(f"  service accuracy (top-1) : {svc}/{n} ({svc / n:.0%})")
-    print(f"  service in top-k         : {topk}/{n} ({topk / n:.0%})")
+    attempted = [o for o in outcomes if o.attempted]
+    a = len(attempted)
+    correct = sum(o.correct for o in attempted)
+    svc = sum(o.service_correct for o in attempted)
+    topk = sum(o.service_in_topk for o in attempted)
+    avg_latency = sum(o.latency_s for o in attempted) / a if a else 0.0
+    total_cost = sum(o.cost_usd for o in attempted)
+    counts: dict[str, int] = {}
+    for o in outcomes:
+        counts[o.status] = counts.get(o.status, 0) + 1
+    print(f"\n=== {label}: {n} cells ({a} attempted) ===")
+    pct = f"({correct / a:.0%})" if a else "(n/a)"
+    print(f"  full root-cause accuracy : {correct}/{a} {pct}")
+    print(f"  service accuracy (top-1) : {svc}/{a}")
+    print(f"  service in top-k         : {topk}/{a}")
     print(f"  avg diagnose latency     : {avg_latency * 1000:.0f} ms")
     print(f"  total LLM cost           : ${total_cost:.6f}")
+    print(f"  outcome breakdown        : {counts}")
 
 
 _ALL = ["v1", "v2", "v3", "v4", "router"]

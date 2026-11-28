@@ -143,6 +143,26 @@ async def test_checkpointing_persists_graph_state() -> None:
     assert snapshot.values.get("hypothesis") is not None
 
 
+async def test_unique_thread_ids_prevent_checkpoint_contamination() -> None:
+    # P1-11: with a shared checkpointer, REUSING a thread_id (incident_id) across
+    # runs corrupts the second run — the operator.add reducers accumulate the prior
+    # run's counters/evidence. Unique ids (as the benchmark now assigns) keep each
+    # trial independent.
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    saver = InMemorySaver()
+    v4 = V4LangGraph(
+        RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(), checkpointer=saver
+    )
+    first = await v4.investigate(Incident(incident_id="same", description="d"))
+    reused = await v4.investigate(Incident(incident_id="same", description="d"))
+    unique = await v4.investigate(Incident(incident_id="unique", description="d"))
+
+    assert first.llm_calls == 4
+    assert reused.llm_calls > 4  # contaminated by the prior run's accumulated state
+    assert unique.llm_calls == 4  # a distinct id is clean, as the benchmark ensures
+
+
 async def test_v4_resumes_from_sqlite_checkpoint(tmp_path: Any) -> None:
     # P1-6: state persisted to SQLite survives a simulated process restart and is
     # resumable under the same thread_id — a real durable checkpoint, not in-memory.

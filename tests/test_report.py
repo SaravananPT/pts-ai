@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from opspilot_ai.evaluation.report import BenchmarkReport, aggregate, render_markdown
-from opspilot_ai.evaluation.runner import ScenarioOutcome
+from opspilot_ai.evaluation.runner import OutcomeStatus, ScenarioOutcome, error_outcome
+from opspilot_ai.evaluation.scenarios import DriveSpec, RootCause, Scenario
 
 
 def _outcome(scenario: str, correct: bool, latency_s: float, cost: float = 0.0) -> ScenarioOutcome:
     return ScenarioOutcome(
         scenario_id=scenario,
         architecture="v1",
+        status=OutcomeStatus.CORRECT if correct else OutcomeStatus.INCORRECT,
         expected_service="payment-service",
         expected_fault="latency",
         predicted_service="payment-service" if correct else "api-gateway",
@@ -17,11 +19,20 @@ def _outcome(scenario: str, correct: bool, latency_s: float, cost: float = 0.0) 
         service_correct=correct,
         fault_correct=True,
         service_in_topk=correct,
+        multi_cause_recall=1.0 if correct else 0.0,
         latency_s=latency_s,
         tool_calls=3,
         llm_calls=0,
         tokens=0,
         cost_usd=cost,
+    )
+
+
+def _scenario() -> Scenario:
+    return Scenario(
+        id="s",
+        drive=DriveSpec(target="api-gateway", path="/checkout"),
+        expected_root_cause=RootCause(service="payment-service", fault_type="latency"),
     )
 
 
@@ -52,3 +63,26 @@ def test_render_markdown_has_rows() -> None:
     md = render_markdown(report)
     assert "Architecture" in md
     assert "v1" in md
+
+
+def test_failures_excluded_from_accuracy() -> None:
+    # P1-10: a provider error and an infra error must NOT be counted as wrong
+    # answers; accuracy is measured over attempted cells only.
+    scenario = _scenario()
+    outcomes = [
+        _outcome("A", True, 0.05),
+        error_outcome(scenario, "v1", OutcomeStatus.PROVIDER_ERROR),
+        error_outcome(scenario, "v1", OutcomeStatus.INFRA_ERROR),
+    ]
+    summary = aggregate("v1", outcomes, repeats=1)
+    assert summary.runs == 3
+    assert summary.attempted == 1
+    assert summary.accuracy == 1.0  # 1/1 attempted, not 1/3
+    assert summary.status_counts["provider_error"] == 1
+    assert summary.status_counts["infra_error"] == 1
+
+
+def test_empty_summary_has_attempted_field() -> None:
+    summary = aggregate("v1", [], repeats=1)
+    assert summary.attempted == 0
+    assert summary.accuracy == 0.0
