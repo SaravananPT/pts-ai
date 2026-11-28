@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Ops-console palette — teal signal accent on cool neutrals. Both themes. */
+:root {
+  --bg: #eef1f5; --surface: #ffffff; --surface-2: #f4f6f9;
+  --ink: #0f1a24; --muted: #586472; --border: #dde3ea;
+  --accent: #0b7a86; --good: #1a7f4b; --warn: #b4690e; --crit: #c43b3b;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #080b10; --surface: #121a23; --surface-2: #0e151d;
+    --ink: #e7eef5; --muted: #8a97a6; --border: #202b37;
+    --accent: #19b2c2; --good: #35c07a; --warn: #e0a233; --crit: #ef6b6b;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #eef1f5; --surface: #ffffff; --surface-2: #f4f6f9;
+  --ink: #0f1a24; --muted: #586472; --border: #dde3ea;
+  --accent: #0b7a86; --good: #1a7f4b; --warn: #b4690e; --crit: #c43b3b;
+}
+:root[data-theme="dark"] {
+  --bg: #080b10; --surface: #121a23; --surface-2: #0e151d;
+  --ink: #e7eef5; --muted: #8a97a6; --border: #202b37;
+  --accent: #19b2c2; --good: #35c07a; --warn: #e0a233; --crit: #ef6b6b;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55; -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent); }
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none !important; } }

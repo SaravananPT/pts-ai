@@ -34,9 +34,17 @@ need.
 
 ## Dashboard
 
-A self-contained visual dashboard (benchmark, architectures, resolution loop,
-findings) lives at [`frontend/index.html`](frontend/index.html) — open it in a
-browser; no build step. Theme-aware, all real data.
+A **React + TypeScript + Tailwind** dashboard (benchmark, architectures,
+resolution loop, scenarios, findings) lives in [`frontend/`](frontend/):
+
+```bash
+cd frontend && npm install
+npm run dev       # dev server
+npm run build     # static bundle -> frontend/dist/
+```
+
+Theme-aware (light/dark), all real measured data. A no-build, single-file version
+is kept at `frontend/public/static.html`.
 
 ## Results (measured, live Gemini)
 

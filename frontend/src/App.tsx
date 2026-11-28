@@ -1,0 +1,439 @@
+import { useState } from "react";
+import {
+  architectures,
+  archCards,
+  pipeline,
+  scenarios,
+  findings,
+  topology,
+  faults,
+  tech,
+} from "./data";
+
+const C = {
+  bg: "var(--bg)",
+  surface: "var(--surface)",
+  surface2: "var(--surface-2)",
+  ink: "var(--ink)",
+  muted: "var(--muted)",
+  border: "var(--border)",
+  accent: "var(--accent)",
+  good: "var(--good)",
+  warn: "var(--warn)",
+  crit: "var(--crit)",
+};
+
+const latencyMax = Math.max(...architectures.map((a) => a.latencyMs));
+const costMax = Math.max(...architectures.map((a) => a.cost));
+
+function Bar({ pct, color }: { pct: number; color: string }) {
+  return (
+    <div
+      className="flex-1 h-[7px] rounded-full overflow-hidden min-w-[60px]"
+      style={{ background: C.surface2 }}
+    >
+      <div
+        className="h-full rounded-full"
+        style={{ width: `${Math.max(pct, 1)}%`, background: color }}
+      />
+    </div>
+  );
+}
+
+function Pill({ value, tone }: { value: string; tone: "good" | "warn" }) {
+  const color = tone === "good" ? C.good : C.warn;
+  return (
+    <span
+      className="mono text-[11.5px] px-[9px] py-[2px] rounded-full border whitespace-nowrap"
+      style={{ color, borderColor: color }}
+    >
+      {value}
+    </span>
+  );
+}
+
+function Section({
+  id,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  title: string;
+  note?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className="py-10 border-b" style={{ borderColor: C.border }}>
+      <h2 className="text-[22px] font-semibold tracking-tight">{title}</h2>
+      {note && (
+        <p className="text-[13px] mt-1 mb-5" style={{ color: C.muted }}>
+          {note}
+        </p>
+      )}
+      {!note && <div className="mb-5" />}
+      {children}
+    </section>
+  );
+}
+
+export default function App() {
+  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+
+  const toggle = () => {
+    const root = document.documentElement;
+    const cur =
+      theme ??
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const next = cur === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    setTheme(next);
+  };
+
+  return (
+    <div className="min-h-screen" style={{ background: C.bg, color: C.ink }}>
+      {/* header */}
+      <header
+        className="sticky top-0 z-10 border-b backdrop-blur"
+        style={{
+          borderColor: C.border,
+          background: "color-mix(in srgb, var(--surface) 86%, transparent)",
+        }}
+      >
+        <div className="max-w-[1080px] mx-auto px-5 flex items-center gap-3.5 py-3">
+          <div className="flex items-baseline gap-2.5">
+            <b className="text-[18px] tracking-wide">PTS&nbsp;AI</b>
+            <span
+              className="mono text-[12px] px-2 py-[2px] rounded-full border"
+              style={{ color: C.accent, borderColor: C.border }}
+            >
+              OpsPilot
+            </span>
+          </div>
+          <span className="text-[13px] hidden sm:inline" style={{ color: C.muted }}>
+            Platform Troubleshooting &amp; Stability · Detect · Investigate · Resolve
+          </span>
+          <span className="flex-1" />
+          <span className="mono text-[12px] flex items-center gap-2" style={{ color: C.muted }}>
+            <span
+              className="pulse w-2 h-2 rounded-full"
+              style={{ background: C.good, animation: "pulse 2.4s infinite" }}
+            />
+            live-benchmarked
+          </span>
+          <button
+            onClick={toggle}
+            className="mono text-[12px] px-3 py-1.5 rounded-full border cursor-pointer"
+            style={{ background: C.surface2, color: C.ink, borderColor: C.border }}
+          >
+            ◐ theme
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-[1080px] mx-auto px-5">
+        {/* verdict */}
+        <section className="py-10 border-b" style={{ borderColor: C.border }}>
+          <p
+            className="mono text-[11px] tracking-[0.14em] uppercase"
+            style={{ color: C.muted }}
+          >
+            Adaptive multi-agent AIOps · the result
+          </p>
+          <h1 className="text-[clamp(26px,4vw,40px)] leading-[1.12] font-bold mt-3 text-balance">
+            The adaptive router matches an LLM agent's{" "}
+            <span style={{ color: C.accent }}>100% accuracy</span> at roughly{" "}
+            <span style={{ color: C.accent }}>one-third the latency and cost</span> of using the
+            LLM for everything.
+          </h1>
+          <p className="text-[15px] mt-3.5 max-w-[60ch]" style={{ color: C.muted }}>
+            OpsPilot runs cheap deterministic logic first and escalates to an LLM only when that
+            logic is unsure. Four execution architectures and the router were benchmarked against
+            identical labeled incidents on a live Gemini model — every number here is reproducible
+            from the repo.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
+            {[
+              { k: "100%", l: "router root-cause accuracy (3/3)", accent: true },
+              { k: "~1.2 s", l: "avg diagnose latency · vs ~3.9 s always-LLM" },
+              { k: "~$0.0005", l: "cost / incident · $0 on the easy ones" },
+            ].map((t) => (
+              <div
+                key={t.l}
+                className="rounded-[10px] border p-[18px]"
+                style={{
+                  background: C.surface,
+                  borderColor: t.accent
+                    ? "color-mix(in srgb, var(--accent) 45%, var(--border))"
+                    : C.border,
+                }}
+              >
+                <div
+                  className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
+                  style={{ color: t.accent ? C.accent : C.ink }}
+                >
+                  {t.k}
+                </div>
+                <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
+                  {t.l}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* benchmark */}
+        <Section
+          id="bench"
+          title="Architecture benchmark"
+          note="3 scenarios (simple → hard), live Gemini. Latency = mean diagnose time; cost = total (theoretical list price; free-tier actual = $0)."
+        >
+          <div
+            className="overflow-x-auto rounded-[10px] border"
+            style={{ background: C.surface, borderColor: C.border }}
+          >
+            <table className="w-full border-collapse min-w-[640px]">
+              <thead>
+                <tr>
+                  {["Architecture", "Accuracy", "Mean latency", "Cost"].map((h) => (
+                    <th
+                      key={h}
+                      className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
+                      style={{ color: C.muted, borderColor: C.border }}
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {architectures.map((a) => (
+                  <tr
+                    key={a.id}
+                    style={{
+                      background: a.router
+                        ? "color-mix(in srgb, var(--accent) 8%, transparent)"
+                        : "transparent",
+                    }}
+                  >
+                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                      <div className="font-semibold text-[13.5px]">
+                        {a.router ? "★ " : ""}
+                        {a.name}
+                      </div>
+                      <div className="mono text-[11.5px]" style={{ color: C.muted }}>
+                        {a.sub}
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                      <div className="flex items-center gap-2.5">
+                        <Pill value={`${a.accuracy}%`} tone={a.accuracy === 100 ? "good" : "warn"} />
+                        <Bar pct={a.accuracy} color={a.accuracy === 100 ? C.good : C.warn} />
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                      <div className="flex items-center gap-2.5">
+                        <span className="mono text-[13px] min-w-[64px]">{a.latencyMs} ms</span>
+                        <Bar pct={(a.latencyMs / latencyMax) * 100} color={C.accent} />
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                      <div className="flex items-center gap-2.5">
+                        <span className="mono text-[13px] min-w-[64px]">
+                          ${a.cost.toFixed(4)}
+                        </span>
+                        <Bar pct={costMax ? (a.cost / costMax) * 100 : 0} color={C.accent} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        {/* architectures */}
+        <Section
+          id="arch"
+          title="Four architectures, one contract"
+          note="Each takes an incident and returns a diagnosis — a fair comparison. What differs is who decides the steps."
+        >
+          <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+            {archCards.map((c) => (
+              <div
+                key={c.tag}
+                className="rounded-[10px] border p-4 flex flex-col gap-2"
+                style={{
+                  background: C.surface,
+                  borderColor: c.hero
+                    ? "color-mix(in srgb, var(--accent) 50%, var(--border))"
+                    : C.border,
+                  boxShadow: c.hero
+                    ? "0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent)"
+                    : "none",
+                }}
+              >
+                <span className="mono text-[10.5px] tracking-wider uppercase" style={{ color: C.accent }}>
+                  {c.tag}
+                </span>
+                <h3 className="text-[15px] font-semibold">{c.title}</h3>
+                <p className="text-[13px] m-0" style={{ color: C.muted }}>
+                  {c.body}
+                </p>
+                <span
+                  className="mono text-[11.5px] pt-2 mt-auto border-t border-dashed"
+                  style={{ borderColor: C.border }}
+                >
+                  control: {c.control}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* resolution */}
+        <Section
+          id="loop"
+          title="Safe closed-loop resolution"
+          note="The LLM only proposes. Authorization is deterministic and outside the model; a human approves; execution is least-privilege; recovery is verified from fresh telemetry."
+        >
+          <div className="flex flex-wrap gap-2">
+            {pipeline.map((s) => (
+              <div
+                key={s.n}
+                className="flex-1 min-w-[130px] rounded-[10px] border p-3.5"
+                style={{
+                  background: C.surface,
+                  borderColor:
+                    s.kind === "gate"
+                      ? "color-mix(in srgb, var(--warn) 45%, var(--border))"
+                      : s.kind === "done"
+                        ? "color-mix(in srgb, var(--good) 45%, var(--border))"
+                        : C.border,
+                }}
+              >
+                <div className="mono text-[11px]" style={{ color: C.accent }}>
+                  {s.n}
+                </div>
+                <div className="font-semibold text-[14px] my-0.5">{s.title}</div>
+                <div className="text-[12px]" style={{ color: C.muted }}>
+                  {s.detail}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* scenarios */}
+        <Section
+          id="scenarios"
+          title="Labeled incident scenarios"
+          note="The ground-truth answer key. Fault injected → known root cause → architectures scored against it."
+        >
+          <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            {scenarios.map((s) => {
+              const tone =
+                s.difficulty === "hard" ? C.crit : s.difficulty === "moderate" ? C.warn : C.good;
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-[10px] border p-3.5 flex flex-col gap-1.5"
+                  style={{ background: C.surface, borderColor: C.border }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase"
+                      style={{ color: tone, borderColor: tone }}
+                    >
+                      {s.difficulty}
+                    </span>
+                    <span className="mono text-[12.5px]">{s.id}</span>
+                  </div>
+                  <span className="text-[12.5px]" style={{ color: C.muted }}>
+                    expected → <span className="mono">{s.expected}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* topology */}
+        <Section
+          id="topo"
+          title="The environment it investigates"
+          note="A breakable microservice chain with runtime fault injection, emitting real logs, Prometheus metrics, and trace-ids."
+        >
+          <div className="flex items-center gap-2.5 flex-wrap mono text-[13px]">
+            {topology.map((s, i) => (
+              <span key={s} className="flex items-center gap-2.5">
+                <span
+                  className="rounded-[10px] border px-3.5 py-2.5"
+                  style={{ background: C.surface, borderColor: C.border }}
+                >
+                  {s}
+                </span>
+                {i < topology.length - 1 && (
+                  <span style={{ color: C.accent }} className="font-bold">
+                    →
+                  </span>
+                )}
+              </span>
+            ))}
+            <span className="flex-1" />
+            {faults.map((f) => (
+              <span
+                key={f}
+                className="mono text-[11.5px] rounded-full border px-2.5 py-1"
+                style={{ background: C.surface2, borderColor: C.border, color: C.muted }}
+              >
+                {f}
+              </span>
+            ))}
+          </div>
+        </Section>
+
+        {/* findings */}
+        <Section id="find" title="What the data actually says">
+          <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            {findings.map((f) => (
+              <div
+                key={f.title}
+                className="rounded-[10px] border p-[15px]"
+                style={{
+                  background: C.surface,
+                  borderColor: C.border,
+                  borderLeft: `3px solid ${f.tone === "warn" ? C.warn : C.good}`,
+                }}
+              >
+                <h3 className="text-[14px] font-semibold mb-1.5">{f.title}</h3>
+                <p className="text-[12.5px] m-0" style={{ color: C.muted }}>
+                  {f.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* footer */}
+        <footer className="py-8 text-[13px]" style={{ color: C.muted }}>
+          <div className="flex flex-wrap gap-2 mb-3.5">
+            {tech.map((t) => (
+              <span
+                key={t}
+                className="mono text-[11.5px] rounded-full border px-2.5 py-1"
+                style={{ background: C.surface2, borderColor: C.border }}
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+          PTS AI — OpsPilot · adaptive multi-agent AIOps · every metric reproducible ·{" "}
+          <a href="https://github.com/SaravananPT/pts-ai" style={{ color: C.accent }}>
+            github.com/SaravananPT/pts-ai
+          </a>
+        </footer>
+      </main>
+    </div>
+  );
+}

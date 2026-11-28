@@ -156,7 +156,15 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       "1 similar past incident; last resolved=True via restart …".
 - [x] 4 memory tests; full suite **118 passed**; ruff + mypy clean.
 
-## Pending (true backlog — core + memory complete)
+### Phase 8 — React dashboard (done)
+- [x] **React + TypeScript + Tailwind (Vite)** app in `frontend/`: verdict hero,
+      benchmark table w/ inline bars, architecture cards, resolution stepper,
+      labeled scenarios, topology, findings — all real data, theme-aware.
+- [x] Builds clean (`tsc -b && vite build`), **verified rendering via Playwright**
+      (0 console errors). No-build static version at `frontend/public/static.html`.
+- [x] Also published as a shareable Artifact; branded PTS AI / OpsPilot.
+
+## Pending (true backlog — core + product complete)
 
 - [ ] Phase 5b rest: MCP tools, runbook retrieval, LangGraph checkpointing,
       cost-aware model routing; upgrade memory to pgvector for semantic recall.
