@@ -15,6 +15,7 @@ from opspilot_ai.architectures.v1_deterministic import V1Deterministic
 from opspilot_ai.evaluation.harness import SimHarness
 from opspilot_ai.evaluation.scenarios import load_scenario
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
+from opspilot_ai.knowledge.runbooks import default_runbooks
 from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.remediation.executor import DockerRestartExecutor
 from opspilot_ai.remediation.pipeline import ApprovalPolicy, AutoApprove, ResolutionPipeline
@@ -69,6 +70,7 @@ async def run(scenario_id: str, auto: bool) -> int:
         approval=approval,
         settle=settle,
         memory=IncidentMemory(),
+        runbooks=default_runbooks(),
     )
 
     report = await pipeline.resolve(Incident(incident_id=scenario.id, description=scenario.title))

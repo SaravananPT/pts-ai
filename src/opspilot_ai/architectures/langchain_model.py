@@ -38,17 +38,18 @@ async def ainvoke_with_retry(
     raise RuntimeError("unreachable: AsyncRetrying exhausted")
 
 
-def build_chat_model(settings: LLMSettings) -> ChatLiteLLM:
+def build_chat_model(settings: LLMSettings, *, model_name: str | None = None) -> ChatLiteLLM:
     """Construct a ``ChatLiteLLM`` for the configured provider/model.
 
-    The API key is exported to the provider's standard env var (the mechanism
-    LiteLLM uses to authenticate); it is never logged or hardcoded.
+    ``model_name`` overrides the model (used for cost-aware routing — e.g. a
+    cheaper model for easy steps). The API key is exported to the provider's
+    standard env var (how LiteLLM authenticates); it is never logged or hardcoded.
     """
     spec = get_provider_spec(settings.provider)
     if settings.api_key is not None and spec.api_key_env:
         os.environ.setdefault(spec.api_key_env, settings.api_key.get_secret_value())
     return ChatLiteLLM(
-        model=resolve_model(settings.provider, settings.model),
+        model=resolve_model(settings.provider, model_name or settings.model),
         temperature=settings.temperature,
     )
 

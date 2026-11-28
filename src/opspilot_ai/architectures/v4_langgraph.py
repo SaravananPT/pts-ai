@@ -101,11 +101,21 @@ class V4LangGraph(Architecture):
         topology: Topology,
         *,
         max_iterations: int = 2,
+        fast_model: Any | None = None,
+        strong_model: Any | None = None,
+        checkpointer: Any | None = None,
     ) -> None:
         self._model = chat_model
+        # Cost-aware routing: cheap model for the specialist summaries, strong
+        # model for the hard correlation (root cause) and critique.
+        self._fast = fast_model or chat_model
+        self._strong = strong_model or chat_model
         self._telemetry = telemetry
         self._topology = topology
         self._max_iterations = max_iterations
+        # Optional checkpointer -> durable, resumable graph state (keyed by
+        # thread_id = incident id). None = no checkpointing (default).
+        self._checkpointer = checkpointer
         self._graph = self._build_graph()
 
     async def investigate(self, incident: Incident) -> Diagnosis:
@@ -125,7 +135,13 @@ class V4LangGraph(Architecture):
             "critique": None,
             "iterations": 0,
         }
-        final: _State = await self._graph.ainvoke(initial)
+        # A checkpointer requires a thread_id to key the durable state.
+        config = (
+            {"configurable": {"thread_id": incident.incident_id}}
+            if self._checkpointer is not None
+            else None
+        )
+        final: _State = await self._graph.ainvoke(initial, config)
 
         hyp = final.get("hypothesis") or {}
         hypotheses: list[Hypothesis] = []
@@ -180,7 +196,7 @@ class V4LangGraph(Architecture):
         builder.add_conditional_edges(
             "critic", self._route_after_critic, {"retry": "root_cause", "end": END}
         )
-        return builder.compile()
+        return builder.compile(checkpointer=self._checkpointer)
 
     # --- nodes -------------------------------------------------------------
     async def _supervisor(self, _state: _State) -> dict[str, Any]:
@@ -189,7 +205,7 @@ class V4LangGraph(Architecture):
 
     async def _telemetry_agent(self, state: _State) -> dict[str, Any]:
         args, i, o = await structured_call(
-            self._model,
+            self._fast,
             _TELEMETRY_SYS,
             f"Metrics:\n{state['metrics_block']}",
             _TelemetryFindings,
@@ -201,7 +217,7 @@ class V4LangGraph(Architecture):
 
     async def _dependency_agent(self, state: _State) -> dict[str, Any]:
         args, i, o = await structured_call(
-            self._model,
+            self._fast,
             _DEPENDENCY_SYS,
             f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}",
             _DependencyFindings,
@@ -217,7 +233,7 @@ class V4LangGraph(Architecture):
         if critique:
             prior = f"\nPrevious attempt was rejected: {critique.get('reason', '')}"
         args, i, o = await structured_call(
-            self._model,
+            self._strong,
             _RCA_SYS,
             f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}\n\n"
             f"Specialist findings:\n- " + "\n- ".join(state["findings"]) + prior,
@@ -227,7 +243,7 @@ class V4LangGraph(Architecture):
 
     async def _critic(self, state: _State) -> dict[str, Any]:
         args, i, o = await structured_call(
-            self._model,
+            self._strong,
             _CRITIC_SYS,
             "Evidence findings:\n- " + "\n- ".join(state["findings"]) + "\n\n"
             f"Proposed hypothesis: {state.get('hypothesis')}",

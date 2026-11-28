@@ -14,6 +14,7 @@ from typing import Protocol
 
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
+from opspilot_ai.knowledge.runbooks import RunbookLibrary
 from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionError
 from opspilot_ai.remediation.planner import propose_action
@@ -55,6 +56,7 @@ class ResolutionPipeline:
         *,
         settle: SettleHook | None = None,
         memory: IncidentMemory | None = None,
+        runbooks: RunbookLibrary | None = None,
     ) -> None:
         self._detector = detector
         self._authorizer = authorizer
@@ -63,6 +65,7 @@ class ResolutionPipeline:
         self._approval = approval
         self._settle = settle
         self._memory = memory
+        self._runbooks = runbooks
 
     async def resolve(self, incident: Incident) -> ResolutionReport:
         report = await self._resolve_inner(incident)
@@ -83,6 +86,15 @@ class ResolutionPipeline:
                 step="diagnose", detail=f"{report.diagnosed_service}/{report.diagnosed_fault}"
             )
         )
+
+        if self._runbooks is not None and top is not None:
+            rb = self._runbooks.retrieve(top.fault_type, f"{top.service} {top.rationale}")
+            if rb is not None:
+                audit.append(
+                    AuditEvent(
+                        step="runbook", detail=f"{rb.id}: {rb.title} ({len(rb.steps)} steps)"
+                    )
+                )
 
         if self._memory is not None and top is not None:
             prior = self._memory.find_similar(top.service, top.fault_type)

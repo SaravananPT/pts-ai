@@ -32,12 +32,22 @@ class RoutingFakeModel:
     def __init__(self, reject_critiques: int = 0) -> None:
         self._critic_calls = 0
         self._reject = reject_critiques
+        self.seen: list[str] = []
 
     def bind_tools(self, _tools: list[Any]) -> RoutingFakeModel:
         return self
 
     async def ainvoke(self, messages: Any) -> AIMessage:
         sys = messages[0].content.lower()
+        self.seen.append(
+            "telemetry"
+            if "telemetry analyst" in sys
+            else "dependency"
+            if "dependency-analysis" in sys
+            else "critic"
+            if "critic" in sys
+            else "rca"
+        )
         if "telemetry analyst" in sys:
             args: dict[str, Any] = {"summary": "all slow", "suspect_services": ["payment-service"]}
         elif "dependency-analysis" in sys:
@@ -98,6 +108,35 @@ async def test_critic_rejection_triggers_bounded_reinvestigation() -> None:
     assert top.service == "payment-service"
     # telemetry + dependency + root_cause + critic(reject) + root_cause + critic(accept)
     assert diag.llm_calls == 6
+
+
+async def test_checkpointing_persists_graph_state() -> None:
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    saver = InMemorySaver()
+    v4 = V4LangGraph(
+        RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(), checkpointer=saver
+    )
+    diag = await v4.investigate(Incident(incident_id="cp-1", description="d"))
+    assert diag.top_hypothesis is not None
+    # State was checkpointed under the incident's thread_id and is retrievable.
+    snapshot = v4._graph.get_state({"configurable": {"thread_id": "cp-1"}})
+    assert snapshot.values.get("hypothesis") is not None
+
+
+async def test_cost_routing_uses_fast_for_specialists_strong_for_rca() -> None:
+    fast = RoutingFakeModel()
+    strong = RoutingFakeModel()
+    v4 = V4LangGraph(
+        strong,
+        FakeTelemetry(_slow_metrics()),
+        default_topology(),
+        fast_model=fast,
+        strong_model=strong,
+    )
+    await v4.investigate(Incident(incident_id="t", description="d"))
+    assert set(fast.seen) == {"telemetry", "dependency"}  # cheap model: specialists
+    assert set(strong.seen) == {"rca", "critic"}  # strong model: hard reasoning
 
 
 async def test_bounded_loop_terminates_even_if_always_rejected() -> None:

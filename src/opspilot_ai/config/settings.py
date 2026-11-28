@@ -44,6 +44,10 @@ class LLMSettings(BaseModel):
 
     provider: LLMProvider = LLMProvider.GEMINI
     model: str = "gemini-flash-lite-latest"
+    # Cost-aware routing: optionally use a cheaper model for easy sub-tasks and a
+    # stronger one for hard reasoning. Both fall back to `model` when unset.
+    model_fast: str | None = None
+    model_strong: str | None = None
     api_key: SecretStr | None = None
 
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
@@ -56,6 +60,14 @@ class LLMSettings(BaseModel):
     retry_max_delay: float = Field(default=30.0, gt=0)
     # Client-side rate limit to respect free-tier quotas; 0 disables it.
     requests_per_minute: int = Field(default=15, ge=0)
+
+    @property
+    def fast_model(self) -> str:
+        return self.model_fast or self.model
+
+    @property
+    def strong_model(self) -> str:
+        return self.model_strong or self.model
 
 
 class Settings(BaseSettings):

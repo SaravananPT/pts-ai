@@ -32,6 +32,20 @@ def test_api_key_is_not_leaked_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.llm.api_key.get_secret_value() == "super-secret-value"
 
 
+def test_model_tiers_fall_back_to_default() -> None:
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.llm.fast_model == s.llm.model
+    assert s.llm.strong_model == s.llm.model
+
+
+def test_model_tiers_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPSPILOT_LLM__MODEL_FAST", "gemini-flash-lite-latest")
+    monkeypatch.setenv("OPSPILOT_LLM__MODEL_STRONG", "gemini-2.5-pro")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.llm.fast_model == "gemini-flash-lite-latest"
+    assert s.llm.strong_model == "gemini-2.5-pro"
+
+
 def test_provider_accepts_all_configured_providers() -> None:
     for provider in ("gemini", "anthropic", "openai", "groq", "openrouter", "bedrock", "mock"):
         assert LLMProvider(provider)

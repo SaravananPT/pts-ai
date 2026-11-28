@@ -171,10 +171,21 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       env-driven, never logged. ADR-0007; 4 tests; full suite 130 passed.
       Activate: add `OPSPILOT_LANGFUSE_*` keys from cloud.langfuse.com to `.env`.
 
-## Pending (true backlog — core + product complete)
+### Bucket B enhancements (done)
+- [x] **Runbook retrieval** (Knowledge agent): `knowledge/runbooks.py` — keyword-
+      scored library; the resolution pipeline surfaces the relevant runbook as a
+      `runbook` audit step. (Seam to upgrade to vector/pgvector later.)
+- [x] **Cost-aware model routing**: `OPSPILOT_LLM__MODEL_FAST/STRONG`; V4 uses the
+      cheap model for the parallel specialist summaries and the strong model for
+      root-cause + critic (falls back to one model when unset).
+- [x] **LangGraph checkpointing**: V4 accepts a checkpointer (InMemorySaver live);
+      durable, resumable state keyed by thread_id = incident id.
+- [x] 9 new tests; full suite **138 passed**; ruff + mypy clean.
 
-- [ ] Phase 5b rest: MCP tools, runbook retrieval, LangGraph checkpointing,
-      cost-aware model routing; upgrade memory to pgvector for semantic recall.
+## Pending (optional — RAM-free, not built)
+
+- [ ] MCP tool server (expose investigation tools over MCP).
+- [ ] Semantic incident memory (embeddings + pgvector) — SQLite exact-match today.
 - [ ] `POST /resolve` over HTTP (two-step HITL); containerize the API.
 - [ ] Phase 7+: harder multi-fault / ambiguous scenarios (so V4 earns its cost);
       Next.js dashboard (Phase 8).

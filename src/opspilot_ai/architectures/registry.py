@@ -28,11 +28,15 @@ def build_architecture(
     topology = topology or default_topology()
     telemetry = telemetry or TelemetryTool(topology.endpoints())
 
-    def chat_model() -> Any:
-        from opspilot_ai.architectures.langchain_model import build_chat_model
+    def _settings() -> Any:
         from opspilot_ai.config.settings import get_settings
 
-        return build_chat_model(llm_settings or get_settings().llm)
+        return llm_settings or get_settings().llm
+
+    def chat_model(model_name: str | None = None) -> Any:
+        from opspilot_ai.architectures.langchain_model import build_chat_model
+
+        return build_chat_model(_settings(), model_name=model_name)
 
     if name == "v1":
         return V1Deterministic(telemetry, topology)
@@ -45,9 +49,19 @@ def build_architecture(
 
         return V3Sequential(chat_model(), telemetry, topology)
     if name == "v4":
+        from langgraph.checkpoint.memory import InMemorySaver
+
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
 
-        return V4LangGraph(chat_model(), telemetry, topology)
+        ls = _settings()
+        return V4LangGraph(
+            chat_model(),
+            telemetry,
+            topology,
+            fast_model=chat_model(ls.fast_model),
+            strong_model=chat_model(ls.strong_model),
+            checkpointer=InMemorySaver(),
+        )
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 
