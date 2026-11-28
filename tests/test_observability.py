@@ -14,14 +14,25 @@ def _clean_litellm(monkeypatch: pytest.MonkeyPatch) -> None:
     # Isolate the global litellm callback lists per test.
     monkeypatch.setattr(litellm, "success_callback", [])
     monkeypatch.setattr(litellm, "failure_callback", [])
-    for var in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST"):
+    for var in (
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_HOST",
+        "OPSPILOT_LANGFUSE_PUBLIC_KEY",
+        "OPSPILOT_LANGFUSE_SECRET_KEY",
+    ):
         monkeypatch.delenv(var, raising=False)
 
 
-def test_disabled_without_keys() -> None:
-    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+def test_disabled_without_keys(tmp_path: object) -> None:
+    from pathlib import Path
+
+    # Point at a non-existent env file so the real .env (which may hold keys) is
+    # not read — this test must exercise the genuinely-unconfigured path.
+    settings = Settings(_env_file=str(Path(str(tmp_path)) / "none.env"))  # type: ignore[call-arg]
+    assert settings.langfuse_enabled is False
     assert configure_observability(settings) is False
-    assert "langfuse" not in litellm.success_callback
+    assert "langfuse_otel" not in litellm.success_callback
 
 
 def test_enabled_registers_callbacks_and_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -33,8 +44,8 @@ def test_enabled_registers_callbacks_and_env(monkeypatch: pytest.MonkeyPatch) ->
     )
     assert settings.langfuse_enabled is True
     assert configure_observability(settings) is True
-    assert "langfuse" in litellm.success_callback
-    assert "langfuse" in litellm.failure_callback
+    assert "langfuse_otel" in litellm.success_callback
+    assert "langfuse_otel" in litellm.failure_callback
 
     import os
 
@@ -48,7 +59,7 @@ def test_idempotent_no_duplicate_callbacks() -> None:
     )
     configure_observability(settings)
     configure_observability(settings)
-    assert litellm.success_callback.count("langfuse") == 1
+    assert litellm.success_callback.count("langfuse_otel") == 1
 
 
 def test_keys_not_leaked_in_settings_repr() -> None:

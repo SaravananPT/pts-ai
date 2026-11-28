@@ -15,6 +15,10 @@ from opspilot_ai.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Langfuse v3/v4 is OpenTelemetry-based; LiteLLM's modern integration for it is
+# the "langfuse_otel" callback (the legacy "langfuse" callback targets the v2 SDK).
+_LANGFUSE_CALLBACK = "langfuse_otel"
+
 
 def configure_observability(settings: Settings) -> bool:
     """Register the LiteLLM -> Langfuse callback if keys are configured.
@@ -36,8 +40,8 @@ def configure_observability(settings: Settings) -> bool:
 
     for cb in ("success_callback", "failure_callback"):
         callbacks: list[str] = getattr(litellm, cb)
-        if "langfuse" not in callbacks:
-            callbacks.append("langfuse")
+        if _LANGFUSE_CALLBACK not in callbacks:
+            callbacks.append(_LANGFUSE_CALLBACK)
 
     logger.info("observability.langfuse_enabled", host=settings.langfuse_host)
     return True
