@@ -34,6 +34,8 @@ need.
 
 ## Dashboard
 
+**▶ Live: https://saravananpt.github.io/pts-ai/**
+
 A **React + TypeScript + Tailwind** dashboard (benchmark, architectures,
 resolution loop, scenarios, findings) lives in [`frontend/`](frontend/):
 
