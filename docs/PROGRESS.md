@@ -164,6 +164,13 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       (0 console errors). No-build static version at `frontend/public/static.html`.
 - [x] Also published as a shareable Artifact; branded PTS AI / OpsPilot.
 
+### Observability — Langfuse (done)
+- [x] `observability.py`: opt-in Langfuse tracing via LiteLLM's callback — one
+      registration traces every LLM call (V2/V3/V4) with no per-call code.
+      Wired into API + benchmark + resolution entrypoints; keys are `SecretStr`,
+      env-driven, never logged. ADR-0007; 4 tests; full suite 130 passed.
+      Activate: add `OPSPILOT_LANGFUSE_*` keys from cloud.langfuse.com to `.env`.
+
 ## Pending (true backlog — core + product complete)
 
 - [ ] Phase 5b rest: MCP tools, runbook retrieval, LangGraph checkpointing,

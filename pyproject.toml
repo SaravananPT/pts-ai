@@ -20,6 +20,7 @@ dependencies = [
     "langgraph>=0.2.0",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
+    "langfuse>=4.7,<5",
 ]
 
 [project.optional-dependencies]

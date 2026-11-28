@@ -156,6 +156,14 @@ docs/         # PROJECT_PLAN, PROGRESS, ARCHITECTURE, EVALUATION, ADRs
 
 Directories are created progressively, as each phase needs them.
 
+## Observability
+
+Optional **Langfuse** LLM tracing (cloud free tier, zero local services). Because
+everything routes through LiteLLM, one callback traces every LLM call — tokens,
+latency, cost, I/O, errors — across V2/V3/V4. Add `OPSPILOT_LANGFUSE_PUBLIC_KEY`
++ `OPSPILOT_LANGFUSE_SECRET_KEY` to `.env` and it turns on automatically; off
+otherwise. See ADR-0007. (Prometheus metrics + structured logs come from the sim.)
+
 ## Security
 
 - API keys come from the environment (`SecretStr`); never hardcoded or logged.

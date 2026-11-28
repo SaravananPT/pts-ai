@@ -38,6 +38,10 @@ class InteractivePrompt:
 
 
 async def run(scenario_id: str, auto: bool) -> int:
+    from opspilot_ai.config.settings import get_settings
+    from opspilot_ai.observability import configure_observability
+
+    configure_observability(get_settings())
     topology = default_topology()
     telemetry = TelemetryTool(topology.endpoints())
     harness = SimHarness(topology)

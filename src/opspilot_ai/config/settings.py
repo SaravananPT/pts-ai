@@ -76,7 +76,17 @@ class Settings(BaseSettings):
     # API key for the FastAPI backend. If unset, auth is disabled (local dev).
     api_key: SecretStr | None = None
 
+    # Langfuse LLM observability (cloud, opt-in). Tracing is enabled only when
+    # both keys are present. Host defaults to Langfuse cloud.
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
+
     llm: LLMSettings = Field(default_factory=LLMSettings)
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return self.langfuse_public_key is not None and self.langfuse_secret_key is not None
 
 
 @lru_cache(maxsize=1)

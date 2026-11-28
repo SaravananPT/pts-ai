@@ -26,6 +26,7 @@ from opspilot_ai.evaluation.scenarios import load_scenarios
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.logging import configure_logging, get_logger
 from opspilot_ai.memory.store import IncidentMemory
+from opspilot_ai.observability import configure_observability
 from opspilot_ai.remediation.planner import propose_action
 from opspilot_ai.schemas.incident import Diagnosis, Incident
 from opspilot_ai.schemas.memory import MemoryRecord
@@ -49,6 +50,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.log_json)
+    configure_observability(settings)
     logger = get_logger("api")
 
     def default_builder(name: str) -> Architecture:

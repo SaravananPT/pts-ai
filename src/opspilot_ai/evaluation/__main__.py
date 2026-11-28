@@ -91,7 +91,11 @@ def main() -> int:
 
     from pathlib import Path
 
+    from opspilot_ai.config.settings import get_settings
     from opspilot_ai.evaluation.report import BenchmarkReport, aggregate, render_markdown
+    from opspilot_ai.observability import configure_observability
+
+    configure_observability(get_settings())
 
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
