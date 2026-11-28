@@ -15,6 +15,21 @@ from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Incident
 
 
+def _as_float(value: object) -> float:
+    """Coerce an untyped evidence-``data`` value to float; 0.0 if not numeric."""
+    return float(value) if isinstance(value, (int, float)) else 0.0
+
+
+def _fold_probe_cost(escalated: Diagnosis, probe: Diagnosis) -> None:
+    """Add the cheap probe's real cost into the escalated result — the router
+    paid for both, so the benchmark must reflect the true end-to-end cost."""
+    escalated.latency_s += probe.latency_s
+    escalated.tool_calls += probe.tool_calls
+    escalated.llm_calls += probe.llm_calls
+    escalated.tokens += probe.tokens
+    escalated.cost_usd += probe.cost_usd
+
+
 class AdaptiveRouter(Architecture):
     name = "adaptive_router"
 
@@ -52,12 +67,7 @@ class AdaptiveRouter(Architecture):
 
         escalated = await self._escalate.investigate(incident)
         escalated.architecture = f"router->{self._escalate.name}"
-        # Fold in the cheap probe's real cost — the router paid for both.
-        escalated.latency_s += cheap.latency_s
-        escalated.tool_calls += cheap.tool_calls
-        escalated.llm_calls += cheap.llm_calls
-        escalated.tokens += cheap.tokens
-        escalated.cost_usd += cheap.cost_usd
+        _fold_probe_cost(escalated, cheap)
         prior = f"{top.confidence:.2f}" if top else "none"
         escalated.evidence.append(
             Evidence(
@@ -69,3 +79,112 @@ class AdaptiveRouter(Architecture):
             )
         )
         return escalated
+
+
+class MultiTierRouter(Architecture):
+    """Three-tier adaptive router: cheap probe -> mid OR heavy by complexity.
+
+    The 2-tier :class:`AdaptiveRouter` escalates to a single fixed architecture.
+    This router adds a cost-aware *tier selection*: after the free V1 probe, an
+    incident that V1 can't confidently call is escalated to the **mid** tier
+    (cheap LLM pipeline) when it looks simple, or the **heavy** tier (parallel +
+    critic) only when it looks genuinely complex — so V4's cost is spent solely
+    where cross-checking might actually help.
+
+    This is a *hypothesis*, not an assumed improvement: Phase 10 measures whether
+    it beats the 2-tier router on cost/accuracy. If it doesn't, it is documented
+    as rejected — complexity is justified by evidence, not assumed (CLAUDE.md).
+    """
+
+    name = "multi_tier_router"
+
+    def __init__(
+        self,
+        cheap: Architecture,
+        mid: Architecture,
+        heavy: Architecture,
+        *,
+        confidence_threshold: float = 0.7,
+        complexity_threshold: int = 2,
+        error_rate_threshold: float = 0.2,
+        latency_threshold_s: float = 1.0,
+    ) -> None:
+        self._cheap = cheap
+        self._mid = mid
+        self._heavy = heavy
+        self._threshold = confidence_threshold
+        self._complexity_threshold = complexity_threshold
+        self._error_threshold = error_rate_threshold
+        self._latency_threshold = latency_threshold_s
+
+    async def investigate(self, incident: Incident) -> Diagnosis:
+        cheap = await self._cheap.investigate(incident)
+        top = cheap.top_hypothesis
+
+        confident = (
+            top is not None and top.fault_type != "unknown" and top.confidence >= self._threshold
+        )
+        if confident:
+            assert top is not None
+            cheap.architecture = f"router->{self._cheap.name}"
+            cheap.evidence.append(
+                Evidence(
+                    source="router",
+                    observation=(
+                        f"handled by {self._cheap.name}: confidence "
+                        f"{top.confidence:.2f} >= {self._threshold}"
+                    ),
+                )
+            )
+            return cheap
+
+        complexity = self._complexity(cheap)
+        target = self._heavy if complexity >= self._complexity_threshold else self._mid
+        escalated = await target.investigate(incident)
+        escalated.architecture = f"router->{target.name}"
+        _fold_probe_cost(escalated, cheap)
+        escalated.evidence.append(
+            Evidence(
+                source="router",
+                observation=(
+                    f"escalated to {target.name}: complexity {complexity} "
+                    f"(threshold {self._complexity_threshold})"
+                ),
+            )
+        )
+        return escalated
+
+    def _complexity(self, diag: Diagnosis) -> int:
+        """Estimate incident complexity from the V1 probe's gathered evidence.
+
+        Signals (all cheap, deterministic): how many services look anomalous
+        (high errors/latency or unreachable), whether failures cascade across a
+        dependency chain, and whether the probe found more than one candidate
+        root (ambiguity). More signals -> more reason to spend the heavy tier.
+        """
+        anomalous = 0
+        cascade = False
+        for ev in diag.evidence:
+            data = ev.data
+            if not data:
+                continue
+            total = _as_float(data.get("total_requests", 0))
+            errors = _as_float(data.get("error_requests", 0))
+            error_rate = errors / total if total else 0.0
+            latency = _as_float(data.get("avg_latency_s", 0.0))
+            reachable = bool(data.get("reachable", True))
+            if (
+                not reachable
+                or error_rate >= self._error_threshold
+                or latency >= self._latency_threshold
+            ):
+                anomalous += 1
+            if data.get("dependency_failures"):
+                cascade = True
+
+        score = anomalous
+        if cascade:
+            score += 1
+        if len(diag.hypotheses) > 1:  # ambiguity: multiple candidate roots
+            score += 1
+        return score

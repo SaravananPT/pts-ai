@@ -15,7 +15,7 @@ from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.tools.telemetry import TelemetryTool
 from opspilot_ai.tools.topology import Topology, default_topology
 
-ARCHITECTURE_IDS = ("v1", "v2", "v3", "v4", "router", "router4")
+ARCHITECTURE_IDS = ("v1", "v2", "v3", "v4", "router", "router4", "router_multi")
 
 
 def build_architecture(
@@ -54,7 +54,7 @@ def build_architecture(
         from opspilot_ai.architectures.v3_sequential import V3Sequential
 
         return V3Sequential(chat_model(), telemetry, topology, invoker=invoker())
-    if name == "v4":
+    def build_v4() -> Architecture:
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
@@ -71,12 +71,25 @@ def build_architecture(
             checkpointer=InMemorySaver(),
             invoker=invoker(),
         )
+
+    if name == "v4":
+        return build_v4()
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 
         v1 = V1Deterministic(telemetry, topology)
         escalation = _build_escalation(name, chat_model, invoker, telemetry, topology)
         return AdaptiveRouter(v1, escalation)
+    if name == "router_multi":
+        from opspilot_ai.architectures.v3_sequential import V3Sequential
+        from opspilot_ai.routing.router import MultiTierRouter
+
+        # cheap=V1 (free), mid=V3 (cheapest LLM pipeline), heavy=V4 (parallel+critic).
+        return MultiTierRouter(
+            V1Deterministic(telemetry, topology),
+            V3Sequential(chat_model(), telemetry, topology, invoker=invoker()),
+            build_v4(),
+        )
     raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
 
 

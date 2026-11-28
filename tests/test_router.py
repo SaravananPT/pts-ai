@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from opspilot_ai.routing.router import AdaptiveRouter
-from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+from opspilot_ai.routing.router import AdaptiveRouter, MultiTierRouter
+from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 
 
 class FakeArch:
@@ -83,3 +83,78 @@ async def test_unknown_fault_escalates_even_if_confident() -> None:
     diag = await router.investigate(Incident(incident_id="t", description="d"))
     assert escalate.called is True
     assert diag.architecture == "router->v2_single_agent"
+
+
+# --- multi-tier router -----------------------------------------------------
+def _metric(service: str, *, error_rate: float = 0.0, latency: float = 0.0,
+            reachable: bool = True, deps: dict | None = None) -> Evidence:
+    total = 10
+    return Evidence(
+        source=f"metrics:{service}",
+        observation="m",
+        data={
+            "total_requests": total,
+            "error_requests": int(error_rate * total),
+            "avg_latency_s": latency,
+            "reachable": reachable,
+            "dependency_failures": deps or {},
+        },
+    )
+
+
+def _probe(hyps: list[Hypothesis], evidence: list[Evidence]) -> Diagnosis:
+    return Diagnosis(
+        incident_id="t", architecture="v1_deterministic",
+        hypotheses=hyps, evidence=evidence, latency_s=0.07, tool_calls=3,
+    )
+
+
+async def test_multitier_keeps_confident_cheap_result() -> None:
+    cheap = FakeArch("v1_deterministic", _probe(
+        [Hypothesis(service="order-service", fault_type="error", confidence=0.9, rationale="x")],
+        [_metric("order-service", error_rate=0.9)],
+    ))
+    mid = FakeArch("v3_sequential", _diag("v3_sequential", "x", "error", 0.8))
+    heavy = FakeArch("v4_langgraph", _diag("v4_langgraph", "x", "error", 0.8))
+    router = MultiTierRouter(cheap, mid, heavy)
+
+    diag = await router.investigate(Incident(incident_id="t", description="d"))
+    assert diag.architecture == "router->v1_deterministic"
+    assert mid.called is False and heavy.called is False
+
+
+async def test_multitier_simple_incident_escalates_to_mid() -> None:
+    # Low confidence, single anomalous service, no cascade -> complexity 1 -> mid.
+    cheap = FakeArch("v1_deterministic", _probe(
+        [Hypothesis(service="order-service", fault_type="error", confidence=0.5, rationale="x")],
+        [_metric("order-service", error_rate=0.9), _metric("payment-service")],
+    ))
+    mid = FakeArch("v3_sequential", _diag("v3_sequential", "order-service", "error", 0.8))
+    heavy = FakeArch("v4_langgraph", _diag("v4_langgraph", "x", "error", 0.8))
+    router = MultiTierRouter(cheap, mid, heavy, complexity_threshold=2)
+
+    diag = await router.investigate(Incident(incident_id="t", description="d"))
+    assert mid.called is True and heavy.called is False
+    assert diag.architecture == "router->v3_sequential"
+    assert diag.tool_calls == 3  # probe cost folded in
+
+
+async def test_multitier_complex_cascade_escalates_to_heavy() -> None:
+    # Low confidence + multiple anomalous services + a cascade -> heavy tier (V4).
+    cheap = FakeArch("v1_deterministic", _probe(
+        [Hypothesis(service="api-gateway", fault_type="unknown", confidence=0.4, rationale="x")],
+        [
+            _metric("api-gateway", error_rate=0.9, deps={"order-service": {"timeout": 5}}),
+            _metric("order-service", latency=2.0, deps={"payment-service": {"timeout": 5}}),
+            _metric("payment-service", latency=4.0),
+        ],
+    ))
+    mid = FakeArch("v3_sequential", _diag("v3_sequential", "x", "latency", 0.8))
+    heavy = FakeArch("v4_langgraph", _diag("v4_langgraph", "payment-service", "latency", 0.85))
+    router = MultiTierRouter(cheap, mid, heavy, complexity_threshold=2)
+
+    diag = await router.investigate(Incident(incident_id="t", description="d"))
+    assert heavy.called is True and mid.called is False
+    assert diag.architecture == "router->v4_langgraph"
+    assert diag.top_hypothesis is not None
+    assert diag.top_hypothesis.service == "payment-service"
