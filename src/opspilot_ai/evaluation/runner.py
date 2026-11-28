@@ -29,6 +29,7 @@ class ScenarioOutcome(BaseModel):
     """The scored result of one architecture on one scenario."""
 
     scenario_id: str
+    incident_class: str = "uncategorized"
     architecture: str
     status: OutcomeStatus
     expected_service: str
@@ -81,6 +82,7 @@ def score_diagnosis(scenario: Scenario, diagnosis: Diagnosis) -> ScenarioOutcome
 
     return ScenarioOutcome(
         scenario_id=scenario.id,
+        incident_class=scenario.incident_class,
         architecture=diagnosis.architecture,
         status=status,
         expected_service=expected.service,
@@ -110,6 +112,7 @@ def error_outcome(
     expected = scenario.expected_root_cause
     return ScenarioOutcome(
         scenario_id=scenario.id,
+        incident_class=scenario.incident_class,
         architecture=architecture,
         status=status,
         expected_service=expected.service,

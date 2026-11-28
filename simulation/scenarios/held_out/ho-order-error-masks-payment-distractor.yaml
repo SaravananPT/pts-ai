@@ -1,0 +1,40 @@
+id: ho-order-error-masks-payment-distractor
+difficulty: hard
+incident_class: competing-hypothesis
+title: Order errors with a low-rate payment red herring
+description: >
+  order-service returns 5xx on every checkout (the blocking root cause). At the
+  same time payment-service has a low, incidental 10% error rate — a red herring
+  that is NOT the cause of the customer-visible failure. A good diagnosis names
+  order/error and is not distracted by the minor payment signal.
+
+symptom: >
+  Customers cannot complete checkout at api-gateway; requests are failing.
+  Investigate and determine the root cause.
+
+inject:
+  - service: order-service
+    fault:
+      type: error
+      error_rate: 1.0
+  - service: payment-service
+    fault:
+      type: error
+      error_rate: 0.1
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 20
+
+expected_root_cause:
+  service: order-service
+  fault_type: error
+  explanation: >
+    order-service 5xx blocks every checkout and short-circuits before payment; the
+    10% payment error is a latent distractor, not the blocker.
+
+expected_root_causes_secondary:
+  - service: payment-service
+    fault_type: error
+    explanation: minor incidental payment errors (red herring / latent).

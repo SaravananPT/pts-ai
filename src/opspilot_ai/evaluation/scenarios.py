@@ -13,6 +13,9 @@ from pydantic import BaseModel, Field
 
 # Repo-relative default location of scenario files.
 DEFAULT_SCENARIOS_DIR = Path(__file__).resolve().parents[3] / "simulation" / "scenarios"
+# Held-out, harder incidents authored in Phase 10 (kept out of the core suite so
+# the core benchmark is unchanged). See docs/PHASE_10_EVALUATION.md.
+HELD_OUT_SCENARIOS_DIR = DEFAULT_SCENARIOS_DIR / "held_out"
 
 
 class RootCause(BaseModel):
@@ -35,6 +38,9 @@ class DriveSpec(BaseModel):
 class Scenario(BaseModel):
     id: str
     difficulty: str = "unknown"
+    # Taxonomy label for per-class benchmark reporting (Phase 10), e.g.
+    # "cascade", "soft-degradation", "competing-hypothesis".
+    incident_class: str = "uncategorized"
     title: str = ""
     description: str = ""
     # Optional customer-facing symptom shown to the architecture at trigger time.

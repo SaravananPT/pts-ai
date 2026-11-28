@@ -34,6 +34,9 @@ class ArchitectureSummary(BaseModel):
     # not folded into "accuracy".
     status_counts: dict[str, int] = Field(default_factory=dict)
     per_scenario_success: dict[str, float] = Field(default_factory=dict)
+    # Accuracy broken out by incident class (Phase 10) — a win on hard classes
+    # must not be averaged away by easy ones.
+    per_class_accuracy: dict[str, float] = Field(default_factory=dict)
 
 
 class BenchmarkReport(BaseModel):
@@ -75,8 +78,10 @@ def aggregate(
     latencies_ms = [o.latency_s * 1000 for o in attempted]
 
     per_scenario: dict[str, list[int]] = {}
+    per_class: dict[str, list[int]] = {}
     for o in attempted:
         per_scenario.setdefault(o.scenario_id, []).append(1 if o.correct else 0)
+        per_class.setdefault(o.incident_class, []).append(1 if o.correct else 0)
 
     def frac(pred: int, denom: int) -> float:
         return pred / denom if denom else 0.0
@@ -97,6 +102,7 @@ def aggregate(
         mean_llm_calls=mean(o.llm_calls for o in attempted) if a else 0.0,
         status_counts=status_counts,
         per_scenario_success={k: mean(v) for k, v in per_scenario.items()},
+        per_class_accuracy={k: mean(v) for k, v in per_class.items()},
     )
 
 

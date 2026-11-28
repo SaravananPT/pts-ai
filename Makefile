@@ -38,6 +38,7 @@ clean: ## Remove caches and build artifacts
 COMPOSE := docker compose -f simulation/docker-compose.yml
 ARCH ?= router
 SCENARIO ?= payment-latency-cascade
+SUITE ?= core
 
 sim-build: ## Build the simulation image
 	$(COMPOSE) build
@@ -67,8 +68,8 @@ api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
 mcp: ## Run the MCP server (stdio) exposing the investigation tools
 	uv run python -m opspilot_ai.mcp_server
 
-bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router)
-	uv run python -m opspilot_ai.evaluation --architecture $(ARCH)
+bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|generated|all
+	uv run python -m opspilot_ai.evaluation --architecture $(ARCH) --suite $(SUITE)
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend

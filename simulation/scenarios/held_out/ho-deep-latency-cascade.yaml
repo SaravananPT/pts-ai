@@ -1,0 +1,31 @@
+id: ho-deep-latency-cascade
+difficulty: hard
+incident_class: cascade
+title: Deep payment latency cascades through two hops
+description: >
+  payment-service develops 4.5s latency — well over order-service's 3s dependency
+  timeout. order-service times out calling payment, returns errors, and api-gateway
+  returns 502s. One deep root fault manifests as failures in three services; the
+  honest root is the deepest one with a slow dependency of its own (payment).
+
+symptom: >
+  Checkout at api-gateway is returning errors/timeouts for customers.
+  Investigate and determine the root cause.
+
+inject:
+  - service: payment-service
+    fault:
+      type: latency
+      latency_ms: 4500
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 20
+
+expected_root_cause:
+  service: payment-service
+  fault_type: latency
+  explanation: >
+    payment latency exceeds order's 3s timeout, cascading upstream; payment is the
+    deepest service and has no slow downstream, so it is the true origin.

@@ -42,9 +42,24 @@ Suite **162 passed**, mypy strict + Ruff clean across four waves.
 - [x] **P2** — corrected doc overclaims (durability, idempotency, "V4 most
       expensive", estimated cost); frontend benchmark data generated from
       `report.json` (`make frontend-data`).
-- [ ] **Deferred to Phase 10** — P2-14 multi-tier router + P2-15 harder held-out
-      scenarios (the multi-agent-advantage question); re-measure LLM accuracy on
-      the leak-free harness (gated on explicit approval for live runs).
+### Phase 10 — evaluation depth (in progress, 2026-11-29)
+
+Mock-first; pre-registered methodology in `docs/PHASE_10_EVALUATION.md` (ADR to
+follow). Live accuracy measurement gated on operator approval (not run).
+
+- [x] **Multi-tier router (P2-14)** `router_multi`: V1 probe → V3 on simple, V4
+      only on complex (complexity scored from the free V1 probe). A hypothesis
+      (H4), kept only if it beats the 2-tier router — not assumed.
+- [x] **Scenario generation (P2-15)** `evaluation/generator.py`: reproducible,
+      seeded ~100+ incidents, ground truth correct by construction, leak-free;
+      5 incident classes. `--suite core|held-out|generated|all`, `--count`.
+- [x] **Per-class reporting** — accuracy broken out by incident class so a hard-
+      class win isn't averaged away; outcome statuses retained.
+- [x] 2 hand-authored signature held-out scenarios; 11 new tests.
+- [ ] **cpu/memory discrimination** — deferred: sim telemetry can't distinguish
+      them from latency (needs a CPU/RSS gauge) → no resource-exhaustion class yet.
+- [ ] **Live measurement (gated)** — V1 on full 100 (free) + stratified LLM
+      sample in one approved Gemini run; then regenerate report + frontend data.
 
 ### Phase 1
 - [x] Inspected Mac environment (arm64, macOS 26.5, 8 GB RAM, ~21 GB free).

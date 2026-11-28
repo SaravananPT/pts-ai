@@ -35,27 +35,41 @@ RPM-limited, billable-adjacent) and has **not** been run yet.
 Each hypothesis is confirmed or refuted by the measured table; H2/H4 are the ones
 that could fail and must be reported honestly if they do.
 
-## Scenario taxonomy (held-out, authored before measuring)
+## Scenario generation (reproducible, ~100+)
 
-The simulator supports `latency / error / cpu / memory / crash` faults, singly or
-combined across services — enough to build genuinely harder incidents without new
-infrastructure. Target ~20–30 incidents (quality over a padded 50–100), each
-tagged with a `class` and a `difficulty`:
+Hand-authoring ~100 incidents is error-prone and yields near-duplicates, so the
+bulk of the suite is **generated** (`evaluation/generator.py`): a seeded sweep of
+the knobs that change difficulty — root-cause service × fault type × severity
+(relative to order's 3s timeout) × distractor × drive volume. Ground truth is
+correct **by construction** (we label exactly the fault we inject), so there is no
+manual mislabeling; every incident still hands the architecture only an anonymized
+id + symptom-only description (P1-9). `generate_scenarios(100)` is deterministic
+for a given seed.
 
-1. **single-clear** — one obvious fault (baseline; expect all LLM archs to tie).
-2. **soft-degradation** — latency under the downstream timeout, no failure trail
+Run it: `python -m opspilot_ai.evaluation --architecture <id> --suite generated
+--count 100` (also `--suite core|held-out|all`). A few hand-authored *signature*
+incidents live in `simulation/scenarios/held_out/` for human-readable hard cases.
+
+Incident classes produced (tagged on every scenario; reported per-class):
+
+1. **single-clear** — one obvious fault (baseline; expect LLM archs to tie).
+2. **intermittent-error** — partial error rate (noisier than a clean 100% error).
+3. **soft-degradation** — latency under the downstream timeout, no failure trail
    (defeats V1's failure-walking). *Tests H1.*
-3. **ambiguous / competing-hypotheses** — two plausible roots, split evidence.
-   *Tests H2.*
-4. **evidence-gap** — the deciding signal is in logs the first metric pass didn't
-   pull; only reinvestigation recovers it. *Tests H2 (and the P1-5 loop).*
-5. **multi-fault, non-masking** — two concurrent independent faults, both
-   surfacing. *Tests multi-cause recall (P1-12).*
-6. **resource-exhaustion** — `cpu`/`memory` faults (currently unused) producing
-   degradation that looks like latency but is local. *Tests discrimination.*
+4. **cascade** — a deep fault manifesting across the chain. *Tests H1/H2.*
+5. **competing-hypothesis** — a real blocking root plus a sub-threshold distractor
+   on another service (red herring + latent second cause). *Tests H2 + multi-cause
+   recall (P1-12).*
 
-Every scenario keeps the answer out of the text handed to the architecture
-(anonymized id + symptom-only description, P1-9); ground truth stays in scoring.
+**Deliberately NOT generated — a documented limitation, not an omission:**
+`cpu` and `memory` faults are *supported by the simulator* but produce telemetry
+**indistinguishable from `latency`** (there is no CPU/memory gauge or
+leak/GC signal exposed). Labeling them as a distinct `fault_type` would be
+unscoreable and unfair. A "resource-exhaustion" class is therefore **deferred**
+until the sim exposes a distinguishing signal (a Phase 10 follow-up: add a
+`sim_cpu_seconds` / `sim_rss_bytes` gauge, then an `evidence-gap` class that needs
+logs/gauges the first metric pass didn't read — which is exactly what the P1-5
+reinvestigation loop is for).
 
 ## Metrics
 
@@ -83,5 +97,17 @@ only if it wins on the measured mix (H4), otherwise documented as rejected.
   footprint; nothing here needs them.
 - **Semantic memory** — out unless a measured retrieval need justifies the
   (local, but RAM-costing) embedding model; deliberately skipped to date.
-- **50–100 scenarios** — not as a target; a smaller set of *distinct, honestly
-  hard* incidents is more informative than padded near-duplicates.
+
+## Running the ~100-scenario suite (scale reality)
+
+The generated suite is 100+ incidents, but each benchmark cell restarts the Docker
+stack and drives live traffic, and the LLM architectures call Gemini:
+
+- **V1** (deterministic, no LLM) can run all 100 **for free** — this is the
+  honest large-N accuracy baseline and the V1-ceiling evidence for H1.
+- **V2/V3/V4** at 100 scenarios × repeats is **hours** of wall-clock and will trip
+  the free-tier RPM limit. The plan is a **stratified sample** (e.g. N per class)
+  for the LLM archs in a single **operator-approved** live run, with V1 on the
+  full 100. Numbers are not fabricated and not run until approved.
+- CI stays on the `mock` provider (generation, scoring, router logic are all
+  deterministically testable offline — see `tests/test_generator.py`).

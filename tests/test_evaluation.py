@@ -11,6 +11,19 @@ def test_load_scenarios_from_repo() -> None:
     scenarios = load_scenarios()
     ids = {s.id for s in scenarios}
     assert {"payment-latency-cascade", "order-error-spike"} <= ids
+    # Held-out scenarios live in a subdir and are NOT in the core suite.
+    assert not any(s.id.startswith("ho-") for s in scenarios)
+
+
+def test_held_out_suite_loads_and_is_leak_free() -> None:
+    from opspilot_ai.evaluation.scenarios import HELD_OUT_SCENARIOS_DIR
+
+    held = load_scenarios(HELD_OUT_SCENARIOS_DIR)
+    assert held  # at least one signature scenario
+    for s in held:
+        desc = s.symptom_description().lower()
+        assert s.expected_root_cause.service not in desc
+        assert s.expected_root_cause.fault_type not in desc
 
 
 def test_load_single_scenario_ground_truth() -> None:

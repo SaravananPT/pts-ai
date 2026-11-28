@@ -88,6 +88,19 @@ def test_empty_summary_has_attempted_field() -> None:
     assert summary.accuracy == 0.0
 
 
+def test_per_class_accuracy_breakout() -> None:
+    # Phase 10: accuracy is reported per incident class, not only pooled.
+    easy = _outcome("A", True, 0.05)
+    easy.incident_class = "single-clear"
+    hard_ok = _outcome("B", True, 0.05)
+    hard_ok.incident_class = "cascade"
+    hard_bad = _outcome("C", False, 0.05)
+    hard_bad.incident_class = "cascade"
+    summary = aggregate("v4", [easy, hard_ok, hard_bad], repeats=1)
+    assert summary.per_class_accuracy["single-clear"] == 1.0
+    assert summary.per_class_accuracy["cascade"] == 0.5
+
+
 def test_frontend_data_generated_from_report() -> None:
     # P2-16: dashboard numbers derive from the machine-readable report via a
     # repeatable transform — not hand-copied.
