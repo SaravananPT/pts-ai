@@ -50,16 +50,19 @@ follow). Live accuracy measurement gated on operator approval (not run).
 - [x] **Multi-tier router (P2-14)** `router_multi`: V1 probe → V3 on simple, V4
       only on complex (complexity scored from the free V1 probe). A hypothesis
       (H4), kept only if it beats the 2-tier router — not assumed.
-- [x] **Scenario generation (P2-15)** `evaluation/generator.py`: reproducible,
-      seeded ~100+ incidents, ground truth correct by construction, leak-free;
-      5 incident classes. `--suite core|held-out|generated|all`, `--count`.
-- [x] **Per-class reporting** — accuracy broken out by incident class so a hard-
-      class win isn't averaged away; outcome statuses retained.
-- [x] 2 hand-authored signature held-out scenarios; 11 new tests.
-- [ ] **cpu/memory discrimination** — deferred: sim telemetry can't distinguish
-      them from latency (needs a CPU/RSS gauge) → no resource-exhaustion class yet.
-- [ ] **Live measurement (gated)** — V1 on full 100 (free) + stratified LLM
-      sample in one approved Gemini run; then regenerate report + frontend data.
+- [x] **DevOps incident catalog (P2-15)** `evaluation/devops_catalog.py`: 20 real
+      failure-mode templates (OOM, cert-expiry, disk-full, DNS, conn-pool, bad
+      deploy, rate-limit, …) → 100 offline fixture cases with synthetic metrics +
+      **log signatures**, scored offline (no Docker), reproducible, leak-free,
+      ground truth by construction. `make bench ARCH=<id> SUITE=devops`.
+- [x] **Measured V1 baseline (real, $0):** 79/100 — 100% service localization but
+      33% on resource-exhaustion and 50% on saturation (signal is in logs, not
+      metrics). This is the H1 ceiling the LLM archs must beat to confirm H2.
+- [x] **Per-class reporting** — accuracy broken out by incident class/group.
+- [x] 2 signature held-out sim scenarios; DevOps-catalog + router + report tests.
+- [ ] **Live LLM measurement (gated)** — V2/V3/V4/routers over a stratified
+      catalog sample in one approved Gemini run; then regenerate report + frontend.
+- [ ] (removed) parameterized sim-fault generator — a misread of "100 scenarios".
 
 ### Phase 1
 - [x] Inspected Mac environment (arm64, macOS 26.5, 8 GB RAM, ~21 GB free).

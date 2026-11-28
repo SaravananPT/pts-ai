@@ -9,19 +9,25 @@ hypotheses H1–H4) is in `docs/PHASE_10_EVALUATION.md`.
 
 ## Decisions
 
-1. **Generate scenarios; don't hand-author ~100.** `evaluation/generator.py`
-   produces a seeded, reproducible sweep over root service × fault type × severity
-   × distractor × drive volume. *Why:* 100 hand-written YAMLs would be
-   near-duplicates and prone to mislabeling; a generator's ground truth is correct
-   **by construction** (we label exactly the fault we inject) and is trivially
-   reproducible and diverse. A few hand-authored *signature* incidents remain in
-   `simulation/scenarios/held_out/` for human-readable hard cases.
+1. **"100 scenarios" = a realistic DevOps incident catalog, evaluated offline.**
+   The user's intent is real DevOps failure modes (OOM, cert-expiry, disk-full,
+   DNS, connection-pool exhaustion, bad deploy, dependency outage, rate-limiting,
+   …), not permutations of the sim's three fault primitives. The live 3-service
+   sim cannot *produce* these and its metrics cannot distinguish them, so the
+   catalog is a **fixture dataset** (`evaluation/devops_catalog.py`): per-case
+   synthetic metrics **and log lines**, scored **offline** (no Docker). Ground
+   truth is correct by construction; the architecture still receives only an
+   anonymized symptom (no leakage). *A first attempt used a parameterized
+   sim-fault generator — removed as a misread of the requirement.*
 
-2. **Generate only observably-distinct faults (`latency`/`error`/`crash`).**
-   *Why:* the simulator supports `cpu`/`memory`, but its telemetry surfaces them
-   identically to `latency` (no CPU/RSS gauge). Labeling them as a distinct
-   `fault_type` would be unscoreable. A resource-exhaustion class is **deferred**
-   until the sim exposes a distinguishing signal — documented, not faked.
+2. **The failure signature lives in the logs.** *Why:* this is the point of the
+   set — metrics alone are ambiguous (an OOM and a cert error both look like
+   errors/crashes), so the catalog measures whether log-reading LLM agents beat
+   metrics-only V1 (H2). Expected `fault_type` stays within what the architectures
+   classify (latency/error/crash/cpu/memory); the richer DevOps `category` is
+   metadata + log flavor. Measured: V1 scores 79/100 — perfect service
+   localization but failing on resource-exhaustion (33%) and saturation (50%),
+   exactly the log-legible classes.
 
 3. **Keep suites separate (`core` / `held-out` / `generated` / `all`).** *Why:*
    the original core benchmark must stay unchanged and comparable; the large
@@ -44,11 +50,15 @@ hypotheses H1–H4) is in `docs/PHASE_10_EVALUATION.md`.
 ## Alternatives considered
 
 - **100 hand-written YAMLs** — rejected: duplication + mislabeling risk; a
-  generator is more diverse, reproducible, and auditable.
-- **Generating cpu/memory as distinct faults** — rejected: unscoreable with
-  current telemetry; would fabricate difficulty.
-- **Running all 100 live now** — rejected: hours of wall-clock + RPM limits, and
-  billable-adjacent without approval; and it would pre-empt the honesty contract.
+  templated catalog is more diverse, reproducible, and auditable.
+- **Parameterized sim-fault generator** — built first, then removed: it permuted
+  latency/error/crash on the sim, which is *not* a realistic DevOps taxonomy.
+- **Driving the DevOps catalog through the live sim** — rejected: the sim can't
+  produce OOM/cert/DNS/etc., and its metrics can't distinguish them; offline
+  fixtures with log signatures are the honest representation.
+- **Running the LLM archs over all 100 live now** — rejected: hundreds of Gemini
+  calls, RPM-limited and billable-adjacent without approval; pre-empts the
+  honesty contract. V1 (free) establishes the baseline; LLMs are a gated run.
 
 ## Consequences / how we measure
 

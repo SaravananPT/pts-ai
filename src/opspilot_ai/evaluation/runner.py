@@ -8,11 +8,23 @@ abstention, and must not be averaged together into "accuracy".
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Protocol
 
 from pydantic import BaseModel
 
-from opspilot_ai.evaluation.scenarios import Scenario
+from opspilot_ai.evaluation.scenarios import RootCause
 from opspilot_ai.schemas.incident import Diagnosis
+
+
+class ScoreableScenario(Protocol):
+    """What scoring needs from a scenario — satisfied by both the live-sim
+    ``Scenario`` and the offline ``DevOpsCase`` (structural typing)."""
+
+    id: str
+    incident_class: str
+    expected_root_cause: RootCause
+
+    def all_expected_root_causes(self) -> list[RootCause]: ...
 
 
 class OutcomeStatus(StrEnum):
@@ -60,7 +72,7 @@ class ScenarioOutcome(BaseModel):
         return self.status not in (OutcomeStatus.INFRA_ERROR, OutcomeStatus.PROVIDER_ERROR)
 
 
-def score_diagnosis(scenario: Scenario, diagnosis: Diagnosis) -> ScenarioOutcome:
+def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> ScenarioOutcome:
     expected = scenario.expected_root_cause
     top = diagnosis.top_hypothesis
     predicted_service = top.service if top else None
@@ -102,7 +114,7 @@ def score_diagnosis(scenario: Scenario, diagnosis: Diagnosis) -> ScenarioOutcome
 
 
 def error_outcome(
-    scenario: Scenario, architecture: str, status: OutcomeStatus
+    scenario: ScoreableScenario, architecture: str, status: OutcomeStatus
 ) -> ScenarioOutcome:
     """An outcome for a cell that never produced a scoreable diagnosis (P1-10).
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from opspilot_ai.architectures.base import Architecture
+from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.v1_deterministic import V1Deterministic
 from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.tools.telemetry import TelemetryTool
@@ -21,7 +21,7 @@ ARCHITECTURE_IDS = ("v1", "v2", "v3", "v4", "router", "router4", "router_multi")
 def build_architecture(
     name: str,
     *,
-    telemetry: TelemetryTool | None = None,
+    telemetry: TelemetrySource | None = None,
     topology: Topology | None = None,
     llm_settings: LLMSettings | None = None,
 ) -> Architecture:
@@ -97,7 +97,7 @@ def _build_escalation(
     name: str,
     chat_model: Callable[[str | None], Any],
     invoker: Callable[[], Any],
-    telemetry: TelemetryTool,
+    telemetry: TelemetrySource,
     topology: Topology,
 ) -> Architecture:
     if name == "router4":

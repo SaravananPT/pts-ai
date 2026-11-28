@@ -12,7 +12,7 @@ import asyncio
 from uuid import uuid4
 
 from opspilot_ai.architectures.registry import build_architecture
-from opspilot_ai.evaluation.generator import generate_scenarios
+from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry, build_catalog
 from opspilot_ai.evaluation.harness import SimHarness
 from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
@@ -27,24 +27,53 @@ from opspilot_ai.evaluation.scenarios import (
 )
 from opspilot_ai.schemas.incident import Incident
 
+_ENTRY = "api-gateway"
 
-def load_suite(suite: str, *, count: int = 100, seed: int = 1337) -> list[Scenario]:
-    """Select the scenario set to benchmark against.
 
-    core       — the original hand-authored suite (unchanged).
-    held-out   — hand-authored harder signature incidents (simulation/scenarios/held_out).
-    generated  — `count` reproducible generated incidents (Phase 10).
-    all        — core + held-out + generated.
+def load_suite(suite: str) -> list[Scenario]:
+    """Select the LIVE-SIM scenario set to benchmark against.
+
+    core     — the original hand-authored suite (unchanged).
+    held-out — hand-authored harder signature incidents (simulation/scenarios/held_out).
+
+    The `devops` suite is an OFFLINE fixture set handled separately (run_devops).
     """
     core = load_scenarios()
     held = load_scenarios(HELD_OUT_SCENARIOS_DIR) if HELD_OUT_SCENARIOS_DIR.exists() else []
-    gen = generate_scenarios(count, seed=seed)
-    return {
-        "core": core,
-        "held-out": held,
-        "generated": gen,
-        "all": [*core, *held, *gen],
-    }.get(suite, core)
+    return {"core": core, "held-out": held}.get(suite, core)
+
+
+async def run_devops(
+    architecture: str, repeats: int, count: int, seed: int
+) -> list[ScenarioOutcome]:
+    """Offline evaluation over the realistic DevOps incident catalog (no Docker).
+
+    Each case injects synthetic metrics + logs via a FixtureTelemetry; the
+    architecture runs unchanged. V1 (deterministic, no LLM) runs all cases for
+    free; V2/V3/V4 make LLM calls (approval-gated for live providers)."""
+    cases = build_catalog(count, seed=seed)
+    print(f"suite='devops' ({len(cases)} offline cases)")
+    outcomes: list[ScenarioOutcome] = []
+    run_id = uuid4().hex[:8]
+    counter = 0
+    for _rep in range(repeats):
+        for case in cases:
+            counter += 1
+            telemetry = FixtureTelemetry(case)
+            arch = build_architecture(architecture, telemetry=telemetry)
+            incident = Incident(
+                incident_id=f"INC-{run_id}-{counter:04d}",
+                description=case.symptom_description(),
+                affected_services=[_ENTRY],
+            )
+            try:
+                diagnosis = await arch.investigate(incident)
+            except Exception as exc:
+                print(f"  ! {case.id} failed ({type(exc).__name__}); provider_error")
+                outcomes.append(error_outcome(case, architecture, OutcomeStatus.PROVIDER_ERROR))
+                continue
+            outcomes.append(score_diagnosis(case, diagnosis))
+    return outcomes
 
 
 async def run(
@@ -72,9 +101,7 @@ async def run(
             harness.restart()
             if not harness.wait_healthy():
                 print("  !! services not healthy; recording as infra_error")
-                outcomes.append(
-                    error_outcome(scenario, architecture, OutcomeStatus.INFRA_ERROR)
-                )
+                outcomes.append(error_outcome(scenario, architecture, OutcomeStatus.INFRA_ERROR))
                 continue
             harness.clear_faults()
             harness.inject(scenario)
@@ -91,9 +118,7 @@ async def run(
                 diagnosis = await arch.investigate(incident)
             except Exception as exc:  # a provider failure is not a wrong answer
                 print(f"  ! cell failed ({type(exc).__name__}); recording as provider_error")
-                outcomes.append(
-                    error_outcome(scenario, architecture, OutcomeStatus.PROVIDER_ERROR)
-                )
+                outcomes.append(error_outcome(scenario, architecture, OutcomeStatus.PROVIDER_ERROR))
                 continue
             finally:
                 harness.clear_faults()
@@ -154,11 +179,13 @@ def main() -> int:
     )
     parser.add_argument("--repeats", type=int, default=1, help="runs per scenario (variance)")
     parser.add_argument(
-        "--suite", default="core", choices=["core", "held-out", "generated", "all"],
-        help="which scenario set to run (default: core)",
+        "--suite",
+        default="core",
+        choices=["core", "held-out", "devops"],
+        help="core/held-out = live sim; devops = offline DevOps fixture catalog",
     )
-    parser.add_argument("--count", type=int, default=100, help="generated-suite size")
-    parser.add_argument("--seed", type=int, default=1337, help="generated-suite seed")
+    parser.add_argument("--count", type=int, default=100, help="devops catalog size")
+    parser.add_argument("--seed", type=int, default=2026, help="devops catalog seed")
     args = parser.parse_args()
 
     from pathlib import Path
@@ -169,13 +196,17 @@ def main() -> int:
 
     configure_observability(get_settings())
 
-    scenarios = load_suite(args.suite, count=args.count, seed=args.seed)
-    print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
+    scenarios = None if args.suite == "devops" else load_suite(args.suite)
+    if scenarios is not None:
+        print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
 
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
     for name in names:
-        outcomes = asyncio.run(run(name, args.repeats, scenarios))
+        if args.suite == "devops":
+            outcomes = asyncio.run(run_devops(name, args.repeats, args.count, args.seed))
+        else:
+            outcomes = asyncio.run(run(name, args.repeats, scenarios))
         _report(outcomes, name)
         report.summaries.append(aggregate(name, outcomes, repeats=args.repeats))
 

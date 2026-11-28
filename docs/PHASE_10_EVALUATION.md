@@ -35,41 +35,58 @@ RPM-limited, billable-adjacent) and has **not** been run yet.
 Each hypothesis is confirmed or refuted by the measured table; H2/H4 are the ones
 that could fail and must be reported honestly if they do.
 
-## Scenario generation (reproducible, ~100+)
+## The DevOps incident catalog (100 cases, offline fixtures)
 
-Hand-authoring ~100 incidents is error-prone and yields near-duplicates, so the
-bulk of the suite is **generated** (`evaluation/generator.py`): a seeded sweep of
-the knobs that change difficulty — root-cause service × fault type × severity
-(relative to order's 3s timeout) × distractor × drive volume. Ground truth is
-correct **by construction** (we label exactly the fault we inject), so there is no
-manual mislabeling; every incident still hands the architecture only an anonymized
-id + symptom-only description (P1-9). `generate_scenarios(100)` is deterministic
-for a given seed.
+The live 3-service simulator can only *produce* latency/error/crash, and its
+metrics can't tell an OOM kill from a cert error. So the realistic 100-scenario
+evaluation is a **fixture dataset** (`evaluation/devops_catalog.py`): each case
+carries synthetic per-service metrics **and log lines** encoding a real DevOps
+failure's signature, scored **offline** (no Docker, deterministic, reproducible
+by seed). Ground truth is correct **by construction**; the architecture still
+receives only an anonymized id + symptom-only description (P1-9).
 
-Run it: `python -m opspilot_ai.evaluation --architecture <id> --suite generated
---count 100` (also `--suite core|held-out|all`). A few hand-authored *signature*
-incidents live in `simulation/scenarios/held_out/` for human-readable hard cases.
+Why this is the right test: the DevOps-specific signal lives in the **logs**
+(`OOMKilled`, `x509: certificate has expired`, `No space left on device`,
+`HikariPool: timeout acquiring connection`). Metrics alone are ambiguous — so the
+catalog directly measures whether log-reading LLM agents (V2/V3/V4) beat
+metrics-only V1 (H2). Run it: `make bench ARCH=<id> SUITE=devops` (V1 is free).
 
-Incident classes produced (tagged on every scenario; reported per-class):
+20 failure-mode templates across 6 groups, expanded to 100 cases
+(templates × root service × severity):
 
-1. **single-clear** — one obvious fault (baseline; expect LLM archs to tie).
-2. **intermittent-error** — partial error rate (noisier than a clean 100% error).
-3. **soft-degradation** — latency under the downstream timeout, no failure trail
-   (defeats V1's failure-walking). *Tests H1.*
-4. **cascade** — a deep fault manifesting across the chain. *Tests H1/H2.*
-5. **competing-hypothesis** — a real blocking root plus a sub-threshold distractor
-   on another service (red herring + latent second cause). *Tests H2 + multi-cause
-   recall (P1-12).*
+| Group | Failure modes |
+|---|---|
+| resource-exhaustion | oom-kill, memory-leak, cpu-saturation, disk-full, fd-exhaustion |
+| config-and-security | cert-expiry, tls-handshake, config-error, secret-rotation, clock-skew |
+| network | dns-failure, network-partition, dependency-outage |
+| traffic | rate-limit, thundering-herd, cache-stampede |
+| saturation | conn-pool-exhaustion, slow-query |
+| deploy | deploy-regression, bad-migration |
 
-**Deliberately NOT generated — a documented limitation, not an omission:**
-`cpu` and `memory` faults are *supported by the simulator* but produce telemetry
-**indistinguishable from `latency`** (there is no CPU/memory gauge or
-leak/GC signal exposed). Labeling them as a distinct `fault_type` would be
-unscoreable and unfair. A "resource-exhaustion" class is therefore **deferred**
-until the sim exposes a distinguishing signal (a Phase 10 follow-up: add a
-`sim_cpu_seconds` / `sim_rss_bytes` gauge, then an `evidence-gap` class that needs
-logs/gauges the first metric pass didn't read — which is exactly what the P1-5
-reinvestigation loop is for).
+### Measured baseline — V1 on all 100 (real, $0, 2026-11-29)
+
+V1 is deterministic and reads only metrics, so this is honest large-N evidence
+for the V1 ceiling (H1). **No LLM, no Docker, $0.**
+
+| Metric | V1 |
+|---|---|
+| Full accuracy (service AND fault) | **79/100 (79%)** |
+| Service localization (top-1) | 100/100 |
+| Per class — config-and-security | 23/23 (100%) |
+| Per class — network | 16/16 (100%) |
+| Per class — traffic | 17/17 (100%) |
+| Per class — deploy | 10/10 (100%) |
+| Per class — **resource-exhaustion** | **8/24 (33%)** |
+| Per class — **saturation** | **5/10 (50%)** |
+
+**Reading:** V1 localizes the root *service* perfectly (dependency-walking works),
+but its *fault-type* accuracy collapses exactly where the cause is only legible in
+logs — OOM/memory/cpu (resource-exhaustion) and conn-pool/slow-query (saturation),
+which metrics render as generic "latency/crash". This is the pre-registered
+V1-ceiling (H1) shown with numbers, and it is precisely the gap the log-reading
+LLM architectures must close to confirm H2. The V2/V3/V4 comparison on this
+catalog is the **approval-gated live run** (below) and has **not** been run — no
+LLM numbers are fabricated.
 
 ## Metrics
 
@@ -98,16 +115,17 @@ only if it wins on the measured mix (H4), otherwise documented as rejected.
 - **Semantic memory** — out unless a measured retrieval need justifies the
   (local, but RAM-costing) embedding model; deliberately skipped to date.
 
-## Running the ~100-scenario suite (scale reality)
+## Running the 100-case catalog (scale reality)
 
-The generated suite is 100+ incidents, but each benchmark cell restarts the Docker
-stack and drives live traffic, and the LLM architectures call Gemini:
+The DevOps catalog is **offline** (fixtures, no Docker), which removes the live-sim
+bottleneck — but the LLM architectures still call Gemini:
 
-- **V1** (deterministic, no LLM) can run all 100 **for free** — this is the
-  honest large-N accuracy baseline and the V1-ceiling evidence for H1.
-- **V2/V3/V4** at 100 scenarios × repeats is **hours** of wall-clock and will trip
-  the free-tier RPM limit. The plan is a **stratified sample** (e.g. N per class)
-  for the LLM archs in a single **operator-approved** live run, with V1 on the
-  full 100. Numbers are not fabricated and not run until approved.
-- CI stays on the `mock` provider (generation, scoring, router logic are all
-  deterministically testable offline — see `tests/test_generator.py`).
+- **V1** (deterministic, no LLM) runs all 100 **for free** — the measured baseline
+  above (H1 evidence).
+- **V2/V3/V4** over 100 cases × repeats is still many hundreds of Gemini calls and
+  will trip the free-tier RPM limit. The plan is a **stratified sample** (N per
+  group) for the LLM archs in a single **operator-approved** live run, with V1 on
+  the full 100. Numbers are not fabricated and not run until approved.
+- CI stays on the `mock` provider; catalog construction, fixtures, scoring, and
+  router logic are all deterministically testable offline
+  (`tests/test_devops_catalog.py`).
