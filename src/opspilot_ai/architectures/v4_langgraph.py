@@ -30,7 +30,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
-from opspilot_ai.architectures.langchain_model import estimate_cost, structured_call
+from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker, estimate_cost
 from opspilot_ai.architectures.v2_single_agent import _normalize_fault
 from opspilot_ai.schemas.incident import (
     Diagnosis,
@@ -63,6 +63,11 @@ class _RootCause(BaseModel):
 class _Critique(BaseModel):
     valid: bool = Field(description="Is the hypothesis well-supported by the evidence?")
     reason: str = ""
+    needed_evidence: list[str] = Field(
+        default_factory=list,
+        description="If invalid: the services whose logs/metrics should be re-collected "
+        "to resolve the gap before the next attempt.",
+    )
 
 
 class _State(TypedDict):
@@ -75,6 +80,9 @@ class _State(TypedDict):
     tool_calls: Annotated[int, operator.add]
     in_tokens: Annotated[int, operator.add]
     out_tokens: Annotated[int, operator.add]
+    # Per-invocation (model, tokens) records so cost reflects the actual model
+    # used at each step — cheap specialists vs strong RCA/critic (P1-7).
+    costs: Annotated[list[dict[str, Any]], operator.add]
     hypothesis: dict[str, Any] | None
     critique: dict[str, Any] | None
     iterations: int
@@ -94,7 +102,9 @@ crash). Record via the tool."""
 
 _CRITIC_SYS = """You are the critic/validation agent. Decide whether the proposed \
 root-cause hypothesis is well-supported by the collected evidence. If it is unsupported \
-or contradicted, mark it invalid so the team re-investigates. Record via the tool."""
+or contradicted, mark it invalid AND name in needed_evidence the services whose logs or \
+metrics should be re-collected to close the gap before the team re-investigates. \
+Record via the tool."""
 
 
 class V4LangGraph(Architecture):
@@ -110,6 +120,7 @@ class V4LangGraph(Architecture):
         fast_model: Any | None = None,
         strong_model: Any | None = None,
         checkpointer: Any | None = None,
+        invoker: LLMInvoker | None = None,
     ) -> None:
         self._model = chat_model
         # Cost-aware routing: cheap model for the specialist summaries, strong
@@ -119,6 +130,7 @@ class V4LangGraph(Architecture):
         self._telemetry = telemetry
         self._topology = topology
         self._max_iterations = max_iterations
+        self._invoker = invoker or DEFAULT_INVOKER
         # Optional checkpointer -> durable, resumable graph state (keyed by
         # thread_id = incident id). None = no checkpointing (default).
         self._checkpointer = checkpointer
@@ -137,6 +149,7 @@ class V4LangGraph(Architecture):
             "tool_calls": fetches,
             "in_tokens": 0,
             "out_tokens": 0,
+            "costs": [],
             "hypothesis": None,
             "critique": None,
             "iterations": 0,
@@ -179,10 +192,10 @@ class V4LangGraph(Architecture):
             llm_calls=final.get("llm_calls", 0),
             tool_calls=final.get("tool_calls", 0),
             tokens=final.get("in_tokens", 0) + final.get("out_tokens", 0),
-            cost_usd=estimate_cost(
-                getattr(self._model, "model", ""),
-                final.get("in_tokens", 0),
-                final.get("out_tokens", 0),
+            # P1-7: sum each invocation's cost under the model that actually ran
+            # it, rather than pricing all tokens at one (default) model's rate.
+            cost_usd=sum(
+                estimate_cost(c["model"], c["in"], c["out"]) for c in final.get("costs", [])
             ),
             latency_s=time.perf_counter() - start,
         )
@@ -196,6 +209,7 @@ class V4LangGraph(Architecture):
         builder.add_node("dependency_agent", self._dependency_agent)
         builder.add_node("root_cause", self._root_cause)
         builder.add_node("critic", self._critic)
+        builder.add_node("collect_evidence", self._collect_evidence)
 
         builder.add_edge(START, "supervisor")
         # Fan-out: both specialists run in parallel after the supervisor.
@@ -205,10 +219,14 @@ class V4LangGraph(Architecture):
         builder.add_edge("telemetry_agent", "root_cause")
         builder.add_edge("dependency_agent", "root_cause")
         builder.add_edge("root_cause", "critic")
-        # Reflection: critic ends or sends the team back to re-investigate.
+        # Reflection with evidence-driven re-investigation (P1-5): a rejection
+        # routes to collect_evidence (gather the missing signals) BEFORE re-running
+        # root_cause, so the next pass has new information — not just a reworded
+        # prompt over the same evidence. Bounded by max_iterations.
         builder.add_conditional_edges(
-            "critic", self._route_after_critic, {"retry": "root_cause", "end": END}
+            "critic", self._route_after_critic, {"retry": "collect_evidence", "end": END}
         )
+        builder.add_edge("collect_evidence", "root_cause")
         return builder.compile(checkpointer=self._checkpointer)
 
     # --- nodes -------------------------------------------------------------
@@ -216,8 +234,22 @@ class V4LangGraph(Architecture):
         # Entry/decomposition point; the plan here is the static fan-out below.
         return {}
 
+    async def _llm(
+        self, model: Any, system: str, user: str, schema: type[BaseModel]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """One structured call through the shared invoker; returns (args, usage
+        fragment) where the fragment records tokens and a per-model cost entry."""
+        args, i, o = await self._invoker.structured_call(model, system, user, schema)
+        fragment = {
+            "llm_calls": 1,
+            "in_tokens": i,
+            "out_tokens": o,
+            "costs": [{"model": getattr(model, "model", ""), "in": i, "out": o}],
+        }
+        return args, fragment
+
     async def _telemetry_agent(self, state: _State) -> dict[str, Any]:
-        args, i, o = await structured_call(
+        args, frag = await self._llm(
             self._fast,
             _TELEMETRY_SYS,
             f"Metrics:\n{state['metrics_block']}",
@@ -226,10 +258,10 @@ class V4LangGraph(Architecture):
         finding = (
             f"[telemetry] {args.get('summary', '')} suspects={args.get('suspect_services', [])}"
         )
-        return {"findings": [finding], "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+        return {"findings": [finding], **frag}
 
     async def _dependency_agent(self, state: _State) -> dict[str, Any]:
-        args, i, o = await structured_call(
+        args, frag = await self._llm(
             self._fast,
             _DEPENDENCY_SYS,
             f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}",
@@ -238,37 +270,73 @@ class V4LangGraph(Architecture):
         finding = (
             f"[dependency] {args.get('analysis', '')} likely_origin={args.get('likely_origin', '')}"
         )
-        return {"findings": [finding], "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+        return {"findings": [finding], **frag}
 
     async def _root_cause(self, state: _State) -> dict[str, Any]:
         prior = ""
         critique = state.get("critique")
         if critique:
             prior = f"\nPrevious attempt was rejected: {critique.get('reason', '')}"
-        args, i, o = await structured_call(
+        args, frag = await self._llm(
             self._strong,
             _RCA_SYS,
             f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}\n\n"
             f"Specialist findings:\n- " + "\n- ".join(state["findings"]) + prior,
             _RootCause,
         )
-        return {"hypothesis": args, "llm_calls": 1, "in_tokens": i, "out_tokens": o}
+        return {"hypothesis": args, **frag}
 
     async def _critic(self, state: _State) -> dict[str, Any]:
-        args, i, o = await structured_call(
+        args, frag = await self._llm(
             self._strong,
             _CRITIC_SYS,
             "Evidence findings:\n- " + "\n- ".join(state["findings"]) + "\n\n"
             f"Proposed hypothesis: {state.get('hypothesis')}",
             _Critique,
         )
-        return {
-            "critique": args,
-            "iterations": state["iterations"] + 1,
-            "llm_calls": 1,
-            "in_tokens": i,
-            "out_tokens": o,
-        }
+        return {"critique": args, "iterations": state["iterations"] + 1, **frag}
+
+    async def _collect_evidence(self, state: _State) -> dict[str, Any]:
+        """Gather the evidence the critic said was missing before re-running RCA.
+
+        Targets the services the critic named (``needed_evidence``); falls back to
+        all services. Pulls fresh logs (when the telemetry source exposes them) and
+        re-reads metrics. Each fetch is a real tool call, so re-investigation is
+        grounded in *new* evidence (P1-5), not a reworded prompt."""
+        critique = state.get("critique") or {}
+        targets = [
+            s for s in critique.get("needed_evidence", []) if s in set(self._topology.names())
+        ] or self._topology.names()
+
+        new_evidence: list[Evidence] = []
+        new_findings: list[str] = []
+        tool_calls = 0
+        fetch_logs = getattr(self._telemetry, "fetch_logs", None)
+        for service in targets:
+            m = await self._telemetry.fetch_metrics(service)
+            tool_calls += 1
+            new_evidence.append(
+                Evidence(
+                    source=f"recollect:metrics:{service}",
+                    observation=f"{service}: error_rate={m.error_rate:.2f}, "
+                    f"avg_latency={m.avg_latency_s:.2f}s",
+                    data=m.model_dump(),
+                )
+            )
+            if fetch_logs is not None:
+                logs = await fetch_logs(service, 20)
+                tool_calls += 1
+                new_evidence.append(
+                    Evidence(
+                        source=f"recollect:logs:{service}",
+                        observation=f"{len(logs)} recent log line(s) for {service}",
+                    )
+                )
+        new_findings.append(
+            f"[recollect] gathered fresh evidence for {', '.join(targets)} "
+            f"after critique: {critique.get('reason', '')}"
+        )
+        return {"evidence": new_evidence, "findings": new_findings, "tool_calls": tool_calls}
 
     def _route_after_critic(self, state: _State) -> str:
         critique = state.get("critique") or {}

@@ -22,6 +22,7 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "langfuse>=4.7,<5",
     "mcp>=2,<3",
+    "langgraph-checkpoint-sqlite>=2.0.0",
 ]
 
 [project.optional-dependencies]

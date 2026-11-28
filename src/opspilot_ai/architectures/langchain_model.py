@@ -1,41 +1,128 @@
-"""Build a provider-independent LangChain chat model from our settings.
+"""Build a provider-independent LangChain chat model from our settings, and a
+single, shared invocation path for every LangChain-based architecture (V2-V4).
 
 Only the LangChain-based architectures (V2+) import this, so the core LLM layer
 stays free of LangChain. Provider/model still come from config — LangChain talks
 to the provider through LiteLLM, exactly like our own client does.
+
+``LLMInvoker`` centralizes the cross-cutting concerns (P1-8): client-side rate
+limiting, a timeout, and retry that fires **only on transient failures**. V2, V3
+and V4 all invoke through it, so a free-tier burst is throttled consistently and
+an auth/validation error fails fast instead of being retried.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 from langchain_litellm import ChatLiteLLM
+from litellm.exceptions import (
+    APIConnectionError,
+    InternalServerError,
+    RateLimitError,
+    ServiceUnavailableError,
+    Timeout,
+)
 from pydantic import BaseModel
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.llm.provider import get_provider_spec, resolve_model
+from opspilot_ai.llm.rate_limiter import RateLimiter
+
+# Only transient, retryable conditions. Auth/validation/bad-request errors must
+# fail fast — retrying them wastes the rate-limit budget and hides real bugs.
+TRANSIENT_EXCEPTIONS: tuple[type[BaseException], ...] = (
+    Timeout,
+    RateLimitError,
+    APIConnectionError,
+    InternalServerError,
+    ServiceUnavailableError,
+    asyncio.TimeoutError,
+)
 
 
-async def ainvoke_with_retry(
-    model: Any, messages: list[BaseMessage], *, max_retries: int = 3
-) -> Any:
-    """Invoke a LangChain chat model, retrying transient failures (e.g. 429s)
-    with exponential backoff. ChatLiteLLM has no built-in retry, so a burst of
-    calls on a free tier would otherwise crash mid-run."""
-    retryer: AsyncRetrying = AsyncRetrying(
-        stop=stop_after_attempt(max_retries + 1),
-        wait=wait_exponential(multiplier=1.0, max=20.0),
-        retry=retry_if_exception_type(Exception),
-        reraise=True,
-    )
-    async for attempt in retryer:
-        with attempt:
-            return await model.ainvoke(messages)
-    raise RuntimeError("unreachable: AsyncRetrying exhausted")
+class LLMInvoker:
+    """Shared invocation path: rate-limit -> timeout -> transient-only retry.
+
+    Injected into V2/V3/V4. The default instance has rate limiting and timeout
+    disabled so offline tests with fake models run without delay; the registry
+    builds a configured instance from settings for live runs.
+    """
+
+    def __init__(
+        self,
+        *,
+        rate_limiter: RateLimiter | None = None,
+        max_retries: int = 3,
+        timeout_s: float | None = None,
+        retry_base_delay: float = 1.0,
+        retry_max_delay: float = 20.0,
+    ) -> None:
+        self._rate_limiter = rate_limiter or RateLimiter(0)
+        self._max_retries = max_retries
+        self._timeout_s = timeout_s
+        self._retry_base_delay = retry_base_delay
+        self._retry_max_delay = retry_max_delay
+
+    @classmethod
+    def from_settings(cls, settings: LLMSettings) -> LLMInvoker:
+        return cls(
+            rate_limiter=RateLimiter(settings.requests_per_minute),
+            max_retries=settings.max_retries,
+            timeout_s=settings.timeout_seconds,
+            retry_base_delay=settings.retry_base_delay,
+            retry_max_delay=settings.retry_max_delay,
+        )
+
+    async def ainvoke(self, model: Any, messages: list[BaseMessage]) -> Any:
+        """Invoke a LangChain chat model under the shared policy."""
+        retryer: AsyncRetrying = AsyncRetrying(
+            stop=stop_after_attempt(self._max_retries + 1),
+            wait=wait_exponential(multiplier=self._retry_base_delay, max=self._retry_max_delay),
+            retry=retry_if_exception_type(TRANSIENT_EXCEPTIONS),
+            reraise=True,
+        )
+        async for attempt in retryer:
+            with attempt:
+                await self._rate_limiter.acquire()
+                if self._timeout_s is not None:
+                    return await asyncio.wait_for(model.ainvoke(messages), self._timeout_s)
+                return await model.ainvoke(messages)
+        raise RuntimeError("unreachable: AsyncRetrying exhausted")
+
+    async def structured_call(
+        self, model: Any, system: str, user: str, schema: type[BaseModel]
+    ) -> tuple[dict[str, Any], int, int]:
+        """Get one structured result from the model via a single bound tool.
+
+        Returns (args, input_tokens, output_tokens). Robust to parallel execution:
+        the result is keyed only by this call's own prompt, not call order.
+        """
+
+        async def _record(**_: Any) -> str:
+            return "ok"
+
+        tool = StructuredTool.from_function(
+            coroutine=_record,
+            name="record",
+            description="Record the structured result for this step.",
+            args_schema=schema,
+        )
+        bound = model.bind_tools([tool])
+        ai = await self.ainvoke(bound, [SystemMessage(content=system), HumanMessage(content=user)])
+        usage: Any = ai.usage_metadata or {}
+        args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
+        return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+
+
+# A process-wide default used when no invoker is injected (offline tests). Rate
+# limiting and timeout are disabled; retry is still transient-only.
+DEFAULT_INVOKER = LLMInvoker()
 
 
 def build_chat_model(settings: LLMSettings, *, model_name: str | None = None) -> ChatLiteLLM:
@@ -52,33 +139,6 @@ def build_chat_model(settings: LLMSettings, *, model_name: str | None = None) ->
         model=resolve_model(settings.provider, model_name or settings.model),
         temperature=settings.temperature,
     )
-
-
-async def structured_call(
-    model: Any, system: str, user: str, schema: type[BaseModel]
-) -> tuple[dict[str, Any], int, int]:
-    """Get one structured result from the model via a single bound tool.
-
-    Returns (args, input_tokens, output_tokens). Robust to parallel execution:
-    the result is keyed only by this call's own prompt, not call order.
-    """
-
-    async def _record(**_: Any) -> str:
-        return "ok"
-
-    tool = StructuredTool.from_function(
-        coroutine=_record,
-        name="record",
-        description="Record the structured result for this step.",
-        args_schema=schema,
-    )
-    bound = model.bind_tools([tool])
-    ai = await ainvoke_with_retry(
-        bound, [SystemMessage(content=system), HumanMessage(content=user)]
-    )
-    usage: Any = ai.usage_metadata or {}
-    args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
-    return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:

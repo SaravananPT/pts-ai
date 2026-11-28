@@ -99,10 +99,9 @@ async def test_graph_runs_parallel_specialists_then_diagnoses() -> None:
 
 
 async def test_critic_rejection_triggers_bounded_reinvestigation() -> None:
-    # Critic rejects the first hypothesis -> root_cause + critic run again.
-    v4 = V4LangGraph(
-        RoutingFakeModel(reject_critiques=1), FakeTelemetry(_slow_metrics()), default_topology()
-    )
+    # Critic rejects the first hypothesis -> collect_evidence + root_cause + critic again.
+    tele = FakeTelemetry(_slow_metrics())
+    v4 = V4LangGraph(RoutingFakeModel(reject_critiques=1), tele, default_topology())
     diag = await v4.investigate(Incident(incident_id="t", description="d"))
 
     top = diag.top_hypothesis
@@ -110,6 +109,24 @@ async def test_critic_rejection_triggers_bounded_reinvestigation() -> None:
     assert top.service == "payment-service"
     # telemetry + dependency + root_cause + critic(reject) + root_cause + critic(accept)
     assert diag.llm_calls == 6
+
+
+async def test_rejection_collects_new_evidence_before_reinvestigating() -> None:
+    # P1-5: a rejection must gather NEW evidence (extra tool calls) before the next
+    # RCA — reflection has to change the inputs, not just reword the prompt.
+    tele = FakeTelemetry(_slow_metrics())
+    n_services = len(default_topology().names())
+    baseline = V4LangGraph(RoutingFakeModel(), tele, default_topology())
+    accepted = await baseline.investigate(Incident(incident_id="a", description="d"))
+
+    rejected = await V4LangGraph(
+        RoutingFakeModel(reject_critiques=1), tele, default_topology()
+    ).investigate(Incident(incident_id="b", description="d"))
+
+    # The re-investigation added a round of fresh metric fetches (one per service)
+    # plus a recollect finding carrying that new evidence into the next RCA.
+    assert rejected.tool_calls == accepted.tool_calls + n_services
+    assert any("recollect" in e.source for e in rejected.evidence)
 
 
 async def test_checkpointing_persists_graph_state() -> None:
@@ -124,6 +141,58 @@ async def test_checkpointing_persists_graph_state() -> None:
     # State was checkpointed under the incident's thread_id and is retrievable.
     snapshot = v4._graph.get_state({"configurable": {"thread_id": "cp-1"}})
     assert snapshot.values.get("hypothesis") is not None
+
+
+async def test_v4_resumes_from_sqlite_checkpoint(tmp_path: Any) -> None:
+    # P1-6: state persisted to SQLite survives a simulated process restart and is
+    # resumable under the same thread_id — a real durable checkpoint, not in-memory.
+    from opspilot_ai.architectures.checkpointing import sqlite_checkpointer
+
+    db = tmp_path / "checkpoints.db"
+    incident = Incident(incident_id="resume-1", description="d")
+
+    async with sqlite_checkpointer(db) as saver:
+        v4 = V4LangGraph(
+            RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(),
+            checkpointer=saver,
+        )
+        diag = await v4.investigate(incident)
+        assert diag.top_hypothesis is not None
+
+    # Fresh process: a new saver on the SAME file must see the persisted state.
+    async with sqlite_checkpointer(db) as saver2:
+        v4b = V4LangGraph(
+            RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(),
+            checkpointer=saver2,
+        )
+        snapshot = await v4b._graph.aget_state({"configurable": {"thread_id": "resume-1"}})
+        assert snapshot.values.get("hypothesis") is not None
+
+
+async def test_per_model_cost_accounting(monkeypatch: Any) -> None:
+    # P1-7: cost is summed per invocation under the model that actually ran it,
+    # not all tokens priced at one model's rate.
+    import opspilot_ai.architectures.v4_langgraph as mod
+
+    prices = {"fast/model": 1e-6, "strong/model": 1e-3}
+
+    def fake_cost(model: str, in_tok: int, out_tok: int) -> float:
+        return prices.get(model, 0.0) * (in_tok + out_tok)
+
+    monkeypatch.setattr(mod, "estimate_cost", fake_cost)
+
+    fast = RoutingFakeModel()
+    fast.model = "fast/model"
+    strong = RoutingFakeModel()
+    strong.model = "strong/model"
+    v4 = V4LangGraph(
+        strong, FakeTelemetry(_slow_metrics()), default_topology(),
+        fast_model=fast, strong_model=strong,
+    )
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+    # 2 fast specialists (15 tok each) + 2 strong calls (rca+critic, 15 tok each).
+    expected = 2 * prices["fast/model"] * 15 + 2 * prices["strong/model"] * 15
+    assert diag.cost_usd == expected
 
 
 async def test_cost_routing_uses_fast_for_specialists_strong_for_rca() -> None:

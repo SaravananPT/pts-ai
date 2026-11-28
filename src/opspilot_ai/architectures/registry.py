@@ -38,22 +38,30 @@ def build_architecture(
 
         return build_chat_model(_settings(), model_name=model_name)
 
+    def invoker() -> Any:
+        # Shared invocation policy (rate limit, timeout, transient-only retry).
+        from opspilot_ai.architectures.langchain_model import LLMInvoker
+
+        return LLMInvoker.from_settings(_settings())
+
     if name == "v1":
         return V1Deterministic(telemetry, topology)
     if name == "v2":
         from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 
-        return V2SingleAgent(chat_model(), telemetry, topology)
+        return V2SingleAgent(chat_model(), telemetry, topology, invoker=invoker())
     if name == "v3":
         from opspilot_ai.architectures.v3_sequential import V3Sequential
 
-        return V3Sequential(chat_model(), telemetry, topology)
+        return V3Sequential(chat_model(), telemetry, topology, invoker=invoker())
     if name == "v4":
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
 
         ls = _settings()
+        # InMemorySaver for the stateless benchmark/API path; a durable SQLite
+        # saver is used for the long-running resume flow (see checkpointing.py).
         return V4LangGraph(
             chat_model(),
             telemetry,
@@ -61,23 +69,28 @@ def build_architecture(
             fast_model=chat_model(ls.fast_model),
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
+            invoker=invoker(),
         )
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 
         v1 = V1Deterministic(telemetry, topology)
-        escalation = _build_escalation(name, chat_model, telemetry, topology)
+        escalation = _build_escalation(name, chat_model, invoker, telemetry, topology)
         return AdaptiveRouter(v1, escalation)
     raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
 
 
 def _build_escalation(
-    name: str, chat_model: Callable[[], Any], telemetry: TelemetryTool, topology: Topology
+    name: str,
+    chat_model: Callable[[str | None], Any],
+    invoker: Callable[[], Any],
+    telemetry: TelemetryTool,
+    topology: Topology,
 ) -> Architecture:
     if name == "router4":
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
 
-        return V4LangGraph(chat_model(), telemetry, topology)
+        return V4LangGraph(chat_model(None), telemetry, topology, invoker=invoker())
     from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 
-    return V2SingleAgent(chat_model(), telemetry, topology)
+    return V2SingleAgent(chat_model(None), telemetry, topology, invoker=invoker())

@@ -28,6 +28,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
+from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 from opspilot_ai.tools.topology import Topology
 
@@ -98,11 +99,13 @@ class V2SingleAgent(Architecture):
         topology: Topology,
         *,
         max_steps: int = 8,
+        invoker: LLMInvoker | None = None,
     ) -> None:
         self._model = chat_model
         self._telemetry = telemetry
         self._topology = topology
         self._max_steps = max_steps
+        self._invoker = invoker or DEFAULT_INVOKER
 
     async def investigate(self, incident: Incident) -> Diagnosis:
         tools = self._build_tools()
@@ -118,9 +121,7 @@ class V2SingleAgent(Architecture):
         diagnosis_args: dict[str, Any] | None = None
 
         for _ in range(self._max_steps):
-            from opspilot_ai.architectures.langchain_model import ainvoke_with_retry
-
-            ai: AIMessage = await ainvoke_with_retry(model, messages)
+            ai: AIMessage = await self._invoker.ainvoke(model, messages)
             llm_calls += 1
             usage: Any = ai.usage_metadata or {}
             input_tokens += int(usage.get("input_tokens", 0))

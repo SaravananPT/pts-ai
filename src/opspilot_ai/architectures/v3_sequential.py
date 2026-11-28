@@ -17,12 +17,10 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
-from opspilot_ai.architectures.langchain_model import estimate_cost
+from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker, estimate_cost
 from opspilot_ai.architectures.v2_single_agent import _normalize_fault
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 from opspilot_ai.tools.topology import Topology
@@ -58,10 +56,18 @@ errors points to the deepest service that has no slow downstream. Record via the
 class V3Sequential(Architecture):
     name = "v3_sequential"
 
-    def __init__(self, chat_model: Any, telemetry: TelemetrySource, topology: Topology) -> None:
+    def __init__(
+        self,
+        chat_model: Any,
+        telemetry: TelemetrySource,
+        topology: Topology,
+        *,
+        invoker: LLMInvoker | None = None,
+    ) -> None:
         self._model = chat_model
         self._telemetry = telemetry
         self._topology = topology
+        self._invoker = invoker or DEFAULT_INVOKER
 
     async def investigate(self, incident: Incident) -> Diagnosis:
         start = time.perf_counter()
@@ -73,7 +79,8 @@ class V3Sequential(Architecture):
         in_tok = out_tok = 0
 
         # Step 2 (LLM): telemetry analyst.
-        findings, i1, o1 = await self._structured_call(
+        findings, i1, o1 = await self._invoker.structured_call(
+            self._model,
             _ANALYST_SYS,
             f"Service topology (caller -> deps): {topo}\n\nMetrics:\n{evidence_block}",
             _Findings,
@@ -82,7 +89,8 @@ class V3Sequential(Architecture):
         out_tok += o1
 
         # Step 3 (LLM): root-cause analyst.
-        rca, i2, o2 = await self._structured_call(
+        rca, i2, o2 = await self._invoker.structured_call(
+            self._model,
             _RCA_SYS,
             f"Service topology: {topo}\n\nMetrics:\n{evidence_block}\n\n"
             f"Analyst findings: {findings}",
@@ -137,21 +145,3 @@ class V3Sequential(Architecture):
         return "; ".join(
             f"{s.name}->[{', '.join(s.depends_on) or 'none'}]" for s in self._topology.services
         )
-
-    async def _structured_call(
-        self, system: str, user: str, schema: type[BaseModel]
-    ) -> tuple[dict[str, Any], int, int]:
-        async def _record(**_: Any) -> str:
-            return "ok"
-
-        tool = StructuredTool.from_function(
-            coroutine=_record,
-            name="record",
-            description="Record the structured result for this step.",
-            args_schema=schema,
-        )
-        bound = self._model.bind_tools([tool])
-        ai = await bound.ainvoke([SystemMessage(content=system), HumanMessage(content=user)])
-        usage: Any = ai.usage_metadata or {}
-        args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
-        return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
