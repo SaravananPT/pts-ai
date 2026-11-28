@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-cov check clean \
-        sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem
+        sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem \
+        api mcp bench frontend-data resolve
 
 CODE := src tests simulation/src
 
@@ -68,6 +69,9 @@ mcp: ## Run the MCP server (stdio) exposing the investigation tools
 
 bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router)
 	uv run python -m opspilot_ai.evaluation --architecture $(ARCH)
+
+frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
+	uv run python -m opspilot_ai.evaluation.frontend
 
 resolve: ## Live autonomous resolution demo (SCENARIO=<id>, auto-approve)
 	uv run python -m opspilot_ai.remediation --scenario $(SCENARIO) --auto

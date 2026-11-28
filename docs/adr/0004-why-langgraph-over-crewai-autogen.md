@@ -33,8 +33,11 @@ needed.
    execution path and state transitions measurable and reproducible; CrewAI/
    AutoGen hide this behind higher-level abstractions.
 2. **The required features are LangGraph's core:** parallel fan-out/fan-in,
-   conditional routing, bounded reflection loops (the critic), checkpointing/
-   durable state, and human-in-the-loop interrupts (used in Phase 5).
+   conditional routing, bounded reflection loops (the critic), checkpointing, and
+   human-in-the-loop interrupts (used in Phase 5). *Durability* is a property of
+   the chosen checkpointer, not of LangGraph itself: the benchmark path uses an
+   in-memory saver (not durable); a durable, resumable graph uses the SQLite
+   saver (Phase 9, `checkpointing.py`).
 3. **Auditability for a system that executes real actions.** Explicit graph +
    typed state is easier to guardrail and to test — the entire V4 graph is
    unit-tested offline with a scripted model, which is hard when control flow

@@ -178,8 +178,11 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
 - [x] **Cost-aware model routing**: `OPSPILOT_LLM__MODEL_FAST/STRONG`; V4 uses the
       cheap model for the parallel specialist summaries and the strong model for
       root-cause + critic (falls back to one model when unset).
-- [x] **LangGraph checkpointing**: V4 accepts a checkpointer (InMemorySaver live);
-      durable, resumable state keyed by thread_id = incident id.
+- [x] **LangGraph checkpointing**: V4 accepts a checkpointer. The benchmark/API
+      path uses `InMemorySaver` (process-local, **not** durable). A genuinely
+      durable, resumable graph uses the SQLite saver (`checkpointing.py`,
+      Phase 9 P1-6), keyed by a **unique per-execution** thread_id (P1-11) so
+      repeated trials never resume a prior cell's state.
 - [x] 9 new tests; full suite **138 passed**; ruff + mypy clean.
 
 ### MCP tool server (done)

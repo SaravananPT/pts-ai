@@ -53,8 +53,17 @@ Separate *proposal* from *authorization* and *approval*, with hard boundaries:
 
 Any stage can veto: unauthorized → stops before approval; unapproved → stops
 before execution; execution error → recorded, no verification; verification
-failure → `resolved=False`, caller can re-investigate. Restart is idempotent, so
-retries are safe.
+failure → `resolved=False`, caller can re-investigate. A container restart is
+*effectively idempotent as a first response* (restarting an already-failing or
+already-restarted service converges to the same running state), so a retry is
+safe; it is not a general claim that every remediation is idempotent.
+
+Approval is **bound** (Phase 9, P0-4): a decision names the exact `action_id`
+(content hash), `incident_id`, approver identity, and an expiry, and the pipeline
+refuses to execute on a mismatched or expired approval — so an approval cannot be
+replayed or applied to a different action. Recovery verification requires
+*positive* evidence — reachable + health-checked + a minimum of fresh traffic
+within thresholds (P0-1) — so an unreachable service is never reported recovered.
 
 ## How we measure effectiveness
 

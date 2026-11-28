@@ -4,6 +4,15 @@
 > measurement from this project. No fabricated results, improvements, or resume
 > metrics. Runs are repeated to account for LLM nondeterminism.
 
+> **⚠️ Phase 9 re-measure pending (2026-11-28).** Phase 9 fixed a benchmark
+> answer-leakage defect (P1-9): earlier LLM runs were handed the scenario *title*
+> (e.g. "Payment latency causes a checkout cascade"), which names the root cause.
+> The LLM accuracy numbers below (V2/V3/V4/router) were measured **before** that
+> fix and are therefore **optimistic and pending re-measurement** on anonymized,
+> symptom-only incidents. They are retained here, clearly marked, until an
+> approved live re-run replaces them — not deleted and not silently edited.
+> V1 (deterministic, no prompt) and all latency/cost figures are unaffected.
+
 ## Status
 
 **Phase 1.** No benchmark results exist yet — the evaluation harness and the
@@ -146,12 +155,15 @@ root-cause → **critic** (bounded re-investigation). Same 3 scenarios.
 | **adaptive router** | 3/3 (100%) | **1225 ms** | **$0.0016** | V1 easy, escalate hard |
 
 **The key finding — "more agents is not automatically better" (measured):**
-V4 is the **most expensive and slowest** of the LLM architectures yet adds **zero
-accuracy** over V2/V3 on these incidents. Its machinery (parallel specialists, a
-critic, bounded re-investigation) only pays off on incidents that are genuinely
-hard enough to need cross-checking and multiple viewpoints — which the current 3
-scenarios are not. This is the disciplined, honest conclusion the project exists
-to produce: **justify complexity with evidence, don't assume it.**
+V4 is the **slowest** of the LLM architectures yet adds **zero accuracy** over
+V2/V3 on these incidents. (On cost it is close to V2 — $0.0047 vs $0.0051 here —
+so it is *not* the most expensive; V2's autonomous tool loop edges it out. The
+earlier claim that V4 was "the most expensive" was wrong and is corrected.) V4's
+machinery (parallel specialists, a critic, bounded re-investigation) only pays
+off on incidents that are genuinely hard enough to need cross-checking and
+multiple viewpoints — which the current 3 scenarios are not. This is the
+disciplined, honest conclusion the project exists to produce: **justify
+complexity with evidence, don't assume it.**
 
 - V3 (fixed pipeline) remains the cheapest/fastest LLM option here.
 - The **adaptive router** still dominates overall: full accuracy at ~⅓ the cost

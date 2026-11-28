@@ -86,3 +86,24 @@ def test_empty_summary_has_attempted_field() -> None:
     summary = aggregate("v1", [], repeats=1)
     assert summary.attempted == 0
     assert summary.accuracy == 0.0
+
+
+def test_frontend_data_generated_from_report() -> None:
+    # P2-16: dashboard numbers derive from the machine-readable report via a
+    # repeatable transform — not hand-copied.
+    from opspilot_ai.evaluation.frontend import render_data_ts, report_to_rows
+
+    report = BenchmarkReport(
+        summaries=[aggregate("router", [_outcome("A", True, 1.225, cost=0.0016)], repeats=1)]
+    )
+    rows = report_to_rows(report)
+    assert rows[0]["id"] == "router"
+    assert rows[0]["accuracy"] == 100
+    assert rows[0]["latencyMs"] == 1225
+    assert rows[0]["cost"] == 0.0016
+    assert rows[0]["router"] is True
+
+    ts = render_data_ts(report)
+    assert "AUTO-GENERATED" in ts
+    assert "ArchRow[]" in ts
+    assert '"router"' in ts

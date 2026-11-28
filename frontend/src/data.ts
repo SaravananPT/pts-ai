@@ -1,5 +1,11 @@
-// Real measured data from the OpsPilot benchmark (docs/EVALUATION.md).
-// 3-scenario apples-to-apples comparison (all five ran on these).
+// Measured data from the OpsPilot benchmark (docs/EVALUATION.md),
+// 3-scenario apples-to-apples comparison.
+//
+// NOTE: `benchmark.generated.ts` is produced from benchmarks/report.json by
+// `make frontend-data` — prefer importing that once a post-Phase-9 report is
+// generated. The LLM accuracy figures below (V2/V3/V4/router) predate the Phase 9
+// answer-leakage fix (P1-9) and are pending re-measurement; latency/cost and V1
+// are unaffected. See the Phase 9 note in docs/EVALUATION.md.
 
 export interface ArchRow {
   id: string;
