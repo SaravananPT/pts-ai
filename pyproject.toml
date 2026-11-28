@@ -21,6 +21,7 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "langfuse>=4.7,<5",
+    "mcp>=2,<3",
 ]
 
 [project.optional-dependencies]
@@ -95,6 +96,7 @@ module = [
     "uvicorn.*",
     "langchain_core.*",
     "langchain_litellm.*",
+    "mcp.*",
 ]
 ignore_missing_imports = true
 

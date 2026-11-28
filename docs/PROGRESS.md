@@ -182,10 +182,18 @@ and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**
       durable, resumable state keyed by thread_id = incident id.
 - [x] 9 new tests; full suite **138 passed**; ruff + mypy clean.
 
-## Pending (optional — RAM-free, not built)
+### MCP tool server (done)
+- [x] `mcp_server.py` (MCP SDK 2.x `MCPServer`, stdio): exposes `list_services`,
+      `get_service_metrics`, `get_service_health`, `get_service_logs`,
+      `get_runbook` — reuses the agents' own tools. **Zero LLM cost**, no running
+      service. `make mcp`; ADR-0008; 3 tests; full suite **141 passed**.
 
-- [ ] MCP tool server (expose investigation tools over MCP).
-- [ ] Semantic incident memory (embeddings + pgvector) — SQLite exact-match today.
+## Pending (optional — deliberately not built)
+
+- [ ] Semantic incident memory (embeddings + pgvector) — needs billable embed
+      calls; SQLite exact-match recall is the deliberate zero-cost choice (ADR-0006).
+- [ ] Heavy-infra items (OTel/Grafana/Loki self-host, k8s, Neo4j) — skipped by
+      design on the 8 GB budget; cloud Langfuse covers LLM observability.
 - [ ] `POST /resolve` over HTTP (two-step HITL); containerize the API.
 - [ ] Phase 7+: harder multi-fault / ambiguous scenarios (so V4 earns its cost);
       Next.js dashboard (Phase 8).

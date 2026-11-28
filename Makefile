@@ -63,6 +63,9 @@ sim-scenario: ## Run a labeled incident scenario (SCENARIO=<id>)
 api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
 	uv run python -m opspilot_ai.api
 
+mcp: ## Run the MCP server (stdio) exposing the investigation tools
+	uv run python -m opspilot_ai.mcp_server
+
 bench: ## Benchmark an architecture (ARCH=v1|v2|v3|v4|router)
 	uv run python -m opspilot_ai.evaluation --architecture $(ARCH)
 
