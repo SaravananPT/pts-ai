@@ -6,7 +6,7 @@ from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.knowledge.runbooks import Runbook, RunbookLibrary, default_runbooks
 from opspilot_ai.remediation.executor import DockerRestartExecutor
 from opspilot_ai.remediation.pipeline import AutoApprove, ResolutionPipeline
-from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.verification.verifier import RecoveryVerifier
 
@@ -53,12 +53,15 @@ class _FakeDetector:
                     rationale="slow",
                 )
             ],
+            evidence=[Evidence(source="metrics:payment-service", observation="slow")],
         )
 
 
 class _FakeTelemetry:
     async def fetch_metrics(self, _service: str) -> ServiceMetrics:
-        return ServiceMetrics(service="payment-service", avg_latency_s=0.05)
+        return ServiceMetrics(
+            service="payment-service", total_requests=5, avg_latency_s=0.05
+        )
 
 
 async def test_pipeline_surfaces_runbook() -> None:

@@ -32,7 +32,13 @@ from pydantic import BaseModel, Field
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.langchain_model import estimate_cost, structured_call
 from opspilot_ai.architectures.v2_single_agent import _normalize_fault
-from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
+from opspilot_ai.schemas.incident import (
+    Diagnosis,
+    DiagnosisStatus,
+    Evidence,
+    Hypothesis,
+    Incident,
+)
 from opspilot_ai.tools.topology import Topology
 
 
@@ -157,12 +163,19 @@ class V4LangGraph(Architecture):
             )
             remediation = str(hyp.get("remediation") or "") or None
 
+        # Validation status (P0-2): if the critic rejected the hypothesis and the
+        # bounded re-investigation budget was exhausted, the hypothesis is still
+        # *reported* for transparency but marked REJECTED so it can never drive an
+        # executable remediation. No hypothesis at all => INCONCLUSIVE.
+        status = self._diagnosis_status(final.get("critique"), hypotheses)
+
         return Diagnosis(
             incident_id=incident.incident_id,
             architecture=self.name,
             hypotheses=hypotheses,
             evidence=final.get("evidence", []),
             recommended_remediation=remediation,
+            status=status,
             llm_calls=final.get("llm_calls", 0),
             tool_calls=final.get("tool_calls", 0),
             tokens=final.get("in_tokens", 0) + final.get("out_tokens", 0),
@@ -263,6 +276,19 @@ class V4LangGraph(Architecture):
         if valid or state["iterations"] >= self._max_iterations:
             return "end"
         return "retry"
+
+    @staticmethod
+    def _diagnosis_status(
+        critique: dict[str, Any] | None, hypotheses: list[Hypothesis]
+    ) -> DiagnosisStatus:
+        """Classify the final diagnosis for the remediation gate (P0-2)."""
+        if not hypotheses:
+            return DiagnosisStatus.INCONCLUSIVE
+        # A critique with valid=False means the loop ended on a rejection (the
+        # re-investigation budget was exhausted). Absent/valid critique => trusted.
+        if critique is not None and not bool(critique.get("valid", True)):
+            return DiagnosisStatus.REJECTED
+        return DiagnosisStatus.VALIDATED
 
     # --- helpers -----------------------------------------------------------
     async def _collect_metrics(self) -> tuple[str, list[Evidence], int]:

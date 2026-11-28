@@ -11,7 +11,8 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from opspilot_ai.architectures.v4_langgraph import V4LangGraph
-from opspilot_ai.schemas.incident import Incident
+from opspilot_ai.remediation.planner import plan_remediation
+from opspilot_ai.schemas.incident import DiagnosisStatus, Incident
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.tools.topology import default_topology
 
@@ -89,6 +90,7 @@ async def test_graph_runs_parallel_specialists_then_diagnoses() -> None:
     assert top is not None
     assert top.service == "payment-service"
     assert top.fault_type == "latency"
+    assert diag.status is DiagnosisStatus.VALIDATED
     # telemetry + dependency + root_cause + critic (critic accepts first time)
     assert diag.llm_calls == 4
     assert diag.tool_calls == 3  # one metric fetch per service
@@ -150,3 +152,8 @@ async def test_bounded_loop_terminates_even_if_always_rejected() -> None:
     diag = await v4.investigate(Incident(incident_id="t", description="d"))
     # 2 specialists + 2x(root_cause + critic) = 6 LLM calls, then stop.
     assert diag.llm_calls == 6
+    # P0-2: the critic rejected to the end, so the hypothesis is reported for
+    # transparency but marked REJECTED and must NOT be able to drive remediation.
+    assert diag.top_hypothesis is not None
+    assert diag.status is DiagnosisStatus.REJECTED
+    assert plan_remediation(diag).action is None

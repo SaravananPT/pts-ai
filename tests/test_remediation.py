@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionError
 from opspilot_ai.remediation.pipeline import AutoApprove, ResolutionPipeline
-from opspilot_ai.remediation.planner import propose_action
-from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+from opspilot_ai.remediation.planner import plan_remediation, propose_action
+from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus, Evidence, Hypothesis, Incident
 from opspilot_ai.schemas.remediation import ApprovalDecision, RemediationAction, RiskLevel
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.verification.verifier import RecoveryVerifier
@@ -52,17 +54,21 @@ def test_authorizer_denies_irreversible_high_risk() -> None:
 
 
 # --- planner ---------------------------------------------------------------
-def test_planner_proposes_restart_for_fault() -> None:
-    diag = Diagnosis(
+def _eligible_diag(
+    service: str = "payment-service", fault: str = "latency", confidence: float = 0.8
+) -> Diagnosis:
+    return Diagnosis(
         incident_id="t",
         architecture="v1_deterministic",
         hypotheses=[
-            Hypothesis(
-                service="payment-service", fault_type="latency", confidence=0.8, rationale="x"
-            )
+            Hypothesis(service=service, fault_type=fault, confidence=confidence, rationale="x")
         ],
+        evidence=[Evidence(source="metrics:x", observation="anomaly")],
     )
-    action = propose_action(diag)
+
+
+def test_planner_proposes_restart_for_fault() -> None:
+    action = propose_action(_eligible_diag())
     assert action is not None
     assert action.action_type == "restart_service"
     assert action.target == "payment-service"
@@ -71,6 +77,35 @@ def test_planner_proposes_restart_for_fault() -> None:
 
 def test_planner_returns_none_without_hypothesis() -> None:
     assert propose_action(Diagnosis(incident_id="t", architecture="v1")) is None
+
+
+def test_planner_abstains_without_evidence() -> None:
+    diag = _eligible_diag()
+    diag.evidence = []
+    plan = plan_remediation(diag)
+    assert plan.action is None
+    assert "evidence" in plan.reason
+
+
+def test_planner_abstains_below_min_confidence() -> None:
+    plan = plan_remediation(_eligible_diag(confidence=0.4))
+    assert plan.action is None
+    assert "confidence" in plan.reason
+
+
+def test_planner_abstains_on_unsupported_fault() -> None:
+    # An unknown fault must NOT silently default to a MEDIUM-risk restart.
+    plan = plan_remediation(_eligible_diag(fault="gremlins"))
+    assert plan.action is None
+    assert "unsupported" in plan.reason
+
+
+def test_planner_abstains_on_rejected_diagnosis() -> None:
+    diag = _eligible_diag()
+    diag.status = DiagnosisStatus.REJECTED
+    plan = plan_remediation(diag)
+    assert plan.action is None
+    assert "status" in plan.reason
 
 
 # --- executor --------------------------------------------------------------
@@ -123,6 +158,56 @@ async def test_verifier_detects_still_broken() -> None:
     assert result.recovered is False
 
 
+async def test_verifier_rejects_unreachable_service() -> None:
+    # P0-1: an unreachable service has zero telemetry (error_rate/latency = 0),
+    # which must NOT be mistaken for healthy.
+    down = ServiceMetrics(service="payment-service", reachable=False)
+    result = await RecoveryVerifier(_FakeTelemetry(down)).verify("payment-service")
+    assert result.recovered is False
+    assert "unreachable" in result.detail
+
+
+async def test_verifier_rejects_zero_fresh_traffic() -> None:
+    # P0-1: reachable but no post-remediation requests => cannot confirm recovery.
+    quiet = ServiceMetrics(service="payment-service", total_requests=0)
+    result = await RecoveryVerifier(_FakeTelemetry(quiet)).verify("payment-service")
+    assert result.recovered is False
+    assert "fresh traffic" in result.detail
+
+
+async def test_verifier_rejects_failing_health_check() -> None:
+    # P0-1: metrics within thresholds but the health endpoint reports unhealthy.
+    class _UnhealthyTelemetry:
+        async def fetch_metrics(self, _service: str) -> ServiceMetrics:
+            return ServiceMetrics(service="payment-service", total_requests=10, avg_latency_s=0.05)
+
+        async def health(self, _service: str) -> dict[str, object]:
+            return {"status_code": 503}
+
+    result = await RecoveryVerifier(_UnhealthyTelemetry()).verify("payment-service")
+    assert result.recovered is False
+    assert "health" in result.detail
+
+
+async def test_verifier_bounded_window_eventually_recovers() -> None:
+    # P0-1: polls within a bounded window; recovers once fresh healthy traffic appears.
+    class _FlakyTelemetry:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def fetch_metrics(self, _service: str) -> ServiceMetrics:
+            self.calls += 1
+            if self.calls < 2:
+                return ServiceMetrics(service="payment-service", total_requests=0)
+            return ServiceMetrics(service="payment-service", total_requests=10, avg_latency_s=0.05)
+
+    verifier = RecoveryVerifier(
+        _FlakyTelemetry(), window_s=1.0, poll_interval_s=0.01, min_requests=1
+    )
+    result = await verifier.verify("payment-service")
+    assert result.recovered is True
+
+
 # --- pipeline (end-to-end with fakes) --------------------------------------
 class _FakeDetector:
     name = "fake"
@@ -139,6 +224,7 @@ def _diag(service: str = "payment-service", fault: str = "latency") -> Diagnosis
         incident_id="t",
         architecture="fake",
         hypotheses=[Hypothesis(service=service, fault_type=fault, confidence=0.8, rationale="x")],
+        evidence=[Evidence(source="metrics:x", observation="anomaly")],
     )
 
 
@@ -181,8 +267,10 @@ async def test_pipeline_blocks_unauthorized_action() -> None:
 
 
 class _DenyApproval:
-    async def decide(self, _action: RemediationAction) -> ApprovalDecision:
-        return ApprovalDecision(approved=False, approver="operator", note="no")
+    async def decide(self, action: RemediationAction, incident_id: str) -> ApprovalDecision:
+        return ApprovalDecision.bind(
+            approved=False, action=action, incident_id=incident_id, approver="operator", note="no"
+        )
 
 
 async def test_pipeline_halts_when_approval_denied() -> None:
@@ -196,3 +284,68 @@ async def test_pipeline_halts_when_approval_denied() -> None:
     report = await pipeline.resolve(Incident(incident_id="t", description="d"))
     assert report.approved is False
     assert report.executed is False
+
+
+# --- approval binding (P0-4) ----------------------------------------------
+class _ApprovalFor:
+    """Returns a (possibly mismatched / expired) bound approval, for binding tests."""
+
+    def __init__(self, decision: ApprovalDecision) -> None:
+        self._decision = decision
+
+    async def decide(self, _action: RemediationAction, _incident_id: str) -> ApprovalDecision:
+        return self._decision
+
+
+async def _run_with_approval(decision: ApprovalDecision) -> bool:
+    healthy = ServiceMetrics(
+        service="payment-service", total_requests=10, error_requests=0, avg_latency_s=0.05
+    )
+    pipeline = ResolutionPipeline(
+        detector=_FakeDetector(_diag()),
+        authorizer=ActionAuthorizer({"restart_service"}, ALLOWED),
+        executor=DockerRestartExecutor(frozenset(ALLOWED), runner=lambda _a: (0, "ok")),
+        verifier=RecoveryVerifier(_FakeTelemetry(healthy)),
+        approval=_ApprovalFor(decision),
+    )
+    report = await pipeline.resolve(Incident(incident_id="t", description="d"))
+    return report.executed
+
+
+async def test_pipeline_rejects_approval_for_different_action() -> None:
+    other = RemediationAction(action_type="restart_service", target="order-service")
+    decision = ApprovalDecision.bind(
+        approved=True, action=other, incident_id="t", approver="mallory"
+    )
+    assert await _run_with_approval(decision) is False
+
+
+async def test_pipeline_rejects_approval_for_different_incident() -> None:
+    action = plan_remediation(_diag()).action
+    assert action is not None
+    decision = ApprovalDecision.bind(
+        approved=True, action=action, incident_id="other-incident", approver="op"
+    )
+    assert await _run_with_approval(decision) is False
+
+
+async def test_pipeline_rejects_expired_approval() -> None:
+    action = plan_remediation(_diag()).action
+    assert action is not None
+    decision = ApprovalDecision(
+        approved=True,
+        approver="op",
+        action_id=action.action_id,
+        incident_id="t",
+        expires_at=datetime.now(UTC) - timedelta(seconds=1),
+    )
+    assert await _run_with_approval(decision) is False
+
+
+async def test_pipeline_accepts_bound_unexpired_approval() -> None:
+    action = plan_remediation(_diag()).action
+    assert action is not None
+    decision = ApprovalDecision.bind(
+        approved=True, action=action, incident_id="t", approver="op"
+    )
+    assert await _run_with_approval(decision) is True

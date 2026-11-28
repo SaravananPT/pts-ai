@@ -19,6 +19,24 @@ class Severity(StrEnum):
     CRITICAL = "critical"
 
 
+class DiagnosisStatus(StrEnum):
+    """Whether a diagnosis is trustworthy enough to act on.
+
+    ``VALIDATED`` — a hypothesis was produced and no validation step rejected it
+    (the default for architectures without a critic: V1-V3).
+    ``REJECTED`` — a validation step (V4's critic) rejected the hypothesis and the
+    bounded re-investigation budget was exhausted.
+    ``INCONCLUSIVE`` — no actionable hypothesis was produced.
+
+    Only ``VALIDATED`` diagnoses are eligible to drive an executable remediation
+    (enforced deterministically in ``remediation.planner``).
+    """
+
+    VALIDATED = "validated"
+    REJECTED = "rejected"
+    INCONCLUSIVE = "inconclusive"
+
+
 class Incident(BaseModel):
     """The trigger an architecture is asked to investigate."""
 
@@ -62,6 +80,10 @@ class Diagnosis(BaseModel):
     hypotheses: list[Hypothesis] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
     recommended_remediation: str | None = None
+    # Whether this diagnosis is trustworthy enough to act on. Defaults to
+    # VALIDATED for architectures that have no explicit validation step (V1-V3);
+    # V4's critic can downgrade it to REJECTED/INCONCLUSIVE.
+    status: DiagnosisStatus = DiagnosisStatus.VALIDATED
     # Instrumentation for benchmarking (filled by the runner/clients).
     llm_calls: int = 0
     tool_calls: int = 0

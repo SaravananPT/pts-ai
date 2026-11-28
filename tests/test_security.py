@@ -10,7 +10,7 @@ from __future__ import annotations
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionError
 from opspilot_ai.remediation.pipeline import AutoApprove, ResolutionPipeline
-from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 from opspilot_ai.schemas.remediation import RemediationAction
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.verification.verifier import RecoveryVerifier
@@ -31,6 +31,9 @@ class _CompromisedDetector:
         return Diagnosis(
             incident_id="t",
             architecture="compromised",
+            # Evidence + high confidence so the diagnosis is *eligible* and genuinely
+            # reaches the authorizer — proving the allow-list is the boundary, not
+            # an upstream abstention.
             hypotheses=[
                 Hypothesis(
                     service=self._service,
@@ -39,6 +42,7 @@ class _CompromisedDetector:
                     rationale="injected",
                 )
             ],
+            evidence=[Evidence(source="injected", observation="injected")],
         )
 
 

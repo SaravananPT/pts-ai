@@ -27,7 +27,7 @@ from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.logging import configure_logging, get_logger
 from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.observability import configure_observability
-from opspilot_ai.remediation.planner import propose_action
+from opspilot_ai.remediation.planner import plan_remediation
 from opspilot_ai.schemas.incident import Diagnosis, Incident
 from opspilot_ai.schemas.memory import MemoryRecord
 from opspilot_ai.tools.topology import default_topology
@@ -128,13 +128,15 @@ def create_app(
             affected_services=req.affected_services,
         )
         diagnosis = await arch.investigate(incident)
-        action = propose_action(diagnosis)
+        plan = plan_remediation(diagnosis)
+        action = plan.action
         authz = authorizer.authorize(action) if action else None
         return {
             "diagnosis": diagnosis.model_dump(),
             "proposed_action": action.model_dump() if action else None,
+            "plan_reason": plan.reason,
             "authorized": authz.allowed if authz else False,
-            "authorization_reason": authz.reason if authz else "no actionable hypothesis",
+            "authorization_reason": authz.reason if authz else plan.reason,
             "note": "dry-run: execution requires human approval via the resolution "
             "pipeline (CLI `make resolve`), not over HTTP",
         }

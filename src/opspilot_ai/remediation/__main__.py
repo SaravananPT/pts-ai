@@ -29,13 +29,19 @@ from opspilot_ai.verification.verifier import RecoveryVerifier
 class InteractivePrompt:
     """Human-in-the-loop approval via the terminal."""
 
-    async def decide(self, action: RemediationAction) -> ApprovalDecision:
+    async def decide(self, action: RemediationAction, incident_id: str) -> ApprovalDecision:
         print(
             f"\n  APPROVAL REQUIRED: {action.action_type} '{action.target}' "
             f"(risk={action.risk}, reversible={action.reversible})\n  reason: {action.reason}"
+            f"\n  action_id={action.action_id} incident={incident_id}"
         )
         answer = input("  Approve this action? [y/N] ").strip().lower()
-        return ApprovalDecision(approved=answer == "y", approver="operator")
+        return ApprovalDecision.bind(
+            approved=answer == "y",
+            action=action,
+            incident_id=incident_id,
+            approver="operator",
+        )
 
 
 async def run(scenario_id: str, auto: bool) -> int:
@@ -66,7 +72,9 @@ async def run(scenario_id: str, auto: bool) -> int:
         detector=V1Deterministic(telemetry, topology),
         authorizer=ActionAuthorizer({"restart_service"}, topology.names()),
         executor=DockerRestartExecutor(frozenset(topology.names())),
-        verifier=RecoveryVerifier(telemetry),
+        verifier=RecoveryVerifier(
+            telemetry, min_requests=1, window_s=15.0, poll_interval_s=2.0
+        ),
         approval=approval,
         settle=settle,
         memory=IncidentMemory(),

@@ -6,7 +6,7 @@ from opspilot_ai.remediation.pipeline import (
     AutoApprove,
     ResolutionPipeline,
 )
-from opspilot_ai.remediation.planner import propose_action
+from opspilot_ai.remediation.planner import plan_remediation, propose_action
 
 __all__ = [
     "ApprovalPolicy",
@@ -14,5 +14,6 @@ __all__ = [
     "DockerRestartExecutor",
     "ExecutionError",
     "ResolutionPipeline",
+    "plan_remediation",
     "propose_action",
 ]

@@ -10,6 +10,7 @@ unapproved action never reaches execution. Every stage is recorded for audit.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Protocol
 
 from opspilot_ai.architectures.base import Architecture
@@ -17,7 +18,7 @@ from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.knowledge.runbooks import RunbookLibrary
 from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionError
-from opspilot_ai.remediation.planner import propose_action
+from opspilot_ai.remediation.planner import plan_remediation
 from opspilot_ai.schemas.incident import Incident
 from opspilot_ai.schemas.remediation import (
     ApprovalDecision,
@@ -29,16 +30,27 @@ from opspilot_ai.verification.verifier import RecoveryVerifier
 
 
 class ApprovalPolicy(Protocol):
-    """How a human (or stand-in) approves a proposed action."""
+    """How a human (or stand-in) approves a proposed action.
 
-    async def decide(self, action: RemediationAction) -> ApprovalDecision: ...
+    The decision must be *bound* to ``action`` and ``incident_id`` (see
+    :meth:`ApprovalDecision.bind`) so the pipeline can prove the approval was for
+    this action on this incident and has not expired (P0-4).
+    """
+
+    async def decide(self, action: RemediationAction, incident_id: str) -> ApprovalDecision: ...
 
 
 class AutoApprove:
-    """Non-interactive approval for tests/demos. Approves everything."""
+    """Non-interactive approval for tests/demos. Approves everything (bound)."""
 
-    async def decide(self, action: RemediationAction) -> ApprovalDecision:
-        return ApprovalDecision(approved=True, approver="auto", note="auto-approved")
+    async def decide(self, action: RemediationAction, incident_id: str) -> ApprovalDecision:
+        return ApprovalDecision.bind(
+            approved=True,
+            action=action,
+            incident_id=incident_id,
+            approver="auto",
+            note="auto-approved",
+        )
 
 
 # Optional hook run after execution, before verification (e.g. drive traffic).
@@ -109,9 +121,10 @@ class ResolutionPipeline:
                     )
                 )
 
-        action = propose_action(diagnosis)
+        plan = plan_remediation(diagnosis)
+        action = plan.action
         if action is None:
-            audit.append(AuditEvent(step="plan", detail="no actionable hypothesis"))
+            audit.append(AuditEvent(step="plan", detail=plan.reason))
             return report
         report.action = action
         audit.append(
@@ -126,12 +139,14 @@ class ResolutionPipeline:
         if not authz.allowed:
             return report
 
-        decision = await self._approval.decide(action)
-        report.approved = decision.approved
-        audit.append(
-            AuditEvent(step="approve", detail=f"{decision.approved} by {decision.approver}")
-        )
-        if not decision.approved:
+        decision = await self._approval.decide(action, incident.incident_id)
+        bound, why = self._binding_ok(decision, action, incident.incident_id)
+        report.approved = decision.approved and bound
+        detail = f"{report.approved} by {decision.approver}"
+        if decision.approved and not bound:
+            detail += f" (rejected: {why})"
+        audit.append(AuditEvent(step="approve", detail=detail))
+        if not report.approved:
             return report
 
         try:
@@ -149,3 +164,18 @@ class ResolutionPipeline:
         report.verification = verification
         audit.append(AuditEvent(step="verify", detail=verification.detail))
         return report
+
+    @staticmethod
+    def _binding_ok(
+        decision: ApprovalDecision, action: RemediationAction, incident_id: str
+    ) -> tuple[bool, str]:
+        """Prove the approval authorizes *this* action/incident and is unexpired (P0-4)."""
+        if decision.action_id != action.action_id:
+            return False, "action_id mismatch"
+        if decision.incident_id != incident_id:
+            return False, "incident_id mismatch"
+        if decision.expires_at is None:
+            return False, "approval missing expiry"
+        if datetime.now(UTC) >= decision.expires_at:
+            return False, "approval expired"
+        return True, "bound"

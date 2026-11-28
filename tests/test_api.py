@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from opspilot_ai.api.app import create_app
 from opspilot_ai.config.settings import Settings
-from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
+from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
 
 
 class _StubArch:
@@ -22,6 +22,7 @@ class _StubArch:
                     service="payment-service", fault_type="latency", confidence=0.9, rationale="x"
                 )
             ],
+            evidence=[Evidence(source="metrics:payment-service", observation="slow")],
         )
 
 
