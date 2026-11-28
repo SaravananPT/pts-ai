@@ -408,3 +408,19 @@ P0-3 and P0-2 and P0-1 and P0-4 (safety core) → P1-8 (shared LLM path, unblock
 V2/V3/V4 edits) → P1-7, P1-5, P1-6, P1-11 (V4/eval mechanics) → P1-9, P1-10,
 P1-12 (eval integrity) → P1-13 (sim) → P2-17 (docs truth) → P2-16 → P2-14, P2-15
 (gated on approval for any live runs).
+
+## Resolution status (2026-11-28)
+
+**Shipped in Phase 9** (branch `phase-9-hardening`, 4 waves, each with regression
+tests; `make check` green at every boundary — 162 passed, mypy strict + Ruff
+clean): **P0-1, P0-2, P0-3, P0-4, P1-5, P1-6, P1-7, P1-8, P1-9, P1-10, P1-11,
+P1-12, P1-13, P2-16, P2-17.** See ADR-0009.
+
+**Deferred to Phase 10** (per operator decision — keeps Phase 9 reviewable):
+- **P2-14** multi-tier adaptive router — prototype + measure; keep only if it wins.
+- **P2-15** diverse, held-out scenarios + repeated trials — the real test of the
+  multi-agent advantage.
+- **Live re-measurement of LLM accuracy** on the now-leak-free harness (P1-9). The
+  pre-Phase-9 numbers are retained and clearly marked "pending re-measure" in
+  EVALUATION.md; a live Gemini re-run is **gated on explicit operator approval**
+  (free-tier RPM-limited, billable-adjacent) and must not be fabricated.

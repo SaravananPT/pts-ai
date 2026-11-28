@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phases 6b/7/8 done (CI, benchmark report, interview docs)
-**Last updated:** 2026-11-27
+**Current phase:** Phase 9 engineering hardening done (safety + eval integrity)
+**Last updated:** 2026-11-28
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,32 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 9 — engineering hardening (2026-11-28)
+
+Driven by an independent static review; all 17 findings verified first in
+`docs/TECHNICAL_AUDIT.md`, then fixed with a regression test each. See ADR-0009.
+Suite **162 passed**, mypy strict + Ruff clean across four waves.
+
+- [x] **P0 safety core** — recovery verifier requires positive evidence
+      (reachable + health + fresh traffic, bounded window); `DiagnosisStatus` so a
+      critic-rejected V4 hypothesis can't drive remediation; deterministic,
+      abstaining planner (confidence + evidence + supported-fault); approvals
+      bound to immutable `action_id` + incident + approver + expiry.
+- [x] **P1 reliability** — single `LLMInvoker` (transient-only retry, shared rate
+      limit, timeout) for V2/V3/V4; per-model V4 cost accounting;
+      evidence-driven critic reinvestigation; durable SQLite checkpointing +
+      resume test.
+- [x] **P1 eval integrity** — anonymized, symptom-only incidents (no answer
+      leakage); typed outcome statuses (infra/provider/abstain/incorrect/correct)
+      with accuracy over attempted only; unique per-cell execution ids;
+      multi-root-cause scoring; sim ports bound to localhost + CPU caps.
+- [x] **P2** — corrected doc overclaims (durability, idempotency, "V4 most
+      expensive", estimated cost); frontend benchmark data generated from
+      `report.json` (`make frontend-data`).
+- [ ] **Deferred to Phase 10** — P2-14 multi-tier router + P2-15 harder held-out
+      scenarios (the multi-agent-advantage question); re-measure LLM accuracy on
+      the leak-free harness (gated on explicit approval for live runs).
 
 ### Phase 1
 - [x] Inspected Mac environment (arm64, macOS 26.5, 8 GB RAM, ~21 GB free).

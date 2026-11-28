@@ -110,16 +110,23 @@ detect (architecture) ─▶ propose (deterministic planner) ─▶ AUTHORIZE (a
   ─▶ settle ─▶ verify recovery (fresh telemetry) ─▶ audit
 ```
 
-- **`schemas/remediation.py`** — RemediationAction, AuthorizationResult,
-  ApprovalDecision, VerificationResult, AuditEvent, ResolutionReport.
+- **`schemas/remediation.py`** — RemediationAction (immutable content-hash
+  `action_id`), AuthorizationResult, ApprovalDecision (bound to action_id +
+  incident_id + approver + expiry), RemediationPlan, VerificationResult,
+  AuditEvent, ResolutionReport.
 - **`guardrails/authorization.py`** — `ActionAuthorizer`: deterministic
   `(action_type, target)` allow-list. The LLM proposes; it never authorizes.
-- **`remediation/planner.py`** — deterministic fault → restart mapping.
+- **`remediation/planner.py`** — deterministic, *abstaining* eligibility
+  (validated diagnosis + min confidence + evidence + supported fault) → restart.
 - **`remediation/executor.py`** — `DockerRestartExecutor`: can only restart an
-  allow-listed container; validated argv; idempotent.
+  allow-listed container; validated argv; a restart is an effectively-idempotent
+  first response.
 - **`remediation/pipeline.py`** — orchestrates the stages; any stage can veto;
-  every step audited. `ApprovalPolicy` (AutoApprove / interactive prompt).
-- **`verification/verifier.py`** — confirms recovery from fresh metrics.
+  every step audited. Verifies the approval is bound to this action/incident and
+  unexpired before executing. `ApprovalPolicy` (AutoApprove / interactive prompt).
+- **`verification/verifier.py`** — confirms recovery from *positive* fresh
+  evidence: reachable + health-checked + minimum fresh traffic within thresholds,
+  inside a bounded window. Zero telemetry is never read as healthy.
 
 Run: `make resolve SCENARIO=payment-latency-cascade`. See ADR-0005.
 
