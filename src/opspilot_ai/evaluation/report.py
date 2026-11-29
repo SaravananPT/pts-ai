@@ -19,17 +19,29 @@ class ArchitectureSummary(BaseModel):
     scenarios: int
     # Cells that produced a scoreable attempt (excludes infra/provider failures).
     attempted: int
+    # RAW accuracy over all ATTEMPTED cells (P11-6).
     accuracy: float = Field(
-        description="Fraction of ATTEMPTED runs with correct service AND fault."
+        description="Fraction of ATTEMPTED runs with correct service AND fault (raw)."
     )
-    service_accuracy: float
-    topk_accuracy: float
-    multi_cause_recall: float
-    mean_latency_ms: float
-    stdev_latency_ms: float
-    total_cost_usd: float
-    mean_tool_calls: float
-    mean_llm_calls: float
+    # VALIDATED accuracy: among cells whose diagnosis passed explicit validation
+    # (status == validated), the fraction correct. Reported separately (P11-6).
+    validated_count: int = 0
+    validated_accuracy: float = 0.0
+    service_accuracy: float = 0.0
+    topk_accuracy: float = 0.0
+    # Multi-cause scoring over (service, fault_type) pairs (P11-7).
+    multi_cause_precision: float = 0.0
+    multi_cause_recall: float = 0.0
+    multi_cause_f1: float = 0.0
+    mean_latency_ms: float = 0.0
+    stdev_latency_ms: float = 0.0
+    total_cost_usd: float = 0.0
+    mean_tool_calls: float = 0.0
+    mean_llm_calls: float = 0.0
+    # Failure/throughput metrics reported SEPARATELY from success accuracy (P11-12).
+    completion_rate: float = 0.0  # attempted / runs
+    failed_mean_latency_ms: float = 0.0  # mean latency of failed cells (partial work)
+    failed_partial_tokens: int = 0  # tokens consumed by cells that then failed
     # How many cells fell into each OutcomeStatus (P1-10) — failures are visible,
     # not folded into "accuracy".
     status_counts: dict[str, int] = Field(default_factory=dict)
@@ -83,6 +95,12 @@ def aggregate(
         per_scenario.setdefault(o.scenario_id, []).append(1 if o.correct else 0)
         per_class.setdefault(o.incident_class, []).append(1 if o.correct else 0)
 
+    # Validated subset (P11-6): accuracy among explicitly-validated diagnoses only.
+    validated = [o for o in attempted if o.diagnosis_validated]
+    # Failure throughput (P11-12): partial work done by cells that did not succeed.
+    failed = [o for o in outcomes if not o.attempted]
+    failed_latencies = [o.latency_s * 1000 for o in failed]
+
     def frac(pred: int, denom: int) -> float:
         return pred / denom if denom else 0.0
 
@@ -92,14 +110,21 @@ def aggregate(
         scenarios=len(per_scenario),
         attempted=a,
         accuracy=frac(sum(o.correct for o in attempted), a),
+        validated_count=len(validated),
+        validated_accuracy=frac(sum(o.correct for o in validated), len(validated)),
         service_accuracy=frac(sum(o.service_correct for o in attempted), a),
         topk_accuracy=frac(sum(o.service_in_topk for o in attempted), a),
+        multi_cause_precision=mean(o.multi_cause_precision for o in attempted) if a else 0.0,
         multi_cause_recall=mean(o.multi_cause_recall for o in attempted) if a else 0.0,
+        multi_cause_f1=mean(o.multi_cause_f1 for o in attempted) if a else 0.0,
         mean_latency_ms=mean(latencies_ms) if a else 0.0,
         stdev_latency_ms=pstdev(latencies_ms) if a > 1 else 0.0,
         total_cost_usd=sum(o.cost_usd for o in attempted),
         mean_tool_calls=mean(o.tool_calls for o in attempted) if a else 0.0,
         mean_llm_calls=mean(o.llm_calls for o in attempted) if a else 0.0,
+        completion_rate=frac(a, n),
+        failed_mean_latency_ms=mean(failed_latencies) if failed_latencies else 0.0,
+        failed_partial_tokens=sum(o.tokens for o in failed),
         status_counts=status_counts,
         per_scenario_success={k: mean(v) for k, v in per_scenario.items()},
         per_class_accuracy={k: mean(v) for k, v in per_class.items()},
@@ -108,15 +133,17 @@ def aggregate(
 
 def render_markdown(report: BenchmarkReport) -> str:
     lines = [
-        "| Architecture | Accuracy | Svc acc | Mean latency | Cost | LLM calls | Failures |",
-        "|---|---|---|---|---|---|---|",
+        "| Architecture | Raw acc | Validated acc | Svc acc | MC-F1 | "
+        "Mean latency | Cost | Completion | Failures |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for s in report.summaries:
         failures = s.status_counts.get("provider_error", 0) + s.status_counts.get("infra_error", 0)
-        acc = f"{s.accuracy:.0%} ({s.attempted}/{s.runs})" if s.attempted else "n/a"
+        raw = f"{s.accuracy:.0%} ({s.attempted}/{s.runs})" if s.attempted else "n/a"
+        val = f"{s.validated_accuracy:.0%} (n={s.validated_count})" if s.validated_count else "n/a"
         lines.append(
-            f"| {s.architecture} | {acc} | {s.service_accuracy:.0%} | "
-            f"{s.mean_latency_ms:.0f}±{s.stdev_latency_ms:.0f} ms | "
-            f"${s.total_cost_usd:.4f} | {s.mean_llm_calls:.1f} | {failures} |"
+            f"| {s.architecture} | {raw} | {val} | {s.service_accuracy:.0%} | "
+            f"{s.multi_cause_f1:.2f} | {s.mean_latency_ms:.0f}±{s.stdev_latency_ms:.0f} ms | "
+            f"${s.total_cost_usd:.4f} | {s.completion_rate:.0%} | {failures} |"
         )
     return "\n".join(lines)

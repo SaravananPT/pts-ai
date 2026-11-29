@@ -15,7 +15,16 @@ from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.tools.telemetry import TelemetryTool
 from opspilot_ai.tools.topology import Topology, default_topology
 
-ARCHITECTURE_IDS = ("v1", "v2", "v3", "v4", "router", "router4", "router_multi")
+ARCHITECTURE_IDS = (
+    "v1",
+    "v1_log_rules",
+    "v2",
+    "v3",
+    "v4",
+    "router",
+    "router4",
+    "router_multi",
+)
 
 
 def build_architecture(
@@ -24,6 +33,7 @@ def build_architecture(
     telemetry: TelemetrySource | None = None,
     topology: Topology | None = None,
     llm_settings: LLMSettings | None = None,
+    shared_invoker: Any | None = None,
 ) -> Architecture:
     topology = topology or default_topology()
     telemetry = telemetry or TelemetryTool(topology.endpoints())
@@ -40,12 +50,21 @@ def build_architecture(
 
     def invoker() -> Any:
         # Shared invocation policy (rate limit, timeout, transient-only retry).
+        # P11-11: when a shared_invoker is injected (benchmark runs), reuse the SAME
+        # instance across every architecture and cell so the rate limiter is
+        # process-wide — not recreated per architecture/case.
+        if shared_invoker is not None:
+            return shared_invoker
         from opspilot_ai.architectures.langchain_model import LLMInvoker
 
         return LLMInvoker.from_settings(_settings())
 
     if name == "v1":
         return V1Deterministic(telemetry, topology)
+    if name == "v1_log_rules":
+        from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
+
+        return V1PlusLogRules(telemetry, topology)
     if name == "v2":
         from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 

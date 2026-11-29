@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import time
 from uuid import uuid4
 
 from opspilot_ai.architectures.registry import build_architecture
@@ -44,13 +45,19 @@ def load_suite(suite: str) -> list[Scenario]:
 
 
 async def run_devops(
-    architecture: str, repeats: int, count: int, seed: int
+    architecture: str,
+    repeats: int,
+    count: int,
+    seed: int,
+    shared_invoker: object | None = None,
 ) -> list[ScenarioOutcome]:
     """Offline evaluation over the realistic DevOps incident catalog (no Docker).
 
     Each case injects synthetic metrics + logs via a FixtureTelemetry; the
     architecture runs unchanged. V1 (deterministic, no LLM) runs all cases for
-    free; V2/V3/V4 make LLM calls (approval-gated for live providers)."""
+    free; V2/V3/V4 make LLM calls (approval-gated for live providers). A single
+    shared_invoker is reused across every case so rate limiting is process-wide
+    (P11-11)."""
     cases = build_catalog(count, seed=seed)
     print(f"suite='devops' ({len(cases)} offline cases)")
     outcomes: list[ScenarioOutcome] = []
@@ -60,26 +67,39 @@ async def run_devops(
         for case in cases:
             counter += 1
             telemetry = FixtureTelemetry(case)
-            arch = build_architecture(architecture, telemetry=telemetry)
+            arch = build_architecture(
+                architecture, telemetry=telemetry, shared_invoker=shared_invoker
+            )
             incident = Incident(
                 incident_id=f"INC-{run_id}-{counter:04d}",
                 description=case.symptom_description(),
                 affected_services=[_ENTRY],
             )
+            t0 = time.perf_counter()
             try:
                 diagnosis = await arch.investigate(incident)
             except Exception as exc:
                 print(f"  ! {case.id} failed ({type(exc).__name__}); provider_error")
-                outcomes.append(error_outcome(case, architecture, OutcomeStatus.PROVIDER_ERROR))
+                outcomes.append(
+                    error_outcome(
+                        case,
+                        architecture,
+                        OutcomeStatus.PROVIDER_ERROR,
+                        latency_s=time.perf_counter() - t0,
+                    )
+                )
                 continue
             outcomes.append(score_diagnosis(case, diagnosis))
     return outcomes
 
 
 async def run(
-    architecture: str, repeats: int = 1, scenarios: list[Scenario] | None = None
+    architecture: str,
+    repeats: int = 1,
+    scenarios: list[Scenario] | None = None,
+    shared_invoker: object | None = None,
 ) -> list[ScenarioOutcome]:
-    arch = build_architecture(architecture)
+    arch = build_architecture(architecture, shared_invoker=shared_invoker)
     harness = SimHarness()
     if scenarios is None:
         scenarios = load_scenarios()
@@ -159,6 +179,18 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
     print(f"  avg diagnose latency     : {avg_latency * 1000:.0f} ms")
     print(f"  total LLM cost           : ${total_cost:.6f}")
     print(f"  outcome breakdown        : {counts}")
+    # Raw vs validated accuracy (P11-6).
+    validated = [o for o in attempted if o.diagnosis_validated]
+    if validated:
+        vc = sum(o.correct for o in validated)
+        print(f"  validated accuracy       : {vc}/{len(validated)} ({vc / len(validated):.0%})")
+    # Completion + failed-call metrics, separate from success accuracy (P11-12).
+    failed = [o for o in outcomes if not o.attempted]
+    print(f"  completion rate          : {a}/{n} ({a / n:.0%})")
+    if failed:
+        fl = sum(o.latency_s for o in failed) / len(failed) * 1000
+        ft = sum(o.tokens for o in failed)
+        print(f"  failed-call mean latency : {fl:.0f} ms | partial tokens: {ft}")
     # Per-class accuracy — a win on hard classes must not be averaged away.
     per_class: dict[str, list[int]] = {}
     for o in attempted:
@@ -169,7 +201,9 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
             print(f"      {cls:22} {sum(vals)}/{len(vals)} ({sum(vals) / len(vals):.0%})")
 
 
-_ALL = ["v1", "v2", "v3", "v4", "router", "router_multi"]
+# Fair stratified comparison set: deterministic (V1, V1+log-rules), single agent,
+# sequential, LangGraph, and both routers — all on the SAME subset.
+_ALL = ["v1", "v1_log_rules", "v2", "v3", "v4", "router", "router_multi"]
 
 
 def main() -> int:
@@ -190,6 +224,7 @@ def main() -> int:
 
     from pathlib import Path
 
+    from opspilot_ai.architectures.langchain_model import LLMInvoker
     from opspilot_ai.config.settings import get_settings
     from opspilot_ai.evaluation.report import BenchmarkReport, aggregate, render_markdown
     from opspilot_ai.observability import configure_observability
@@ -200,13 +235,19 @@ def main() -> int:
     if scenarios is not None:
         print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
 
+    # P11-11: ONE shared invoker (and rate limiter) for the whole run, reused by
+    # every architecture and every cell — not recreated per build.
+    shared_invoker = LLMInvoker.from_settings(get_settings().llm)
+
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
     for name in names:
         if args.suite == "devops":
-            outcomes = asyncio.run(run_devops(name, args.repeats, args.count, args.seed))
+            outcomes = asyncio.run(
+                run_devops(name, args.repeats, args.count, args.seed, shared_invoker)
+            )
         else:
-            outcomes = asyncio.run(run(name, args.repeats, scenarios))
+            outcomes = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))
         _report(outcomes, name)
         report.summaries.append(aggregate(name, outcomes, repeats=args.repeats))
 

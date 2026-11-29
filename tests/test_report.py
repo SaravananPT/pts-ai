@@ -16,10 +16,13 @@ def _outcome(scenario: str, correct: bool, latency_s: float, cost: float = 0.0) 
         expected_fault="latency",
         predicted_service="payment-service" if correct else "api-gateway",
         predicted_fault="latency",
+        diagnosis_validated=correct,
         service_correct=correct,
         fault_correct=True,
         service_in_topk=correct,
+        multi_cause_precision=1.0 if correct else 0.0,
         multi_cause_recall=1.0 if correct else 0.0,
+        multi_cause_f1=1.0 if correct else 0.0,
         latency_s=latency_s,
         tool_calls=3,
         llm_calls=0,
@@ -86,6 +89,29 @@ def test_empty_summary_has_attempted_field() -> None:
     summary = aggregate("v1", [], repeats=1)
     assert summary.attempted == 0
     assert summary.accuracy == 0.0
+
+
+def test_raw_vs_validated_accuracy_reported_separately() -> None:
+    # P11-6: a correct-but-UNVALIDATED cell counts toward raw accuracy but not
+    # validated accuracy. Here 2 correct attempts, only 1 validated+correct.
+    validated_correct = _outcome("A", True, 0.05)  # diagnosis_validated=True (correct=True)
+    unvalidated_correct = _outcome("B", True, 0.05)
+    unvalidated_correct.diagnosis_validated = False
+    summary = aggregate("v4", [validated_correct, unvalidated_correct], repeats=1)
+    assert summary.accuracy == 1.0  # raw: 2/2 attempted correct
+    assert summary.validated_count == 1
+    assert summary.validated_accuracy == 1.0  # 1/1 validated correct
+
+
+def test_failed_metrics_reported_separately() -> None:
+    # P11-12: completion rate + failed-call latency/partial tokens are separate.
+    scenario = _scenario()
+    ok = _outcome("A", True, 0.05)
+    failed = error_outcome(scenario, "v2", OutcomeStatus.PROVIDER_ERROR, latency_s=2.0, tokens=130)
+    summary = aggregate("v2", [ok, failed], repeats=1)
+    assert summary.completion_rate == 0.5
+    assert summary.failed_mean_latency_ms == 2000.0
+    assert summary.failed_partial_tokens == 130
 
 
 def test_per_class_accuracy_breakout() -> None:

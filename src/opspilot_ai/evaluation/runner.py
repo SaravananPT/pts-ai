@@ -13,7 +13,7 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from opspilot_ai.evaluation.scenarios import RootCause
-from opspilot_ai.schemas.incident import Diagnosis
+from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus
 
 
 class ScoreableScenario(Protocol):
@@ -44,6 +44,9 @@ class ScenarioOutcome(BaseModel):
     incident_class: str = "uncategorized"
     architecture: str
     status: OutcomeStatus
+    # Whether the DIAGNOSIS passed explicit validation (DiagnosisStatus.VALIDATED),
+    # distinct from the scoring `status` above. Enables raw-vs-validated accuracy (P11-6).
+    diagnosis_validated: bool = False
     expected_service: str
     expected_fault: str
     predicted_service: str | None
@@ -52,8 +55,11 @@ class ScenarioOutcome(BaseModel):
     fault_correct: bool
     # Did the correct service appear anywhere in the ranked hypotheses (top-k)?
     service_in_topk: bool
-    # Fraction of ALL expected root causes (multi-fault) found in the hypotheses.
+    # Multi-cause scoring over (service, fault_type) PAIRS (P11-7), not service
+    # names alone — a right service with the wrong fault does not count.
+    multi_cause_precision: float
     multi_cause_recall: float
+    multi_cause_f1: float
     latency_s: float
     tool_calls: int
     llm_calls: int
@@ -80,10 +86,17 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
     service_correct = predicted_service == expected.service
     fault_correct = predicted_fault == expected.fault_type
 
-    expected_all = scenario.all_expected_root_causes()
-    predicted_services = {h.service for h in diagnosis.hypotheses}
-    found = sum(1 for rc in expected_all if rc.service in predicted_services)
-    multi_cause_recall = found / len(expected_all) if expected_all else 0.0
+    # Multi-cause precision/recall/F1 over (service, fault_type) pairs (P11-7).
+    expected_pairs = {(rc.service, rc.fault_type) for rc in scenario.all_expected_root_causes()}
+    predicted_pairs = {(h.service, h.fault_type) for h in diagnosis.hypotheses}
+    tp = len(expected_pairs & predicted_pairs)
+    mc_precision = tp / len(predicted_pairs) if predicted_pairs else 0.0
+    mc_recall = tp / len(expected_pairs) if expected_pairs else 0.0
+    mc_f1 = (
+        2 * mc_precision * mc_recall / (mc_precision + mc_recall)
+        if (mc_precision + mc_recall) > 0
+        else 0.0
+    )
 
     if top is None:
         status = OutcomeStatus.ABSTAINED
@@ -97,6 +110,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         incident_class=scenario.incident_class,
         architecture=diagnosis.architecture,
         status=status,
+        diagnosis_validated=diagnosis.status is DiagnosisStatus.VALIDATED,
         expected_service=expected.service,
         expected_fault=expected.fault_type,
         predicted_service=predicted_service,
@@ -104,7 +118,9 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         service_correct=service_correct,
         fault_correct=fault_correct,
         service_in_topk=any(h.service == expected.service for h in diagnosis.hypotheses),
-        multi_cause_recall=multi_cause_recall,
+        multi_cause_precision=mc_precision,
+        multi_cause_recall=mc_recall,
+        multi_cause_f1=mc_f1,
         latency_s=diagnosis.latency_s,
         tool_calls=diagnosis.tool_calls,
         llm_calls=diagnosis.llm_calls,
@@ -114,12 +130,20 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
 
 
 def error_outcome(
-    scenario: ScoreableScenario, architecture: str, status: OutcomeStatus
+    scenario: ScoreableScenario,
+    architecture: str,
+    status: OutcomeStatus,
+    *,
+    latency_s: float = 0.0,
+    tokens: int = 0,
+    llm_calls: int = 0,
 ) -> ScenarioOutcome:
     """An outcome for a cell that never produced a scoreable diagnosis (P1-10).
 
     Used for infrastructure and provider failures so they are *recorded and
     classified*, never silently dropped or counted as an incorrect diagnosis.
+    Partial latency/token/call usage up to the failure is retained (P11-12) so it
+    can be reported separately from success accuracy.
     """
     expected = scenario.expected_root_cause
     return ScenarioOutcome(
@@ -134,10 +158,12 @@ def error_outcome(
         service_correct=False,
         fault_correct=False,
         service_in_topk=False,
+        multi_cause_precision=0.0,
         multi_cause_recall=0.0,
-        latency_s=0.0,
+        multi_cause_f1=0.0,
+        latency_s=latency_s,
         tool_calls=0,
-        llm_calls=0,
-        tokens=0,
+        llm_calls=llm_calls,
+        tokens=tokens,
         cost_usd=0.0,
     )
