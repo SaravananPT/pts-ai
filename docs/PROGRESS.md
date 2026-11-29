@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 9 engineering hardening done (safety + eval integrity)
-**Last updated:** 2026-11-28
+**Current phase:** Phase 11 — correctness & evaluation hardening (2026-11-29)
+**Last updated:** 2026-11-29
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -42,7 +42,26 @@ Suite **162 passed**, mypy strict + Ruff clean across four waves.
 - [x] **P2** — corrected doc overclaims (durability, idempotency, "V4 most
       expensive", estimated cost); frontend benchmark data generated from
       `report.json` (`make frontend-data`).
-### Phase 10 — evaluation depth (in progress, 2026-11-29)
+### Phase 11 — correctness & evaluation hardening (2026-11-29)
+
+Second independent review; 13 findings verified in `docs/TECHNICAL_AUDIT_P11.md`,
+fixed with regression tests (ADR-0011). 190 tests, mypy strict + Ruff clean.
+
+- [x] **P0 correctness** — evidence contents propagate into V4 RCA/critic prompts;
+      strict Pydantic validation + fail-closed critic; fresh-delta recovery
+      verification; `DiagnosisStatus.UNVALIDATED` with a deterministic
+      evidence-corroboration gate (confidence alone never qualifies).
+- [x] **P1 eval/arch** — log analysis in V3/V4; `V1PlusLogRules` deterministic
+      baseline; (service,fault) precision/recall/F1; raw vs validated accuracy;
+      router evidence-sufficiency + confidently-incorrect-V1; SQLite resume;
+      shared rate limiter; failure metrics; generated dashboard data imported.
+- [x] **Measured offline ($0):** V1 79/100, **V1PlusLogRules 100/100** on the
+      DevOps catalog. Honest consequence: the synthetic catalog cannot prove LLM
+      value beyond known log signatures (a rule engine aces it).
+- [ ] **Live stratified LLM benchmark (gated)** — 6 categories × V1, v1_log_rules,
+      V2, V3, V4, both routers; ~200–260 Gemini calls (ADR-0011). Not run.
+
+### Phase 10 — evaluation depth (2026-11-29)
 
 Mock-first; pre-registered methodology in `docs/PHASE_10_EVALUATION.md` (ADR to
 follow). Live accuracy measurement gated on operator approval (not run).

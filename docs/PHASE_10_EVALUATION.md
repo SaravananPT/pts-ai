@@ -88,6 +88,17 @@ LLM architectures must close to confirm H2. The V2/V3/V4 comparison on this
 catalog is the **approval-gated live run** (below) and has **not** been run — no
 LLM numbers are fabricated.
 
+> **Phase 11 update — a strong deterministic baseline closes the gap (and a
+> caveat).** `V1PlusLogRules` (V1 localization + deterministic log-signature
+> classification, no LLM) scores **100/100** on this catalog vs V1's 79. This is
+> the H1 gap closed *by a rule engine*. The honest consequence (ADR-0011): because
+> the catalog encodes ground truth as deterministic log substrings, a rule engine
+> aces it, so **the synthetic catalog cannot by itself prove LLM reasoning adds
+> value beyond known signatures**. The LLM archs are expected to tie or lose to
+> this baseline here; demonstrating LLM value needs held-out incidents with novel
+> wording / contradictory signals (future work). We score broad `(service,
+> fault_type)` categories only — not specific DevOps root-cause identification.
+
 ## Metrics
 
 - **Accuracy** (top-1 service AND fault) over *attempted* cells, per class.

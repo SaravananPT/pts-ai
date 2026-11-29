@@ -151,6 +151,36 @@ results stay separate from live Docker results.** Score **broad fault categories
 not specific DevOps root-cause identification. **Negative results reported
 honestly; no manufactured LangGraph advantage.**
 
-## Estimated Gemini call budget (see chat plan for the table)
+## Estimated Gemini call budget
 
-Live LLM runs are **gated**. V1 and the new deterministic baseline are $0/offline.
+Verified free-tier limits and the stratified call budget are in **ADR-0011**.
+Conservative planning assumption **15 RPM / 250k TPM / 500 RPD**; RPD is binding.
+Recommended live scope: stratified 12 incidents (2/category), repeats=1,
+**~200–260 Gemini calls** (~15–20 min). Live LLM runs are **gated**; V1 and
+`V1PlusLogRules` are $0/offline.
+
+## Resolution status (2026-11-29, branch `phase-11-hardening`)
+
+All 13 findings **implemented with regression tests**; 190 tests pass, mypy
+strict + Ruff clean. See ADR-0011.
+
+| Finding | Status |
+|---|---|
+| P11-1 evidence propagation | ✅ `extra_context` into RCA/critic prompts |
+| P11-2 fail-closed + strict validation | ✅ `model_validate`, explicit valid=True only |
+| P11-3 fresh-delta recovery | ✅ baseline capture + delta |
+| P11-4 UNVALIDATED + deterministic corroboration | ✅ status + planner gate |
+| P11-5 log analysis V3/V4 | ✅ bounded log prompts |
+| P11-6 raw vs validated accuracy | ✅ separate metrics |
+| P11-7 (service,fault) precision/recall/F1 | ✅ pair-based |
+| P11-8 metrics+log-rule baseline | ✅ `v1_log_rules` (100/100 — see honesty note) |
+| P11-9 router sufficiency + confident-wrong V1 | ✅ gate + metric |
+| P11-10 SQLite resume after interruption | ✅ `V4.resume` + test |
+| P11-11 shared rate limiter | ✅ one invoker across cells/archs |
+| P11-12 failure metrics separate | ✅ completion/failed-latency/partial-tokens |
+| P11-13 generated data imported | ✅ data.ts merges generated + drift test |
+
+**Honest finding:** the deterministic log-rule baseline solves the synthetic
+catalog perfectly (100/100), so the fixtures cannot prove LLM value beyond known
+signatures. Live LLM numbers are **not fabricated** and **not run** pending
+approval; broad fault categories only are scored.
