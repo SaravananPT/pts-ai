@@ -22,7 +22,21 @@ class _StubArch:
                     service="payment-service", fault_type="latency", confidence=0.9, rationale="x"
                 )
             ],
-            evidence=[Evidence(source="metrics:payment-service", observation="slow")],
+            # Corroborating metric evidence (P11-4): latency actually elevated.
+            evidence=[
+                Evidence(
+                    source="metrics:payment-service",
+                    observation="slow",
+                    data={
+                        "service": "payment-service",
+                        "reachable": True,
+                        "total_requests": 100,
+                        "error_requests": 0,
+                        "avg_latency_s": 3.0,
+                        "dependency_failures": {},
+                    },
+                )
+            ],
         )
 
 

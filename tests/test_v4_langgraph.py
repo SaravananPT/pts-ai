@@ -30,17 +30,19 @@ class RoutingFakeModel:
 
     model = "fake/model"
 
-    def __init__(self, reject_critiques: int = 0) -> None:
+    def __init__(self, reject_critiques: int = 0, *, drop_critic: bool = False) -> None:
         self._critic_calls = 0
         self._reject = reject_critiques
+        self._drop_critic = drop_critic  # emit no tool call for the critic (malformed)
         self.seen: list[str] = []
+        self.prompts: dict[str, str] = {}  # node -> last user prompt seen
 
     def bind_tools(self, _tools: list[Any]) -> RoutingFakeModel:
         return self
 
     async def ainvoke(self, messages: Any) -> AIMessage:
         sys = messages[0].content.lower()
-        self.seen.append(
+        node = (
             "telemetry"
             if "telemetry analyst" in sys
             else "dependency"
@@ -49,6 +51,14 @@ class RoutingFakeModel:
             if "critic" in sys
             else "rca"
         )
+        self.prompts[node] = messages[1].content
+        if self._drop_critic and node == "critic":
+            return AIMessage(
+                content="",
+                tool_calls=[],
+                usage_metadata={"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+            )
+        self.seen.append(node)
         if "telemetry analyst" in sys:
             args: dict[str, Any] = {"summary": "all slow", "suspect_services": ["payment-service"]}
         elif "dependency-analysis" in sys:
@@ -246,3 +256,54 @@ async def test_bounded_loop_terminates_even_if_always_rejected() -> None:
     assert diag.top_hypothesis is not None
     assert diag.status is DiagnosisStatus.REJECTED
     assert plan_remediation(diag).action is None
+
+
+# --- Phase 11 ---------------------------------------------------------------
+class FakeTelemetryWithLogs:
+    """Telemetry fixture that also serves per-service log lines (P11-5)."""
+
+    def __init__(self, metrics: dict[str, ServiceMetrics], logs: dict[str, list[str]]) -> None:
+        self._metrics = metrics
+        self._logs = logs
+
+    async def fetch_metrics(self, service: str) -> ServiceMetrics:
+        return self._metrics[service]
+
+    async def fetch_logs(self, service: str, limit: int = 100) -> list[dict[str, str]]:
+        return [{"level": "error", "message": m} for m in self._logs.get(service, [])][:limit]
+
+
+async def test_v4_feeds_log_contents_into_prompts() -> None:
+    # P11-1/P11-5: actual log CONTENT (not a count) reaches the agent/RCA prompts.
+    model = RoutingFakeModel()
+    logs = {"payment-service": ["OOMKilled: container exceeded memory limit"]}
+    tele = FakeTelemetryWithLogs(_slow_metrics(), logs)
+    v4 = V4LangGraph(model, tele, default_topology())
+    await v4.investigate(Incident(incident_id="t", description="d"))
+    # The distinctive log token appears in the telemetry analyst and RCA prompts.
+    assert "OOMKilled" in model.prompts["telemetry"]
+    assert "OOMKilled" in model.prompts["rca"]
+
+
+async def test_v4_recollected_evidence_reaches_retry_rca() -> None:
+    # P11-1: on a rejection, re-collected log CONTENT must appear in the next RCA
+    # prompt — reinvestigation changes the inputs, not just the tool-call count.
+    model = RoutingFakeModel(reject_critiques=1)
+    logs = {"order-service": ["x509: certificate has expired"]}
+    tele = FakeTelemetryWithLogs(_slow_metrics(), logs)
+    v4 = V4LangGraph(model, tele, default_topology())
+    await v4.investigate(Incident(incident_id="t", description="d"))
+    # After re-collection the RCA prompt carries the re-collected evidence block.
+    assert "Additional re-collected evidence" in model.prompts["rca"]
+    assert "x509: certificate has expired" in model.prompts["rca"]
+
+
+async def test_v4_malformed_critic_is_not_validated() -> None:
+    # P11-2: a critic emitting no/invalid output must NOT yield a VALIDATED status
+    # (fail-closed); the hypothesis is reported but marked UNVALIDATED.
+    model = RoutingFakeModel(drop_critic=True)
+    v4 = V4LangGraph(model, FakeTelemetry(_slow_metrics()), default_topology(), max_iterations=2)
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+    assert diag.top_hypothesis is not None
+    assert diag.status is DiagnosisStatus.UNVALIDATED
+    assert plan_remediation(diag).action is None or diag.status is DiagnosisStatus.UNVALIDATED

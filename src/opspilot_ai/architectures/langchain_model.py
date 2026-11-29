@@ -27,7 +27,7 @@ from litellm.exceptions import (
     ServiceUnavailableError,
     Timeout,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from opspilot_ai.config.settings import LLMSettings
@@ -116,8 +116,16 @@ class LLMInvoker:
         bound = model.bind_tools([tool])
         ai = await self.ainvoke(bound, [SystemMessage(content=system), HumanMessage(content=user)])
         usage: Any = ai.usage_metadata or {}
-        args: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
-        return args, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+        in_tok, out_tok = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+        raw: dict[str, Any] = ai.tool_calls[0]["args"] if ai.tool_calls else {}
+        # P11-2: validate the structured output against its schema. Malformed or
+        # missing output yields an empty dict — callers must treat that as a
+        # NON-answer (fail-closed), never as a permissive default.
+        try:
+            args: dict[str, Any] = schema.model_validate(raw).model_dump()
+        except ValidationError:
+            args = {}
+        return args, in_tok, out_tok
 
 
 # A process-wide default used when no invoker is injected (offline tests). Rate

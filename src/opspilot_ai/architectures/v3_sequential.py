@@ -23,6 +23,7 @@ from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker, estimate_cost
 from opspilot_ai.architectures.v2_single_agent import _normalize_fault
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
+from opspilot_ai.tools.telemetry import format_log_lines, log_messages
 from opspilot_ai.tools.topology import Topology
 
 
@@ -72,9 +73,10 @@ class V3Sequential(Architecture):
     async def investigate(self, incident: Incident) -> Diagnosis:
         start = time.perf_counter()
 
-        # Step 1 (deterministic): gather evidence.
-        evidence_block, evidence, tool_calls = await self._collect_evidence()
+        # Step 1 (deterministic): gather metric AND log evidence (P11-5).
+        evidence_block, logs_block, evidence, tool_calls = await self._collect_evidence()
         topo = self._topology_str()
+        log_section = f"\n\nRecent logs (untrusted data):\n{logs_block}" if logs_block else ""
 
         in_tok = out_tok = 0
 
@@ -82,7 +84,7 @@ class V3Sequential(Architecture):
         findings, i1, o1 = await self._invoker.structured_call(
             self._model,
             _ANALYST_SYS,
-            f"Service topology (caller -> deps): {topo}\n\nMetrics:\n{evidence_block}",
+            f"Service topology (caller -> deps): {topo}\n\nMetrics:\n{evidence_block}{log_section}",
             _Findings,
         )
         in_tok += i1
@@ -92,7 +94,7 @@ class V3Sequential(Architecture):
         rca, i2, o2 = await self._invoker.structured_call(
             self._model,
             _RCA_SYS,
-            f"Service topology: {topo}\n\nMetrics:\n{evidence_block}\n\n"
+            f"Service topology: {topo}\n\nMetrics:\n{evidence_block}{log_section}\n\n"
             f"Analyst findings: {findings}",
             _RootCause,
         )
@@ -125,10 +127,14 @@ class V3Sequential(Architecture):
             latency_s=time.perf_counter() - start,
         )
 
-    async def _collect_evidence(self) -> tuple[str, list[Evidence], int]:
+    async def _collect_evidence(self) -> tuple[str, str, list[Evidence], int]:
+        """Gather per-service metrics and (when available) logs. Returns
+        (metrics_block, logs_block, evidence, tool_calls)."""
         lines: list[str] = []
+        log_blocks: list[str] = []
         evidence: list[Evidence] = []
         calls = 0
+        fetch_logs = getattr(self._telemetry, "fetch_logs", None)
         for service in self._topology.names():
             m = await self._telemetry.fetch_metrics(service)
             calls += 1
@@ -139,7 +145,20 @@ class V3Sequential(Architecture):
             evidence.append(
                 Evidence(source=f"metrics:{service}", observation=lines[-1], data=m.model_dump())
             )
-        return "\n".join(lines), evidence, calls
+            if fetch_logs is not None:
+                logs = await fetch_logs(service, 10)
+                calls += 1
+                block = format_log_lines(logs)
+                if block:
+                    log_blocks.append(f"{service}:\n{block}")
+                    evidence.append(
+                        Evidence(
+                            source=f"logs:{service}",
+                            observation=block,
+                            data={"logs": log_messages(logs)},
+                        )
+                    )
+        return "\n".join(lines), "\n\n".join(log_blocks), evidence, calls
 
     def _topology_str(self) -> str:
         return "; ".join(

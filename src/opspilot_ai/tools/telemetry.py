@@ -20,6 +20,29 @@ from pydantic import BaseModel, Field
 _INFRA_PATHS = frozenset({"/health", "/ready", "/metrics", "/_control/fault", "/_debug/logs"})
 
 
+def log_messages(logs: list[Any]) -> list[str]:
+    """Extract raw log message strings from log entries (dicts or plain strings),
+    for deterministic signature matching."""
+    return [str(e.get("message", e)) if isinstance(e, dict) else str(e) for e in logs]
+
+
+def format_log_lines(
+    logs: list[dict[str, object]] | list[str], *, max_lines: int = 8, max_len: int = 160
+) -> str:
+    """Render log entries as a bounded, sanitized block for an LLM prompt (P11-1/5).
+
+    Caps the number of lines and the length per line, and collapses whitespace —
+    so re-collected log *contents* reach the model without blowing the context or
+    smuggling multi-line injected instructions. Logs are untrusted data."""
+    out: list[str] = []
+    for entry in logs[:max_lines]:
+        msg = entry.get("message", "") if isinstance(entry, dict) else entry
+        clean = " ".join(str(msg).split())[:max_len]
+        if clean:
+            out.append(f"- {clean}")
+    return "\n".join(out)
+
+
 class ServiceMetrics(BaseModel):
     """Aggregated, business-traffic view of one service's metrics."""
 

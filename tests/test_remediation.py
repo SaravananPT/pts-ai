@@ -54,6 +54,18 @@ def test_authorizer_denies_irreversible_high_risk() -> None:
 
 
 # --- planner ---------------------------------------------------------------
+def _corroborating_evidence(service: str, fault: str) -> Evidence:
+    """Metric evidence that deterministically supports `fault` at `service` (P11-4)."""
+    m = ServiceMetrics(service=service, total_requests=100, reachable=fault != "crash")
+    if fault == "error":
+        m.error_requests = 90
+    elif fault == "latency":
+        m.avg_latency_s = 3.0
+    return Evidence(
+        source=f"metrics:{service}", observation=f"{service} anomaly", data=m.model_dump()
+    )
+
+
 def _eligible_diag(
     service: str = "payment-service", fault: str = "latency", confidence: float = 0.8
 ) -> Diagnosis:
@@ -63,7 +75,7 @@ def _eligible_diag(
         hypotheses=[
             Hypothesis(service=service, fault_type=fault, confidence=confidence, rationale="x")
         ],
-        evidence=[Evidence(source="metrics:x", observation="anomaly")],
+        evidence=[_corroborating_evidence(service, fault)],
     )
 
 
@@ -106,6 +118,51 @@ def test_planner_abstains_on_rejected_diagnosis() -> None:
     plan = plan_remediation(diag)
     assert plan.action is None
     assert "status" in plan.reason
+
+
+def test_eligible_diag_is_unvalidated_by_default() -> None:
+    # P11-4: V1-V3 produce UNVALIDATED diagnoses (not auto-validated).
+    assert _eligible_diag().status is DiagnosisStatus.UNVALIDATED
+
+
+def test_planner_abstains_on_confidence_without_corroborating_evidence() -> None:
+    # P11-4: high confidence but the evidence does NOT support the claim => abstain.
+    # The service's metrics are healthy, contradicting the 'error' hypothesis.
+    healthy = ServiceMetrics(service="payment-service", total_requests=100, error_requests=0)
+    diag = Diagnosis(
+        incident_id="t",
+        architecture="v1_deterministic",
+        hypotheses=[
+            Hypothesis(
+                service="payment-service", fault_type="error", confidence=0.99, rationale="x"
+            )
+        ],
+        evidence=[
+            Evidence(source="metrics:payment-service", observation="ok", data=healthy.model_dump())
+        ],
+    )
+    plan = plan_remediation(diag)
+    assert plan.action is None
+    assert "corroborate" in plan.reason
+
+
+def test_planner_corroborates_memory_via_log_signature() -> None:
+    # P11-4: metrics can't prove 'memory'; a known log signature can.
+    diag = Diagnosis(
+        incident_id="t",
+        architecture="x",
+        hypotheses=[
+            Hypothesis(service="order-service", fault_type="memory", confidence=0.9, rationale="x")
+        ],
+        evidence=[
+            Evidence(
+                source="logs:order-service",
+                observation="OOMKilled: container exceeded memory limit",
+                data={"logs": ["OOMKilled: container exceeded memory limit"]},
+            )
+        ],
+    )
+    assert plan_remediation(diag).action is not None
 
 
 # --- executor --------------------------------------------------------------
@@ -172,7 +229,41 @@ async def test_verifier_rejects_zero_fresh_traffic() -> None:
     quiet = ServiceMetrics(service="payment-service", total_requests=0)
     result = await RecoveryVerifier(_FakeTelemetry(quiet)).verify("payment-service")
     assert result.recovered is False
-    assert "fresh traffic" in result.detail
+    assert "fresh traffic" in result.detail.lower()
+
+
+class _GrowingTelemetry:
+    """Returns `pre` on the first fetch (the baseline) and `post` afterwards —
+    simulating fresh post-remediation traffic for baseline-delta checks (P11-3)."""
+
+    def __init__(self, pre: ServiceMetrics, post: ServiceMetrics) -> None:
+        self._pre, self._post, self._calls = pre, post, 0
+
+    async def fetch_metrics(self, _service: str) -> ServiceMetrics:
+        self._calls += 1
+        return self._pre if self._calls == 1 else self._post
+
+
+async def test_verifier_requires_fresh_delta_not_cumulative() -> None:
+    # P11-3: ample PRE-remediation traffic but ZERO new requests after the fix
+    # must NOT read as recovered (cumulative counters are not fresh traffic).
+    pre = ServiceMetrics(service="payment-service", total_requests=500, error_requests=0)
+    stale = ServiceMetrics(service="payment-service", total_requests=500, error_requests=0)
+    verifier = RecoveryVerifier(_GrowingTelemetry(pre, stale), min_requests=5)
+    baseline = await verifier.capture_baseline("payment-service")  # consumes `pre`
+    result = await verifier.verify("payment-service", baseline=baseline)
+    assert result.recovered is False
+    assert result.sample_requests == 0
+
+    # Fresh healthy traffic since the baseline => recovered.
+    post2 = ServiceMetrics(
+        service="payment-service", total_requests=520, error_requests=0, avg_latency_s=0.05
+    )
+    v2 = RecoveryVerifier(_GrowingTelemetry(pre, post2), min_requests=5)
+    base2 = await v2.capture_baseline("payment-service")
+    ok = await v2.verify("payment-service", baseline=base2)
+    assert ok.recovered is True
+    assert ok.sample_requests == 20
 
 
 async def test_verifier_rejects_failing_health_check() -> None:
@@ -224,19 +315,20 @@ def _diag(service: str = "payment-service", fault: str = "latency") -> Diagnosis
         incident_id="t",
         architecture="fake",
         hypotheses=[Hypothesis(service=service, fault_type=fault, confidence=0.8, rationale="x")],
-        evidence=[Evidence(source="metrics:x", observation="anomaly")],
+        evidence=[_corroborating_evidence(service, fault)],
     )
 
 
 async def test_pipeline_resolves_end_to_end() -> None:
-    healthy = ServiceMetrics(
-        service="payment-service", total_requests=10, error_requests=0, avg_latency_s=0.05
+    pre = ServiceMetrics(service="payment-service", total_requests=50, error_requests=40)
+    post = ServiceMetrics(
+        service="payment-service", total_requests=70, error_requests=40, avg_latency_s=0.05
     )
     pipeline = ResolutionPipeline(
         detector=_FakeDetector(_diag()),
         authorizer=ActionAuthorizer({"restart_service"}, ALLOWED),
         executor=DockerRestartExecutor(frozenset(ALLOWED), runner=lambda _a: (0, "ok")),
-        verifier=RecoveryVerifier(_FakeTelemetry(healthy)),
+        verifier=RecoveryVerifier(_GrowingTelemetry(pre, post)),
         approval=AutoApprove(),
     )
     report = await pipeline.resolve(Incident(incident_id="t", description="d"))
@@ -345,7 +437,5 @@ async def test_pipeline_rejects_expired_approval() -> None:
 async def test_pipeline_accepts_bound_unexpired_approval() -> None:
     action = plan_remediation(_diag()).action
     assert action is not None
-    decision = ApprovalDecision.bind(
-        approved=True, action=action, incident_id="t", approver="op"
-    )
+    decision = ApprovalDecision.bind(approved=True, action=action, incident_id="t", approver="op")
     assert await _run_with_approval(decision) is True

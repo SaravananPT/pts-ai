@@ -22,17 +22,24 @@ class Severity(StrEnum):
 class DiagnosisStatus(StrEnum):
     """Whether a diagnosis is trustworthy enough to act on.
 
-    ``VALIDATED`` — a hypothesis was produced and no validation step rejected it
-    (the default for architectures without a critic: V1-V3).
-    ``REJECTED`` — a validation step (V4's critic) rejected the hypothesis and the
-    bounded re-investigation budget was exhausted.
+    ``VALIDATED`` — a hypothesis was *explicitly approved* by a validation step
+    (V4's critic returning a well-formed valid=True). This is NOT the default;
+    it is earned.
+    ``UNVALIDATED`` — a hypothesis was produced but no validation step approved it
+    (the default for architectures without a critic: V1-V3, and for V4 when the
+    critic did not run or returned malformed output — fail-closed, P11-2/P11-4).
+    ``REJECTED`` — a validation step rejected the hypothesis and the bounded
+    re-investigation budget was exhausted.
     ``INCONCLUSIVE`` — no actionable hypothesis was produced.
 
-    Only ``VALIDATED`` diagnoses are eligible to drive an executable remediation
-    (enforced deterministically in ``remediation.planner``).
+    Remediation eligibility (``remediation.planner``, deterministic): ``REJECTED``
+    and ``INCONCLUSIVE`` are always refused. An ``UNVALIDATED`` diagnosis may act
+    only if its evidence *deterministically corroborates* the hypothesis — never
+    on model confidence alone (P11-4).
     """
 
     VALIDATED = "validated"
+    UNVALIDATED = "unvalidated"
     REJECTED = "rejected"
     INCONCLUSIVE = "inconclusive"
 
@@ -81,9 +88,9 @@ class Diagnosis(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     recommended_remediation: str | None = None
     # Whether this diagnosis is trustworthy enough to act on. Defaults to
-    # VALIDATED for architectures that have no explicit validation step (V1-V3);
-    # V4's critic can downgrade it to REJECTED/INCONCLUSIVE.
-    status: DiagnosisStatus = DiagnosisStatus.VALIDATED
+    # UNVALIDATED (P11-4): "validated" is earned by passing an explicit validation
+    # step (V4's critic), not assumed for architectures that have none (V1-V3).
+    status: DiagnosisStatus = DiagnosisStatus.UNVALIDATED
     # Instrumentation for benchmarking (filled by the runner/clients).
     llm_calls: int = 0
     tool_calls: int = 0

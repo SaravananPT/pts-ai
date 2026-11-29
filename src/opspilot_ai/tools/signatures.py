@@ -1,0 +1,98 @@
+"""Deterministic fault-signature rules over metrics and log lines.
+
+Shared by two deterministic (non-LLM) consumers:
+
+* the remediation planner's **evidence validator** — an ``UNVALIDATED`` diagnosis
+  may only drive remediation if its evidence *corroborates* the hypothesis
+  (P11-4): model confidence alone never qualifies; and
+* the ``V1PlusLogRules`` baseline (P11-8) — metric graph-walk plus known log
+  signatures, to test whether LLM reasoning adds value beyond known signatures.
+
+Log lines are untrusted input; matching is plain substring containment, never
+executed or interpreted as instructions.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from opspilot_ai.tools.telemetry import ServiceMetrics
+
+# Known DevOps log signatures -> the base fault_type they indicate. Ordered by
+# specificity when classifying (memory/cpu/crash are more specific than the
+# generic error/latency buckets).
+LOG_SIGNATURES: dict[str, tuple[str, ...]] = {
+    "memory": ("oom", "out of memory", "oomkilled", "heap", "gc overhead", "memory limit"),
+    "cpu": ("cpu throttl", "cfs_throttled", "load average", "cpu pressure"),
+    "crash": (
+        "no such host",
+        "name resolution",
+        "connection refused",
+        "connection reset",
+        "no route to host",
+        "i/o timeout",
+        "restarting pod",
+        "liveness probe failed",
+        "circuit breaker open",
+    ),
+    "latency": (
+        "slow query",
+        "lock wait timeout",
+        "queue depth",
+        "cache stampede",
+        "p99 latency",
+        "timeout acquiring",
+        "connection pool exhausted",
+        "allocation stalls",
+    ),
+    "error": (
+        "no space left",
+        "x509",
+        "certificate has expired",
+        "429",
+        "too many requests",
+        "rate limit",
+        "exception",
+        "nullpointer",
+        "too many open files",
+        "invalid configuration",
+        "missing required env",
+        "does not exist",
+        "schema mismatch",
+        "clock skew",
+        "invalid credentials",
+        "returning 500",
+    ),
+}
+
+_CLASSIFY_ORDER = ("memory", "cpu", "crash", "latency", "error")
+
+
+def classify_logs(logs: Iterable[str]) -> str | None:
+    """Return the fault_type whose signature appears in the logs, or None."""
+    text = " ".join(logs).lower()
+    for fault in _CLASSIFY_ORDER:
+        if any(sig in text for sig in LOG_SIGNATURES[fault]):
+            return fault
+    return None
+
+
+def metrics_support(
+    fault: str,
+    m: ServiceMetrics,
+    *,
+    error_rate_threshold: float = 0.2,
+    latency_threshold_s: float = 1.0,
+) -> bool:
+    """Do this service's *metrics* corroborate the claimed fault?
+
+    cpu/memory are intentionally NOT corroborated by these metrics — there is no
+    CPU/RSS gauge, so only a log signature can justify them (that is the point).
+    """
+    if fault == "crash":
+        return not m.reachable
+    if fault == "error":
+        return m.error_rate >= error_rate_threshold
+    if fault == "latency":
+        return m.avg_latency_s >= latency_threshold_s
+    return False

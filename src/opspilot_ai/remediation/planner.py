@@ -4,18 +4,22 @@ No LLM here: mapping a known fault type to a safe first-response action is a
 lookup, and deterministic code is cheaper, faster, and auditable. (Per the
 project rule: don't use an LLM where deterministic logic suffices.)
 
-Eligibility is strict and abstaining (P0-3): the planner emits an executable
-action only when the diagnosis is trustworthy — validated (not critic-rejected),
-confident enough, grounded in at least one piece of evidence, and naming a fault
-we actually support. Any shortfall returns no action with a recorded reason, so
-a weak or hallucinated diagnosis can never reach the authorize/approve/execute
-gates.
+Eligibility is strict and abstaining (P0-3, P11-4): the planner emits an
+executable action only when the diagnosis is trustworthy — not REJECTED or
+INCONCLUSIVE, confident enough, naming a fault we support, AND whose evidence
+*deterministically corroborates* the hypothesis. A VALIDATED diagnosis was
+approved by the critic; an UNVALIDATED one (V1-V3, or a critic-less/ malformed
+V4 pass) must earn eligibility through evidence — never model confidence alone
+(P11-4). Any shortfall returns no action with a recorded reason, so a weak or
+hallucinated diagnosis can never reach the authorize/approve/execute gates.
 """
 
 from __future__ import annotations
 
-from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus
+from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus, Evidence, Hypothesis
 from opspilot_ai.schemas.remediation import RemediationAction, RemediationPlan, RiskLevel
+from opspilot_ai.tools.signatures import classify_logs, metrics_support
+from opspilot_ai.tools.telemetry import ServiceMetrics
 
 # Fault type -> (risk of the restart response). Restart is our safe, reversible
 # first response for every app-level fault in this environment. The keys are the
@@ -42,7 +46,8 @@ def plan_remediation(
     Returns a :class:`RemediationPlan`; ``plan.action`` is ``None`` (with a
     reason) whenever the diagnosis is not eligible to act on.
     """
-    if diagnosis.status is not DiagnosisStatus.VALIDATED:
+    # Never act on a rejected or inconclusive diagnosis.
+    if diagnosis.status in (DiagnosisStatus.REJECTED, DiagnosisStatus.INCONCLUSIVE):
         return RemediationPlan(reason=f"abstained: diagnosis status is {diagnosis.status}")
 
     top = diagnosis.top_hypothesis
@@ -61,6 +66,14 @@ def plan_remediation(
     if risk is None:
         return RemediationPlan(reason=f"abstained: unsupported fault_type '{top.fault_type}'")
 
+    # P11-4: an UNVALIDATED diagnosis must be corroborated by deterministic
+    # evidence — confidence alone never qualifies. A VALIDATED one was approved by
+    # the critic, but we still require corroboration as defense in depth.
+    if not _evidence_corroborates(top, diagnosis.evidence):
+        return RemediationPlan(
+            reason=f"abstained: evidence does not corroborate {top.fault_type} at {top.service}"
+        )
+
     action = RemediationAction(
         action_type="restart_service",
         target=top.service,
@@ -71,7 +84,37 @@ def plan_remediation(
         "If recovery fails, escalate to manual investigation.",
         reason=f"{top.fault_type} identified at {top.service}; restart as safe first response.",
     )
-    return RemediationPlan(action=action, reason="eligible: validated, confident, evidenced")
+    return RemediationPlan(
+        action=action, reason=f"eligible: {diagnosis.status}, confident, evidence-corroborated"
+    )
+
+
+def _evidence_corroborates(top: Hypothesis, evidence: list[Evidence]) -> bool:
+    """Does the collected evidence for ``top.service`` deterministically support
+    the claimed ``fault_type`` — via metrics (error/latency/crash) or a known log
+    signature (memory/cpu and others)? (P11-4)"""
+    service = top.service.lower()
+    for ev in evidence:
+        ref = f"{ev.source} {ev.observation}".lower()
+        if service not in ref:
+            continue
+        data = ev.data
+        # Metric corroboration (reconstruct ServiceMetrics from the evidence data).
+        if data and data.get("service") == top.service:
+            try:
+                metrics = ServiceMetrics.model_validate(data)
+            except Exception:
+                metrics = None
+            if metrics is not None and metrics_support(top.fault_type, metrics):
+                return True
+        # Log-signature corroboration (log lines may be in data['logs'] or text).
+        logs: list[str] = []
+        raw_logs = data.get("logs") if data else None
+        if isinstance(raw_logs, list):
+            logs = [str(x) for x in raw_logs]
+        if classify_logs([*logs, ev.observation]) == top.fault_type:
+            return True
+    return False
 
 
 def propose_action(

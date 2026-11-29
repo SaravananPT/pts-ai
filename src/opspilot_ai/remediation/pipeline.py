@@ -149,6 +149,10 @@ class ResolutionPipeline:
         if not report.approved:
             return report
 
+        # Snapshot the target's counters BEFORE remediation so recovery is judged
+        # on genuinely fresh post-remediation traffic, not cumulative history (P11-3).
+        baseline = await self._verifier.capture_baseline(action.target)
+
         try:
             result = self._executor.execute(action)
             report.executed = True
@@ -160,7 +164,7 @@ class ResolutionPipeline:
         if self._settle is not None:
             await self._settle()
 
-        verification = await self._verifier.verify(action.target)
+        verification = await self._verifier.verify(action.target, baseline=baseline)
         report.verification = verification
         audit.append(AuditEvent(step="verify", detail=verification.detail))
         return report

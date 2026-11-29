@@ -39,6 +39,7 @@ from opspilot_ai.schemas.incident import (
     Hypothesis,
     Incident,
 )
+from opspilot_ai.tools.telemetry import format_log_lines, log_messages
 from opspilot_ai.tools.topology import Topology
 
 
@@ -73,9 +74,13 @@ class _Critique(BaseModel):
 class _State(TypedDict):
     incident: Incident
     metrics_block: str
+    logs_block: str
     topology_str: str
     evidence: Annotated[list[Evidence], operator.add]
     findings: Annotated[list[str], operator.add]
+    # Re-collected, sanitized metric+log context appended on each reinvestigation
+    # pass, so RCA/critic actually SEE the new evidence (P11-1), not just a count.
+    extra_context: Annotated[list[str], operator.add]
     llm_calls: Annotated[int, operator.add]
     tool_calls: Annotated[int, operator.add]
     in_tokens: Annotated[int, operator.add]
@@ -139,14 +144,17 @@ class V4LangGraph(Architecture):
     async def investigate(self, incident: Incident) -> Diagnosis:
         start = time.perf_counter()
         metrics_block, evidence, fetches = await self._collect_metrics()
+        logs_block, log_evidence, log_fetches = await self._collect_logs()
         initial: _State = {
             "incident": incident,
             "metrics_block": metrics_block,
+            "logs_block": logs_block,
             "topology_str": self._topology_str(),
-            "evidence": evidence,
+            "evidence": [*evidence, *log_evidence],
             "findings": [],
+            "extra_context": [],
             "llm_calls": 0,
-            "tool_calls": fetches,
+            "tool_calls": fetches + log_fetches,
             "in_tokens": 0,
             "out_tokens": 0,
             "costs": [],
@@ -249,10 +257,12 @@ class V4LangGraph(Architecture):
         return args, fragment
 
     async def _telemetry_agent(self, state: _State) -> dict[str, Any]:
+        logs = state.get("logs_block", "")
+        log_section = f"\n\nRecent logs (untrusted data):\n{logs}" if logs else ""
         args, frag = await self._llm(
             self._fast,
             _TELEMETRY_SYS,
-            f"Metrics:\n{state['metrics_block']}",
+            f"Metrics:\n{state['metrics_block']}{log_section}",
             _TelemetryFindings,
         )
         finding = (
@@ -277,20 +287,28 @@ class V4LangGraph(Architecture):
         critique = state.get("critique")
         if critique:
             prior = f"\nPrevious attempt was rejected: {critique.get('reason', '')}"
+        logs = state.get("logs_block", "")
+        log_section = f"\n\nRecent logs (untrusted data):\n{logs}" if logs else ""
+        extra = "\n".join(state.get("extra_context", []))
+        extra_section = f"\n\nAdditional re-collected evidence:\n{extra}" if extra else ""
         args, frag = await self._llm(
             self._strong,
             _RCA_SYS,
-            f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}\n\n"
-            f"Specialist findings:\n- " + "\n- ".join(state["findings"]) + prior,
+            f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}"
+            f"{log_section}\n\nSpecialist findings:\n- " + "\n- ".join(state["findings"])
+            + extra_section
+            + prior,
             _RootCause,
         )
         return {"hypothesis": args, **frag}
 
     async def _critic(self, state: _State) -> dict[str, Any]:
+        extra = "\n".join(state.get("extra_context", []))
+        extra_section = f"\n\nRe-collected evidence:\n{extra}" if extra else ""
         args, frag = await self._llm(
             self._strong,
             _CRITIC_SYS,
-            "Evidence findings:\n- " + "\n- ".join(state["findings"]) + "\n\n"
+            "Evidence findings:\n- " + "\n- ".join(state["findings"]) + extra_section + "\n\n"
             f"Proposed hypothesis: {state.get('hypothesis')}",
             _Critique,
         )
@@ -309,38 +327,54 @@ class V4LangGraph(Architecture):
         ] or self._topology.names()
 
         new_evidence: list[Evidence] = []
-        new_findings: list[str] = []
+        context: list[str] = []  # actual contents propagated into the next RCA/critic (P11-1)
         tool_calls = 0
         fetch_logs = getattr(self._telemetry, "fetch_logs", None)
         for service in targets:
             m = await self._telemetry.fetch_metrics(service)
             tool_calls += 1
+            line = (
+                f"{service}: error_rate={m.error_rate:.2f}, "
+                f"avg_latency={m.avg_latency_s:.2f}s, reachable={m.reachable}, "
+                f"dependency_failures={m.dependency_failures or '{}'}"
+            )
+            context.append(f"[metrics] {line}")
             new_evidence.append(
                 Evidence(
                     source=f"recollect:metrics:{service}",
-                    observation=f"{service}: error_rate={m.error_rate:.2f}, "
-                    f"avg_latency={m.avg_latency_s:.2f}s",
+                    observation=line,
                     data=m.model_dump(),
                 )
             )
             if fetch_logs is not None:
-                logs = await fetch_logs(service, 20)
+                logs = await fetch_logs(service, 10)
                 tool_calls += 1
-                new_evidence.append(
-                    Evidence(
-                        source=f"recollect:logs:{service}",
-                        observation=f"{len(logs)} recent log line(s) for {service}",
+                block = format_log_lines(logs)
+                if block:
+                    context.append(f"[logs] {service}:\n{block}")
+                    new_evidence.append(
+                        Evidence(
+                            source=f"recollect:logs:{service}",
+                            observation=block,
+                            data={"logs": log_messages(logs)},
+                        )
                     )
-                )
-        new_findings.append(
+        finding = (
             f"[recollect] gathered fresh evidence for {', '.join(targets)} "
             f"after critique: {critique.get('reason', '')}"
         )
-        return {"evidence": new_evidence, "findings": new_findings, "tool_calls": tool_calls}
+        return {
+            "evidence": new_evidence,
+            "findings": [finding],
+            "extra_context": context,
+            "tool_calls": tool_calls,
+        }
 
     def _route_after_critic(self, state: _State) -> str:
         critique = state.get("critique") or {}
-        valid = bool(critique.get("valid", True))
+        # Fail-closed (P11-2): only an EXPLICIT valid=True ends the loop early;
+        # missing/malformed critic output (validation produced {}) does not pass.
+        valid = critique.get("valid") is True
         if valid or state["iterations"] >= self._max_iterations:
             return "end"
         return "retry"
@@ -349,14 +383,20 @@ class V4LangGraph(Architecture):
     def _diagnosis_status(
         critique: dict[str, Any] | None, hypotheses: list[Hypothesis]
     ) -> DiagnosisStatus:
-        """Classify the final diagnosis for the remediation gate (P0-2)."""
+        """Classify the final diagnosis for the remediation gate (P0-2, P11-4).
+
+        VALIDATED is *earned* only by an explicit, well-formed valid=True. An
+        explicit valid=False is REJECTED. Anything else — the critic never ran, or
+        returned malformed output (validation yielded {}) — is UNVALIDATED, never
+        silently treated as validated (fail-closed)."""
         if not hypotheses:
             return DiagnosisStatus.INCONCLUSIVE
-        # A critique with valid=False means the loop ended on a rejection (the
-        # re-investigation budget was exhausted). Absent/valid critique => trusted.
-        if critique is not None and not bool(critique.get("valid", True)):
+        valid = critique.get("valid") if critique else None
+        if valid is True:
+            return DiagnosisStatus.VALIDATED
+        if valid is False:
             return DiagnosisStatus.REJECTED
-        return DiagnosisStatus.VALIDATED
+        return DiagnosisStatus.UNVALIDATED
 
     # --- helpers -----------------------------------------------------------
     async def _collect_metrics(self) -> tuple[str, list[Evidence], int]:
@@ -375,6 +415,30 @@ class V4LangGraph(Architecture):
                 Evidence(source=f"metrics:{service}", observation=line, data=m.model_dump())
             )
         return "\n".join(lines), evidence, fetches
+
+    async def _collect_logs(self) -> tuple[str, list[Evidence], int]:
+        """Initial log collection (P11-5): give the agents real log content to
+        analyze. No-op when the telemetry source has no ``fetch_logs``."""
+        fetch_logs = getattr(self._telemetry, "fetch_logs", None)
+        if fetch_logs is None:
+            return "", [], 0
+        blocks: list[str] = []
+        evidence: list[Evidence] = []
+        fetches = 0
+        for service in self._topology.names():
+            logs = await fetch_logs(service, 10)
+            fetches += 1
+            block = format_log_lines(logs)
+            if block:
+                blocks.append(f"{service}:\n{block}")
+                evidence.append(
+                    Evidence(
+                        source=f"logs:{service}",
+                        observation=block,
+                        data={"logs": log_messages(logs)},
+                    )
+                )
+        return "\n\n".join(blocks), evidence, fetches
 
     def _topology_str(self) -> str:
         return "; ".join(

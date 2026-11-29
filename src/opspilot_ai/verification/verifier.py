@@ -21,6 +21,7 @@ import time
 
 from opspilot_ai.architectures.base import TelemetrySource
 from opspilot_ai.schemas.remediation import VerificationResult
+from opspilot_ai.tools.telemetry import ServiceMetrics
 
 
 class RecoveryVerifier:
@@ -41,29 +42,53 @@ class RecoveryVerifier:
         self._window_s = window_s
         self._poll_interval_s = poll_interval_s
 
-    async def verify(self, service: str) -> VerificationResult:
-        """Poll until recovery is confirmed or the bounded window elapses."""
+    async def capture_baseline(self, service: str) -> ServiceMetrics:
+        """Snapshot a service's cumulative counters *before* remediation (P11-3),
+        so recovery can be judged on genuinely fresh post-remediation traffic."""
+        return await self._telemetry.fetch_metrics(service)
+
+    async def verify(
+        self, service: str, *, baseline: ServiceMetrics | None = None
+    ) -> VerificationResult:
+        """Poll until recovery is confirmed or the bounded window elapses.
+
+        When ``baseline`` is given, "fresh" traffic and error rate are measured as
+        a **delta** from that pre-remediation snapshot (P11-3) — cumulative
+        counters from before the fix cannot stand in for fresh traffic."""
         deadline = time.monotonic() + self._window_s
         while True:
-            result = await self._check(service)
+            result = await self._check(service, baseline)
             remaining = deadline - time.monotonic()
             if result.recovered or remaining <= 0:
                 return result
             await asyncio.sleep(min(self._poll_interval_s, remaining))
 
-    async def _check(self, service: str) -> VerificationResult:
+    async def _check(
+        self, service: str, baseline: ServiceMetrics | None
+    ) -> VerificationResult:
         m = await self._telemetry.fetch_metrics(service)
         health_ok = await self._health_ok(service)
-        fresh = m.total_requests >= self._min_requests
-        within = (
-            m.error_rate <= self._error_threshold and m.avg_latency_s <= self._latency_threshold
+
+        # Fresh traffic + error rate as a delta from the pre-remediation baseline.
+        if baseline is not None:
+            req_delta = m.total_requests - baseline.total_requests
+            err_delta = m.error_requests - baseline.error_requests
+            fresh_requests = max(0, req_delta)
+            delta_error_rate = err_delta / req_delta if req_delta > 0 else 0.0
+        else:
+            fresh_requests = m.total_requests
+            delta_error_rate = m.error_rate
+
+        fresh = fresh_requests >= self._min_requests
+        within = delta_error_rate <= self._error_threshold and m.avg_latency_s <= (
+            self._latency_threshold
         )
         recovered = bool(m.reachable and health_ok and fresh and within)
 
         if recovered:
             detail = (
-                f"{service} recovered: reachable, health ok, {m.total_requests} fresh "
-                f"request(s), error_rate={m.error_rate:.2f}, "
+                f"{service} recovered: reachable, health ok, {fresh_requests} fresh "
+                f"request(s), error_rate={delta_error_rate:.2f}, "
                 f"avg_latency={m.avg_latency_s:.2f}s within thresholds"
             )
         elif not m.reachable:
@@ -72,12 +97,13 @@ class RecoveryVerifier:
             detail = f"{service} not recovered: health check failed"
         elif not fresh:
             detail = (
-                f"{service} not verified: insufficient fresh traffic "
-                f"({m.total_requests} < {self._min_requests} requests) — cannot confirm recovery"
+                f"{service} not verified: insufficient FRESH traffic "
+                f"({fresh_requests} < {self._min_requests} new requests since remediation) "
+                f"— cannot confirm recovery"
             )
         else:
             detail = (
-                f"{service} still unhealthy: error_rate={m.error_rate:.2f}, "
+                f"{service} still unhealthy: error_rate={delta_error_rate:.2f}, "
                 f"avg_latency={m.avg_latency_s:.2f}s"
             )
 
@@ -86,8 +112,8 @@ class RecoveryVerifier:
             detail=detail,
             reachable=m.reachable,
             health_ok=health_ok,
-            sample_requests=m.total_requests,
-            post_error_rate=m.error_rate,
+            sample_requests=fresh_requests,
+            post_error_rate=delta_error_rate,
             post_avg_latency_s=m.avg_latency_s,
         )
 
