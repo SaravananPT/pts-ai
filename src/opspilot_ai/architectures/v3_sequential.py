@@ -143,7 +143,12 @@ class V3Sequential(Architecture):
                 f"dependency_failures={m.dependency_failures or '{}'}"
             )
             evidence.append(
-                Evidence(source=f"metrics:{service}", observation=lines[-1], data=m.model_dump())
+                Evidence(
+                    source=f"metrics:{service}",
+                    service=service,
+                    observation=lines[-1],
+                    data=m.model_dump(),
+                )
             )
             if fetch_logs is not None:
                 logs = await fetch_logs(service, 10)
@@ -154,6 +159,7 @@ class V3Sequential(Architecture):
                     evidence.append(
                         Evidence(
                             source=f"logs:{service}",
+                            service=service,
                             observation=block,
                             data={"logs": log_messages(logs)},
                         )

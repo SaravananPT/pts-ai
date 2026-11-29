@@ -176,6 +176,15 @@ repeat every cell N times to report variance (single runs here).
 _All four architectures (V1–V4) + adaptive router are now implemented and
 benchmarked end-to-end against a live Gemini model._
 
+### Stratified fair-comparison subset (`--stratify`)
+
+For the gated live LLM run, use `--suite devops --stratify 2`: it selects a
+deterministic, seeded, class-balanced subset (N per incident class — `2` →
+12 incidents across the 6 classes) and runs the **identical** subset against
+every architecture. This keeps the LLM comparison fair (same incidents, balanced
+across classes) and within the free-tier budget (~210–260 calls; see ADR-0012).
+Deterministic archs (`v1`, `v1_log_rules`) can still run the full 100 for free.
+
 ### Note on `--architecture all` burst runs vs. free-tier rate limits
 
 The authoritative numbers above come from **clean, per-architecture** runs. A

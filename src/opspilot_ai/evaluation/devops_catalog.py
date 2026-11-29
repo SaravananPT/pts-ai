@@ -451,3 +451,25 @@ def build_catalog(count: int = 100, *, seed: int = 2026) -> list[DevOpsCase]:
             )
         )
     return cases
+
+
+def stratified_subset(
+    cases: list[DevOpsCase], per_class: int, *, seed: int = 2026
+) -> list[DevOpsCase]:
+    """Deterministically pick ``per_class`` cases from each incident class.
+
+    Used to prepare ONE identical, class-balanced subset that is then run against
+    *every* architecture — so an LLM comparison is fair (same incidents, balanced
+    across resource-exhaustion/network/saturation/... rather than dominated by
+    whichever class is most frequent). Selection is seeded and the result is
+    id-sorted, so the subset is byte-for-byte identical across architectures and
+    across processes."""
+    by_class: dict[str, list[DevOpsCase]] = {}
+    for c in cases:
+        by_class.setdefault(c.incident_class, []).append(c)
+    subset: list[DevOpsCase] = []
+    for cls in sorted(by_class):
+        group = sorted(by_class[cls], key=lambda c: c.id)
+        random.Random(f"{seed}:{cls}").shuffle(group)
+        subset.extend(group[:per_class])
+    return sorted(subset, key=lambda c: c.id)

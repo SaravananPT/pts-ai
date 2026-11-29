@@ -118,8 +118,10 @@ def run_scenario(scenario_id: str) -> int:
         inject(step["service"], step["fault"])
 
     drive_spec = spec["drive"]
-    print(f"\n-- driving {drive_spec['requests']} requests at "
-          f"{drive_spec['target']}{drive_spec['path']} --")
+    print(
+        f"\n-- driving {drive_spec['requests']} requests at "
+        f"{drive_spec['target']}{drive_spec['path']} --"
+    )
     results = drive(drive_spec["target"], drive_spec["path"], drive_spec["requests"])
     _summarize(results)
 

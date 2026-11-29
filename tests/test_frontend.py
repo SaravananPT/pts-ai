@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from opspilot_ai.evaluation.frontend import render_data_ts
 from opspilot_ai.evaluation.report import BenchmarkReport
 
@@ -15,10 +17,22 @@ _REPORT = _ROOT / "benchmarks" / "report.json"
 
 
 def test_frontend_imports_generated_data() -> None:
-    # data.ts must actually import the generated module (not ignore it).
+    # data.ts must actually import the generated module and use it as the CURRENT
+    # offline-fixture dataset (P11-13).
     text = _DATA_TS.read_text()
     assert "./benchmark.generated" in text
-    assert "measured" in text  # generated rows are merged into `architectures`
+    assert "offlineFixtureRows" in text  # generated rows back the offline-fixture set
+
+
+def test_frontend_keeps_benchmark_datasets_separate() -> None:
+    # P12-6: the incomparable datasets must NOT be merged into one table. The old
+    # merge built a single `architectures` array by id-overriding curated rows with
+    # generated ones — that pattern must be gone, replaced by labeled sets.
+    text = _DATA_TS.read_text()
+    assert "benchmarkSets" in text
+    assert "export const architectures" not in text  # no merged single table
+    for status in ("historical", "current", "pending"):
+        assert status in text
 
 
 def test_generated_file_exists_and_is_auto_generated() -> None:
@@ -28,7 +42,12 @@ def test_generated_file_exists_and_is_auto_generated() -> None:
 
 def test_generated_matches_report() -> None:
     # Published dashboard data must equal regenerating from report.json (no drift).
+    # report.json is gitignored (reproducible via `make bench`), so this check runs
+    # only when one is present; it SKIPS explicitly (never a silent pass) otherwise.
     if not _REPORT.exists():
-        return  # no report checked out; skip the drift check
+        pytest.skip("no benchmarks/report.json checked out; run `make bench ARCH=all SUITE=devops`")
     report = BenchmarkReport.model_validate_json(_REPORT.read_text())
-    assert _GENERATED.read_text() == render_data_ts(report)
+    assert _GENERATED.read_text() == render_data_ts(report), (
+        "frontend/src/benchmark.generated.ts drifted from benchmarks/report.json; "
+        "run `make frontend-data`"
+    )

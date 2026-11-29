@@ -66,6 +66,11 @@ class ScenarioOutcome(BaseModel):
     llm_calls: int
     tokens: int
     cost_usd: float
+    # False when the cell failed before producing a diagnosis, so token/cost/
+    # tool-call counts are UNAVAILABLE (not measured to be zero). Wall-clock
+    # latency is still observable and is recorded. Consumers must render the
+    # unavailable counts as "n/a", never fold a non-measurement into a sum (P12-7).
+    instrumentation_complete: bool = True
 
     @property
     def correct(self) -> bool:
@@ -137,17 +142,25 @@ def error_outcome(
     status: OutcomeStatus,
     *,
     latency_s: float = 0.0,
-    tokens: int = 0,
-    llm_calls: int = 0,
+    tokens: int | None = None,
+    llm_calls: int | None = None,
+    cost_usd: float | None = None,
 ) -> ScenarioOutcome:
     """An outcome for a cell that never produced a scoreable diagnosis (P1-10).
 
     Used for infrastructure and provider failures so they are *recorded and
     classified*, never silently dropped or counted as an incorrect diagnosis.
-    Partial latency/token/call usage up to the failure is retained (P11-12) so it
-    can be reported separately from success accuracy.
+
+    Wall-clock ``latency_s`` is observable even on failure and is always recorded.
+    Token/LLM-call/cost usage up to the failure is only available if the caller
+    can observe it (the architecture re-raised, so it usually cannot); when it
+    cannot, those are marked UNAVAILABLE via ``instrumentation_complete=False``
+    rather than being recorded as a measured zero (P12-7).
     """
     expected = scenario.expected_root_cause
+    # Token usage is the observable partial-work signal; when the caller could not
+    # observe it (the architecture re-raised), the usage is unavailable, not zero.
+    complete = tokens is not None
     return ScenarioOutcome(
         scenario_id=scenario.id,
         incident_class=scenario.incident_class,
@@ -165,7 +178,8 @@ def error_outcome(
         multi_cause_f1=0.0,
         latency_s=latency_s,
         tool_calls=0,
-        llm_calls=llm_calls,
-        tokens=tokens,
-        cost_usd=0.0,
+        llm_calls=llm_calls or 0,
+        tokens=tokens or 0,
+        cost_usd=cost_usd or 0.0,
+        instrumentation_complete=complete,
     )

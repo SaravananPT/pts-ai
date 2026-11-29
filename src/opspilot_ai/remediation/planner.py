@@ -80,7 +80,9 @@ def plan_remediation(
         params={"reason_fault": top.fault_type},
         risk=risk,
         reversible=True,
-        rollback="Restart is idempotent; the service was already failing. "
+        rollback="Restart is effectively idempotent as a first response — the "
+        "service was already failing, so re-applying it does not worsen state. "
+        "This is not a claim that every remediation is idempotent. "
         "If recovery fails, escalate to manual investigation.",
         reason=f"{top.fault_type} identified at {top.service}; restart as safe first response.",
     )
@@ -95,11 +97,14 @@ def evidence_corroborates(top: Hypothesis, evidence: list[Evidence]) -> bool:
     signature (memory/cpu and others)? (P11-4)
 
     Also the router's evidence-sufficiency gate (P11-9): a cheap prediction whose
-    own evidence does not support it is escalated regardless of its confidence."""
-    service = top.service.lower()
+    own evidence does not support it is escalated regardless of its confidence.
+
+    Attribution is by EXACT structured provenance (P12-3): only evidence whose
+    ``attributed_service`` equals ``top.service`` can corroborate it — never a
+    substring match against free-text, which cross-attributes between services
+    whose names overlap or appear in each other's cascade notes."""
     for ev in evidence:
-        ref = f"{ev.source} {ev.observation}".lower()
-        if service not in ref:
+        if ev.attributed_service != top.service:
             continue
         data = ev.data
         # Metric corroboration (reconstruct ServiceMetrics from the evidence data).

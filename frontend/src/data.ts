@@ -1,13 +1,18 @@
-// Measured data from the OpsPilot benchmark (docs/EVALUATION.md),
-// 3-scenario apples-to-apples comparison.
+// Benchmark results are kept in THREE SEPARATE datasets that must never be
+// merged into one table (P12-6): they measure different architectures, on
+// different data, under different conditions, and are NOT comparable.
 //
-// NOTE: `benchmark.generated.ts` is produced from benchmarks/report.json by
-// `make frontend-data` — prefer importing that once a post-Phase-9 report is
-// generated. The LLM accuracy figures below (V2/V3/V4/router) predate the Phase 9
-// answer-leakage fix (P1-9) and are pending re-measurement; latency/cost and V1
-// are unaffected. See the Phase 9 note in docs/EVALUATION.md.
+//   1. historicalLive — pre-Phase-9 run on 3 live-Gemini scenarios. SUPERSEDED:
+//      the LLM rows (V2–V4, router) predate the answer-leakage fix (P1-9) and are
+//      pending re-measurement. Kept for history only.
+//   2. offlineFixture — the CURRENT authoritative run on the 100-case offline
+//      DevOps fixture catalog (deterministic, ground-truth by construction, $0 —
+//      no LLM). Machine-generated from benchmarks/report.json (P11-13) so the
+//      dashboard numbers track the measured report exactly.
+//   3. futureLive — the GATED live-Gemini run over the fixture catalog. Not yet
+//      run (needs budget approval); intentionally empty — no fabricated numbers.
 
-import { benchmark as measured } from "./benchmark.generated";
+import { benchmark as offlineFixtureRows } from "./benchmark.generated";
 
 export interface ArchRow {
   id: string;
@@ -19,11 +24,17 @@ export interface ArchRow {
   router?: boolean;
 }
 
-// Curated rows. The LLM rows (v2/v3/v4/router) predate the Phase 9 leakage fix
-// and are pending re-measurement (see docs/EVALUATION.md). The deterministic
-// rows are authoritatively replaced by the machine-generated `measured` data
-// (P11-13) so the dashboard numbers track benchmarks/report.json exactly.
-const curated: ArchRow[] = [
+export type BenchmarkStatus = "historical" | "current" | "pending";
+
+export interface BenchmarkSet {
+  id: string;
+  title: string;
+  caption: string;
+  status: BenchmarkStatus;
+  rows: ArchRow[];
+}
+
+const historicalLive: ArchRow[] = [
   { id: "v1", name: "V1 · Deterministic", sub: "no LLM · graph-walk RCA", accuracy: 67, latencyMs: 66, cost: 0 },
   { id: "v2", name: "V2 · Single agent", sub: "LangChain · tool loop", accuracy: 100, latencyMs: 3462, cost: 0.0051 },
   { id: "v3", name: "V3 · Sequential", sub: "fixed specialist pipeline", accuracy: 100, latencyMs: 2375, cost: 0.0025 },
@@ -31,11 +42,32 @@ const curated: ArchRow[] = [
   { id: "router", name: "Adaptive router", sub: "V1 → escalate when unsure", accuracy: 100, latencyMs: 1225, cost: 0.0016, router: true },
 ];
 
-// Generated (real, measured) rows override curated ones by id; any new generated
-// architectures are appended. This is the single source the dashboard renders.
-const _byId = new Map<string, ArchRow>(curated.map((r) => [r.id, r]));
-for (const r of measured) _byId.set(r.id, r);
-export const architectures: ArchRow[] = Array.from(_byId.values());
+export const benchmarkSets: BenchmarkSet[] = [
+  {
+    id: "offline-fixture",
+    title: "Current benchmark — offline DevOps fixtures",
+    caption:
+      "100 realistic DevOps incident fixtures (deterministic, ground-truth by construction, $0 — no LLM yet). Generated from benchmarks/report.json; offline latency is sub-millisecond. V1+ aces the catalog because its ground truth is a log signature a rule engine can match — which is exactly why LLM value needs the live run below.",
+    status: "current",
+    rows: offlineFixtureRows,
+  },
+  {
+    id: "historical-live",
+    title: "Historical benchmark — 3 live-Gemini scenarios (superseded)",
+    caption:
+      "Pre-Phase-9 run on 3 hand-authored scenarios. The LLM rows (V2–V4, router) predate the answer-leakage fix and are pending re-measurement. Kept for history and NOT comparable to the offline set above — different data, different metric, different conditions.",
+    status: "historical",
+    rows: historicalLive,
+  },
+  {
+    id: "future-live",
+    title: "Planned benchmark — live Gemini over the fixture catalog",
+    caption:
+      "A stratified live-LLM run (V1, V1+, V2, V3, V4, both routers on the SAME subset) is gated on approval of the Gemini free-tier budget and has not been run. Numbers are withheld rather than fabricated.",
+    status: "pending",
+    rows: [],
+  },
+];
 
 export interface ArchCard {
   tag: string;
@@ -91,7 +123,7 @@ export interface Finding {
 
 export const findings: Finding[] = [
   { title: "V1 breaks on soft degradation", body: "When a service is slow but under the timeout there's no failure trail — V1 blamed the entry service. That's where LLM reasoning earns its cost.", tone: "warn" },
-  { title: "More agents ≠ better", body: "V4 (parallel + critic) was the most expensive and added zero accuracy on these incidents. Complexity must be earned, not assumed.", tone: "warn" },
+  { title: "More agents ≠ better", body: "V4 (parallel + critic) was the slowest and added zero accuracy on these incidents — and cost no less than the single-agent V2. Complexity must be earned, not assumed.", tone: "warn" },
   { title: "Provider-independent", body: "LiteLLM behind one abstraction; swapping model/provider is a one-line config change — proven when a model id 404'd.", tone: "good" },
   { title: "Safe by construction", body: "The LLM only proposes. A deterministic allow-list authorizes, a human approves — injected/hallucinated actions never execute.", tone: "good" },
 ];

@@ -99,6 +99,29 @@ def test_known_architectures_accepted(arch: str) -> None:
     assert resp.status_code == 200
 
 
+def test_app_reuses_one_shared_invoker_across_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    # P12-4: the default builder must hand every request the SAME LLMInvoker (and
+    # thus one process-wide rate limiter), not a fresh one per request.
+    captured: list[object] = []
+
+    def fake_build(
+        name: str, *, llm_settings: object = None, shared_invoker: object = None
+    ) -> object:
+        captured.append(shared_invoker)
+        return _StubArch()
+
+    monkeypatch.setattr("opspilot_ai.api.app.build_architecture", fake_build)
+    app = create_app(Settings(_env_file=None))  # type: ignore[call-arg]  # real default builder
+    client = TestClient(app)
+    for _ in range(3):
+        client.post(
+            "/diagnose", json={"incident_id": "i", "description": "d", "architecture": "v2"}
+        )
+    assert len(captured) == 3
+    assert captured[0] is not None
+    assert all(c is captured[0] for c in captured)
+
+
 def test_resolve_is_dry_run_with_authorized_plan() -> None:
     resp = _client().post("/resolve", json={"incident_id": "i", "description": "d"})
     body = resp.json()

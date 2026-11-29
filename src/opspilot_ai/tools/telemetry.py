@@ -51,6 +51,12 @@ class ServiceMetrics(BaseModel):
     total_requests: int = 0
     error_requests: int = 0
     avg_latency_s: float = 0.0
+    # Cumulative Prometheus latency histogram components (business traffic). Kept
+    # alongside the pre-computed average so a consumer can measure *fresh*
+    # post-remediation latency as a delta between two snapshots (P12-1) — the
+    # cumulative average cannot, since it is dominated by pre-incident history.
+    latency_sum_s: float = 0.0
+    latency_count: float = 0.0
     # downstream dependency -> {outcome -> count} for non-ok outcomes.
     # Outcome matters: a 'timeout' to a dependency implies latency *there*,
     # a '5xx' implies an error there — even when that dependency's own request
@@ -134,5 +140,7 @@ class TelemetryTool:
             total_requests=total,
             error_requests=errors,
             avg_latency_s=avg_latency,
+            latency_sum_s=latency_sum,
+            latency_count=latency_count,
             dependency_failures={d: o for d, o in dep_failures.items() if o},
         )

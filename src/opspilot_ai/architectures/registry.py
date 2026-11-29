@@ -73,6 +73,7 @@ def build_architecture(
         from opspilot_ai.architectures.v3_sequential import V3Sequential
 
         return V3Sequential(chat_model(), telemetry, topology, invoker=invoker())
+
     def build_v4() -> Architecture:
         from langgraph.checkpoint.memory import InMemorySaver
 

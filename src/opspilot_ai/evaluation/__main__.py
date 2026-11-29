@@ -13,7 +13,12 @@ import time
 from uuid import uuid4
 
 from opspilot_ai.architectures.registry import build_architecture
-from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry, build_catalog
+from opspilot_ai.evaluation.devops_catalog import (
+    DevOpsCase,
+    FixtureTelemetry,
+    build_catalog,
+    stratified_subset,
+)
 from opspilot_ai.evaluation.harness import SimHarness
 from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
@@ -50,6 +55,7 @@ async def run_devops(
     count: int,
     seed: int,
     shared_invoker: object | None = None,
+    cases: list[DevOpsCase] | None = None,
 ) -> list[ScenarioOutcome]:
     """Offline evaluation over the realistic DevOps incident catalog (no Docker).
 
@@ -57,8 +63,10 @@ async def run_devops(
     architecture runs unchanged. V1 (deterministic, no LLM) runs all cases for
     free; V2/V3/V4 make LLM calls (approval-gated for live providers). A single
     shared_invoker is reused across every case so rate limiting is process-wide
-    (P11-11)."""
-    cases = build_catalog(count, seed=seed)
+    (P11-11). ``cases`` lets the caller pass ONE pre-built (e.g. stratified) set so
+    every architecture is scored on the identical incidents."""
+    if cases is None:
+        cases = build_catalog(count, seed=seed)
     print(f"suite='devops' ({len(cases)} offline cases)")
     outcomes: list[ScenarioOutcome] = []
     run_id = uuid4().hex[:8]
@@ -134,11 +142,21 @@ async def run(
                 description=scenario.symptom_description(),
                 affected_services=[scenario.drive.target],
             )
+            t0 = time.perf_counter()
             try:
                 diagnosis = await arch.investigate(incident)
             except Exception as exc:  # a provider failure is not a wrong answer
+                # Wall-clock latency IS observable on failure; token/cost are not
+                # (the architecture re-raised) and are marked unavailable (P12-7).
                 print(f"  ! cell failed ({type(exc).__name__}); recording as provider_error")
-                outcomes.append(error_outcome(scenario, architecture, OutcomeStatus.PROVIDER_ERROR))
+                outcomes.append(
+                    error_outcome(
+                        scenario,
+                        architecture,
+                        OutcomeStatus.PROVIDER_ERROR,
+                        latency_s=time.perf_counter() - t0,
+                    )
+                )
                 continue
             finally:
                 harness.clear_faults()
@@ -189,8 +207,17 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
     print(f"  completion rate          : {a}/{n} ({a / n:.0%})")
     if failed:
         fl = sum(o.latency_s for o in failed) / len(failed) * 1000
-        ft = sum(o.tokens for o in failed)
-        print(f"  failed-call mean latency : {fl:.0f} ms | partial tokens: {ft}")
+        # Only sum token/cost from failed cells whose instrumentation is complete;
+        # for the rest the usage is unavailable (n/a), not a measured zero (P12-7).
+        measured = [o for o in failed if o.instrumentation_complete]
+        if measured:
+            ft = sum(o.tokens for o in measured)
+            tok = f"{ft}" + (
+                f" (+{len(failed) - len(measured)} n/a)" if len(measured) < len(failed) else ""
+            )
+        else:
+            tok = "n/a (usage unavailable after failure)"
+        print(f"  failed-call mean latency : {fl:.0f} ms | partial tokens: {tok}")
     # Per-class accuracy — a win on hard classes must not be averaged away.
     per_class: dict[str, list[int]] = {}
     for o in attempted:
@@ -220,6 +247,13 @@ def main() -> int:
     )
     parser.add_argument("--count", type=int, default=100, help="devops catalog size")
     parser.add_argument("--seed", type=int, default=2026, help="devops catalog seed")
+    parser.add_argument(
+        "--stratify",
+        type=int,
+        default=0,
+        help="devops only: run a class-balanced subset of N cases per incident class "
+        "(the SAME subset for every architecture); 0 = full catalog",
+    )
     args = parser.parse_args()
 
     from pathlib import Path
@@ -239,12 +273,25 @@ def main() -> int:
     # every architecture and every cell — not recreated per build.
     shared_invoker = LLMInvoker.from_settings(get_settings().llm)
 
+    # Prepare ONE identical (optionally stratified) devops case set up front so
+    # every architecture is scored on exactly the same incidents.
+    devops_cases: list[DevOpsCase] | None = None
+    if args.suite == "devops":
+        devops_cases = build_catalog(args.count, seed=args.seed)
+        if args.stratify > 0:
+            devops_cases = stratified_subset(devops_cases, args.stratify, seed=args.seed)
+            classes = sorted({c.incident_class for c in devops_cases})
+            print(
+                f"stratified subset: {args.stratify}/class x {len(classes)} classes "
+                f"= {len(devops_cases)} cases (identical for every architecture)"
+            )
+
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
     for name in names:
         if args.suite == "devops":
             outcomes = asyncio.run(
-                run_devops(name, args.repeats, args.count, args.seed, shared_invoker)
+                run_devops(name, args.repeats, args.count, args.seed, shared_invoker, devops_cases)
             )
         else:
             outcomes = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))

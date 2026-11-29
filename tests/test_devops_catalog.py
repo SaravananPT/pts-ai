@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from opspilot_ai.architectures.registry import build_architecture
-from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry, build_catalog
+from opspilot_ai.evaluation.devops_catalog import (
+    FixtureTelemetry,
+    build_catalog,
+    stratified_subset,
+)
 from opspilot_ai.evaluation.runner import score_diagnosis
 from opspilot_ai.schemas.incident import Incident
 
@@ -17,11 +21,34 @@ def test_catalog_is_reproducible_and_sized() -> None:
     assert len({c.id for c in a}) == 100
 
 
+def test_stratified_subset_is_balanced_and_identical_across_calls() -> None:
+    # The live-run subset must be class-balanced and byte-for-byte identical every
+    # time it is built, so every architecture is scored on the SAME incidents.
+    catalog = build_catalog(100, seed=2026)
+    a = stratified_subset(catalog, 2, seed=2026)
+    b = stratified_subset(catalog, 2, seed=2026)
+    assert [c.id for c in a] == [c.id for c in b]  # deterministic
+    classes = {c.incident_class for c in catalog}
+    counts = {cls: sum(1 for c in a if c.incident_class == cls) for cls in classes}
+    assert all(n == 2 for n in counts.values())  # exactly 2 per class
+    assert len(a) == 2 * len(classes)
+    # The 12-incident live plan = 2 per class across the 6 incident classes.
+    assert len(a) == 12
+
+
 def test_catalog_covers_real_devops_categories() -> None:
     cats = {c.category for c in build_catalog(100)}
     # A spread of real failure modes, not relabeled sim faults.
-    expected = {"oom-kill", "cert-expiry", "disk-full", "dns-failure", "rate-limit",
-                "conn-pool-exhaustion", "deploy-regression", "dependency-outage"}
+    expected = {
+        "oom-kill",
+        "cert-expiry",
+        "disk-full",
+        "dns-failure",
+        "rate-limit",
+        "conn-pool-exhaustion",
+        "deploy-regression",
+        "dependency-outage",
+    }
     assert expected <= cats
     assert len(cats) >= 15
 

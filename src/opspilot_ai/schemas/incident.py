@@ -63,6 +63,30 @@ class Evidence(BaseModel):
     observation: str
     # Free-form structured detail (parsed metrics, matched log lines, ...).
     data: dict[str, object] = Field(default_factory=dict)
+    # Exact structured provenance (P12-3): which service this evidence is ABOUT,
+    # set at collection time. Corroboration matches on this, never on substring
+    # containment of the service name in free text (where 'order' matches
+    # 'order-service' AND 'reorder-service', and a cascade note about a downstream
+    # wrongly attributes to it).
+    service: str | None = None
+
+    @property
+    def attributed_service(self) -> str | None:
+        """The service this evidence is exactly about, resolved from structured
+        fields only: the explicit ``service``, else ``data['service']``, else the
+        trailing segment of a ``kind:service`` / ``recollect:kind:service`` source.
+        Returns ``None`` for non-service-scoped evidence (e.g. router notes)."""
+        if self.service:
+            return self.service
+        data_service = self.data.get("service")
+        if isinstance(data_service, str) and data_service:
+            return data_service
+        # Structured source convention: 'metrics:<svc>', 'logs:<svc>',
+        # 'recollect:metrics:<svc>'. Only the known kinds carry a service tail.
+        parts = self.source.split(":")
+        if len(parts) >= 2 and parts[0] in ("metrics", "logs", "recollect"):
+            return parts[-1]
+        return None
 
 
 class Hypothesis(BaseModel):

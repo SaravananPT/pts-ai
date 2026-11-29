@@ -8,7 +8,14 @@ successful restart and never inferred from the mere absence of bad metrics
 * it passes a **health check** (when the telemetry source exposes one);
 * it has served a **minimum of fresh post-remediation requests** — zero traffic
   yields ``error_rate``/``latency`` of 0.0, which must *not* read as healthy;
-* its error rate and latency are within thresholds.
+* its error rate and **fresh** latency are within thresholds.
+
+Fresh error rate and latency are measured as a **delta** from a pre-remediation
+baseline, and the verifier is **counter-reset-aware** (P12-1): the safe
+remediation is a container restart, which zeroes the cumulative Prometheus
+counters — so when the current counter is below the baseline, the post-restart
+counters themselves are the fresh window, not a negative delta. Latency with no
+fresh completed request is reported as *unmeasured* (``None``), never 0.0.
 
 Evaluation happens within a **bounded window**: the verifier may poll until the
 service recovers or the window elapses, then reports the final result.
@@ -63,33 +70,26 @@ class RecoveryVerifier:
                 return result
             await asyncio.sleep(min(self._poll_interval_s, remaining))
 
-    async def _check(
-        self, service: str, baseline: ServiceMetrics | None
-    ) -> VerificationResult:
+    async def _check(self, service: str, baseline: ServiceMetrics | None) -> VerificationResult:
         m = await self._telemetry.fetch_metrics(service)
         health_ok = await self._health_ok(service)
 
-        # Fresh traffic + error rate as a delta from the pre-remediation baseline.
-        if baseline is not None:
-            req_delta = m.total_requests - baseline.total_requests
-            err_delta = m.error_requests - baseline.error_requests
-            fresh_requests = max(0, req_delta)
-            delta_error_rate = err_delta / req_delta if req_delta > 0 else 0.0
-        else:
-            fresh_requests = m.total_requests
-            delta_error_rate = m.error_rate
+        fresh_requests, delta_error_rate, fresh_latency_s = self._fresh_window(m, baseline)
 
         fresh = fresh_requests >= self._min_requests
-        within = delta_error_rate <= self._error_threshold and m.avg_latency_s <= (
-            self._latency_threshold
-        )
+        # When no fresh request completed, latency is *unmeasured* (None), not 0.0;
+        # it then cannot satisfy the threshold on its own — recovery hinges on
+        # fresh traffic existing first.
+        latency_ok = fresh_latency_s is not None and fresh_latency_s <= self._latency_threshold
+        within = delta_error_rate <= self._error_threshold and latency_ok
         recovered = bool(m.reachable and health_ok and fresh and within)
+        reported_latency = fresh_latency_s if fresh_latency_s is not None else m.avg_latency_s
 
         if recovered:
             detail = (
                 f"{service} recovered: reachable, health ok, {fresh_requests} fresh "
                 f"request(s), error_rate={delta_error_rate:.2f}, "
-                f"avg_latency={m.avg_latency_s:.2f}s within thresholds"
+                f"fresh_latency={reported_latency:.2f}s within thresholds"
             )
         elif not m.reachable:
             detail = f"{service} not recovered: unreachable"
@@ -104,7 +104,7 @@ class RecoveryVerifier:
         else:
             detail = (
                 f"{service} still unhealthy: error_rate={delta_error_rate:.2f}, "
-                f"avg_latency={m.avg_latency_s:.2f}s"
+                f"fresh_latency={reported_latency:.2f}s"
             )
 
         return VerificationResult(
@@ -114,8 +114,56 @@ class RecoveryVerifier:
             health_ok=health_ok,
             sample_requests=fresh_requests,
             post_error_rate=delta_error_rate,
-            post_avg_latency_s=m.avg_latency_s,
+            post_avg_latency_s=reported_latency,
         )
+
+    def _fresh_window(
+        self, m: ServiceMetrics, baseline: ServiceMetrics | None
+    ) -> tuple[int, float, float | None]:
+        """Measure fresh post-remediation traffic, error rate and latency (P12-1).
+
+        Returns ``(fresh_requests, error_rate, fresh_latency_s)`` where
+        ``fresh_latency_s`` is ``None`` when no fresh request completed (so the
+        latency is *unmeasured*, never silently 0.0).
+
+        Reset-aware: our safe remediation is a container **restart**, which zeroes
+        the cumulative Prometheus counters. When the current counter is *below* the
+        baseline a reset happened, so the post-restart counters themselves ARE the
+        fresh window (do not subtract the pre-restart baseline, which would yield a
+        negative delta and wrongly read as "no fresh traffic")."""
+        latency: float | None
+        if baseline is None:
+            latency = m.avg_latency_s if m.total_requests else None
+            return m.total_requests, m.error_rate, latency
+
+        counters_reset = m.total_requests < baseline.total_requests
+        if counters_reset:
+            # A restart zeroed the counters; the post-restart counters ARE fresh, so
+            # the current cumulative average is itself the fresh-traffic latency.
+            fresh_requests = m.total_requests
+            error_rate = m.error_rate
+            count = m.latency_count
+            if count > 0:
+                latency = m.latency_sum_s / count
+            else:
+                latency = m.avg_latency_s if fresh_requests else None
+            return fresh_requests, error_rate, latency
+
+        req_delta = m.total_requests - baseline.total_requests
+        err_delta = m.error_requests - baseline.error_requests
+        fresh_requests = max(0, req_delta)
+        error_rate = err_delta / req_delta if req_delta > 0 else 0.0
+        count_delta = m.latency_count - baseline.latency_count
+        sum_delta = m.latency_sum_s - baseline.latency_sum_s
+        if count_delta > 0:
+            latency = sum_delta / count_delta
+        elif fresh_requests > 0:
+            # Histogram not exposed by this telemetry source; fall back to the
+            # reported average, which is the only latency signal available.
+            latency = m.avg_latency_s
+        else:
+            latency = None
+        return fresh_requests, error_rate, latency
 
     async def _health_ok(self, service: str) -> bool:
         """Call the telemetry source's health check if it has one.

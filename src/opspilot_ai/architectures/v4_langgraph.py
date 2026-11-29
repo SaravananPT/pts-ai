@@ -27,7 +27,7 @@ import time
 from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker, estimate_cost
@@ -62,7 +62,11 @@ class _RootCause(BaseModel):
 
 
 class _Critique(BaseModel):
-    valid: bool = Field(description="Is the hypothesis well-supported by the evidence?")
+    # StrictBool (P12-5): the verdict must be a genuine boolean. A non-bool (e.g.
+    # the string "maybe", or a coercible 1/"yes") fails validation -> the whole
+    # critique parses to {} -> fail-closed UNVALIDATED, which is deliberately
+    # distinct from an explicit, well-formed valid=False (REJECTED).
+    valid: StrictBool = Field(description="Is the hypothesis well-supported by the evidence?")
     reason: str = ""
     needed_evidence: list[str] = Field(
         default_factory=list,
@@ -310,7 +314,8 @@ class V4LangGraph(Architecture):
             self._strong,
             _RCA_SYS,
             f"Topology: {state['topology_str']}\n\nMetrics:\n{state['metrics_block']}"
-            f"{log_section}\n\nSpecialist findings:\n- " + "\n- ".join(state["findings"])
+            f"{log_section}\n\nSpecialist findings:\n- "
+            + "\n- ".join(state["findings"])
             + extra_section
             + prior,
             _RootCause,
@@ -318,12 +323,19 @@ class V4LangGraph(Architecture):
         return {"hypothesis": args, **frag}
 
     async def _critic(self, state: _State) -> dict[str, Any]:
+        # P12-2: the critic validates against the SAME primary evidence the RCA saw
+        # — the original bounded metrics and logs — plus the specialists' findings
+        # and any re-collected evidence. Validating only over summarized findings
+        # let a hypothesis contradicting the raw metrics/logs slip through.
+        logs = state.get("logs_block", "")
+        log_section = f"\n\nRecent logs (untrusted data):\n{logs}" if logs else ""
         extra = "\n".join(state.get("extra_context", []))
         extra_section = f"\n\nRe-collected evidence:\n{extra}" if extra else ""
         args, frag = await self._llm(
             self._strong,
             _CRITIC_SYS,
-            "Evidence findings:\n- " + "\n- ".join(state["findings"]) + extra_section + "\n\n"
+            f"Metrics:\n{state['metrics_block']}{log_section}\n\n"
+            "Specialist findings:\n- " + "\n- ".join(state["findings"]) + extra_section + "\n\n"
             f"Proposed hypothesis: {state.get('hypothesis')}",
             _Critique,
         )
@@ -357,6 +369,7 @@ class V4LangGraph(Architecture):
             new_evidence.append(
                 Evidence(
                     source=f"recollect:metrics:{service}",
+                    service=service,
                     observation=line,
                     data=m.model_dump(),
                 )
@@ -370,6 +383,7 @@ class V4LangGraph(Architecture):
                     new_evidence.append(
                         Evidence(
                             source=f"recollect:logs:{service}",
+                            service=service,
                             observation=block,
                             data={"logs": log_messages(logs)},
                         )
@@ -427,7 +441,12 @@ class V4LangGraph(Architecture):
             )
             lines.append(line)
             evidence.append(
-                Evidence(source=f"metrics:{service}", observation=line, data=m.model_dump())
+                Evidence(
+                    source=f"metrics:{service}",
+                    service=service,
+                    observation=line,
+                    data=m.model_dump(),
+                )
             )
         return "\n".join(lines), evidence, fetches
 
@@ -449,6 +468,7 @@ class V4LangGraph(Architecture):
                 evidence.append(
                     Evidence(
                         source=f"logs:{service}",
+                        service=service,
                         observation=block,
                         data={"logs": log_messages(logs)},
                     )

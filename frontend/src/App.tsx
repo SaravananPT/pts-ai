@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  architectures,
+  benchmarkSets,
   archCards,
   pipeline,
   scenarios,
@@ -9,6 +9,7 @@ import {
   faults,
   tech,
 } from "./data";
+import type { BenchmarkSet } from "./data";
 
 const C = {
   bg: "var(--bg)",
@@ -22,9 +23,6 @@ const C = {
   warn: "var(--warn)",
   crit: "var(--crit)",
 };
-
-const latencyMax = Math.max(...architectures.map((a) => a.latencyMs));
-const costMax = Math.max(...architectures.map((a) => a.cost));
 
 function Bar({ pct, color }: { pct: number; color: string }) {
   return (
@@ -74,6 +72,110 @@ function Section({
       {!note && <div className="mb-5" />}
       {children}
     </section>
+  );
+}
+
+function StatusChip({ status }: { status: BenchmarkSet["status"] }) {
+  const meta = {
+    current: { label: "current", color: C.good },
+    historical: { label: "historical · superseded", color: C.warn },
+    pending: { label: "pending · not run", color: C.muted },
+  }[status];
+  return (
+    <span
+      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase tracking-wider"
+      style={{ color: meta.color, borderColor: meta.color }}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
+function BenchmarkTable({ set }: { set: BenchmarkSet }) {
+  // Scale bars WITHIN this set only — never across sets, which are not comparable.
+  const latencyMax = set.rows.length ? Math.max(...set.rows.map((a) => a.latencyMs), 1) : 1;
+  const costMax = set.rows.length ? Math.max(...set.rows.map((a) => a.cost), 0) : 0;
+  const dim = set.status !== "current";
+  return (
+    <div className="mb-6" style={{ opacity: dim ? 0.78 : 1 }}>
+      <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+        <h3 className="text-[15px] font-semibold">{set.title}</h3>
+        <StatusChip status={set.status} />
+      </div>
+      <p className="text-[12.5px] mb-3 max-w-[72ch]" style={{ color: C.muted }}>
+        {set.caption}
+      </p>
+      {set.rows.length === 0 ? (
+        <div
+          className="rounded-[10px] border border-dashed px-4 py-6 text-[13px]"
+          style={{ background: C.surface, borderColor: C.border, color: C.muted }}
+        >
+          No results yet — this run is gated on approval and no numbers are shown until it is
+          measured.
+        </div>
+      ) : (
+        <div
+          className="overflow-x-auto rounded-[10px] border"
+          style={{ background: C.surface, borderColor: C.border }}
+        >
+          <table className="w-full border-collapse min-w-[640px]">
+            <thead>
+              <tr>
+                {["Architecture", "Accuracy", "Mean latency", "Cost"].map((h) => (
+                  <th
+                    key={h}
+                    className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
+                    style={{ color: C.muted, borderColor: C.border }}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {set.rows.map((a) => (
+                <tr
+                  key={a.id}
+                  style={{
+                    background: a.router
+                      ? "color-mix(in srgb, var(--accent) 8%, transparent)"
+                      : "transparent",
+                  }}
+                >
+                  <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                    <div className="font-semibold text-[13.5px]">
+                      {a.router ? "★ " : ""}
+                      {a.name}
+                    </div>
+                    <div className="mono text-[11.5px]" style={{ color: C.muted }}>
+                      {a.sub}
+                    </div>
+                  </td>
+                  <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                    <div className="flex items-center gap-2.5">
+                      <Pill value={`${a.accuracy}%`} tone={a.accuracy === 100 ? "good" : "warn"} />
+                      <Bar pct={a.accuracy} color={a.accuracy === 100 ? C.good : C.warn} />
+                    </div>
+                  </td>
+                  <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                    <div className="flex items-center gap-2.5">
+                      <span className="mono text-[13px] min-w-[64px]">{a.latencyMs} ms</span>
+                      <Bar pct={(a.latencyMs / latencyMax) * 100} color={C.accent} />
+                    </div>
+                  </td>
+                  <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
+                    <div className="flex items-center gap-2.5">
+                      <span className="mono text-[13px] min-w-[64px]">${a.cost.toFixed(4)}</span>
+                      <Bar pct={costMax ? (a.cost / costMax) * 100 : 0} color={C.accent} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -182,74 +284,15 @@ export default function App() {
           </div>
         </section>
 
-        {/* benchmark */}
+        {/* benchmark — three separate datasets, never merged (incomparable) */}
         <Section
           id="bench"
           title="Architecture benchmark"
-          note="3 scenarios (simple → hard), live Gemini. Latency = mean diagnose time; cost = total (theoretical list price; free-tier actual = $0)."
+          note="Three separate result sets — current offline fixtures, a superseded historical live run, and the planned live run. They measure different things and are deliberately NOT merged into one table."
         >
-          <div
-            className="overflow-x-auto rounded-[10px] border"
-            style={{ background: C.surface, borderColor: C.border }}
-          >
-            <table className="w-full border-collapse min-w-[640px]">
-              <thead>
-                <tr>
-                  {["Architecture", "Accuracy", "Mean latency", "Cost"].map((h) => (
-                    <th
-                      key={h}
-                      className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
-                      style={{ color: C.muted, borderColor: C.border }}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {architectures.map((a) => (
-                  <tr
-                    key={a.id}
-                    style={{
-                      background: a.router
-                        ? "color-mix(in srgb, var(--accent) 8%, transparent)"
-                        : "transparent",
-                    }}
-                  >
-                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
-                      <div className="font-semibold text-[13.5px]">
-                        {a.router ? "★ " : ""}
-                        {a.name}
-                      </div>
-                      <div className="mono text-[11.5px]" style={{ color: C.muted }}>
-                        {a.sub}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
-                      <div className="flex items-center gap-2.5">
-                        <Pill value={`${a.accuracy}%`} tone={a.accuracy === 100 ? "good" : "warn"} />
-                        <Bar pct={a.accuracy} color={a.accuracy === 100 ? C.good : C.warn} />
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
-                      <div className="flex items-center gap-2.5">
-                        <span className="mono text-[13px] min-w-[64px]">{a.latencyMs} ms</span>
-                        <Bar pct={(a.latencyMs / latencyMax) * 100} color={C.accent} />
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-3 border-b" style={{ borderColor: C.border }}>
-                      <div className="flex items-center gap-2.5">
-                        <span className="mono text-[13px] min-w-[64px]">
-                          ${a.cost.toFixed(4)}
-                        </span>
-                        <Bar pct={costMax ? (a.cost / costMax) * 100 : 0} color={C.accent} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {benchmarkSets.map((set) => (
+            <BenchmarkTable key={set.id} set={set} />
+          ))}
         </Section>
 
         {/* architectures */}

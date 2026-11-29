@@ -59,9 +59,7 @@ class _FakeDetector:
 
 class _FakeTelemetry:
     async def fetch_metrics(self, _service: str) -> ServiceMetrics:
-        return ServiceMetrics(
-            service="payment-service", total_requests=5, avg_latency_s=0.05
-        )
+        return ServiceMetrics(service="payment-service", total_requests=5, avg_latency_s=0.05)
 
 
 async def test_pipeline_surfaces_runbook() -> None:

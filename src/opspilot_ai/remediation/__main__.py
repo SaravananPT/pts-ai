@@ -72,9 +72,7 @@ async def run(scenario_id: str, auto: bool) -> int:
         detector=V1Deterministic(telemetry, topology),
         authorizer=ActionAuthorizer({"restart_service"}, topology.names()),
         executor=DockerRestartExecutor(frozenset(topology.names())),
-        verifier=RecoveryVerifier(
-            telemetry, min_requests=1, window_s=15.0, poll_interval_s=2.0
-        ),
+        verifier=RecoveryVerifier(telemetry, min_requests=1, window_s=15.0, poll_interval_s=2.0),
         approval=approval,
         settle=settle,
         memory=IncidentMemory(),

@@ -41,7 +41,11 @@ class ArchitectureSummary(BaseModel):
     # Failure/throughput metrics reported SEPARATELY from success accuracy (P11-12).
     completion_rate: float = 0.0  # attempted / runs
     failed_mean_latency_ms: float = 0.0  # mean latency of failed cells (partial work)
-    failed_partial_tokens: int = 0  # tokens consumed by cells that then failed
+    # Tokens from failed cells whose instrumentation was COMPLETE; cells whose
+    # usage was unavailable after the exception are counted separately, never
+    # folded in as a measured zero (P12-7).
+    failed_partial_tokens: int = 0
+    failed_tokens_unavailable: int = 0  # failed cells with no observable token usage
     # Confidence calibration (P11-9): attempts that were WRONG yet highly confident.
     confidently_incorrect: int = 0
     # How many cells fell into each OutcomeStatus (P1-10) — failures are visible,
@@ -126,7 +130,8 @@ def aggregate(
         mean_llm_calls=mean(o.llm_calls for o in attempted) if a else 0.0,
         completion_rate=frac(a, n),
         failed_mean_latency_ms=mean(failed_latencies) if failed_latencies else 0.0,
-        failed_partial_tokens=sum(o.tokens for o in failed),
+        failed_partial_tokens=sum(o.tokens for o in failed if o.instrumentation_complete),
+        failed_tokens_unavailable=sum(1 for o in failed if not o.instrumentation_complete),
         confidently_incorrect=sum(
             1 for o in attempted if not o.correct and o.predicted_confidence >= 0.7
         ),

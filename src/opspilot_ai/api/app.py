@@ -53,8 +53,22 @@ def create_app(
     configure_observability(settings)
     logger = get_logger("api")
 
+    # One shared LLMInvoker (and its client-side RateLimiter) for the whole app,
+    # reused across every concurrent request (P12-4). Building a fresh invoker per
+    # request would give each its own rate limiter, so concurrent requests could
+    # collectively blow the provider's free-tier RPM. Built lazily on first LLM
+    # use so a V1-only / stubbed deployment never imports LangChain.
+    shared_state: dict[str, object] = {}
+
+    def shared_invoker() -> object:
+        if "invoker" not in shared_state:
+            from opspilot_ai.architectures.langchain_model import LLMInvoker
+
+            shared_state["invoker"] = LLMInvoker.from_settings(settings.llm)
+        return shared_state["invoker"]
+
     def default_builder(name: str) -> Architecture:
-        return build_architecture(name, llm_settings=settings.llm)
+        return build_architecture(name, llm_settings=settings.llm, shared_invoker=shared_invoker())
 
     builder = architecture_builder or default_builder
     topology = default_topology()

@@ -58,6 +58,7 @@ class V1Deterministic(Architecture):
             evidence.append(
                 Evidence(
                     source=f"metrics:{service}",
+                    service=service,
                     observation=(
                         f"{service}: error_rate={m.error_rate:.2f}, "
                         f"avg_latency={m.avg_latency_s:.2f}s, "

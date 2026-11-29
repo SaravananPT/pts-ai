@@ -25,15 +25,27 @@ class FakeTelemetry:
         return self._metrics[service]
 
 
+_UNSET = object()
+
+
 class RoutingFakeModel:
     """Returns a structured result keyed by which agent's system prompt it sees."""
 
     model = "fake/model"
 
-    def __init__(self, reject_critiques: int = 0, *, drop_critic: bool = False) -> None:
+    def __init__(
+        self,
+        reject_critiques: int = 0,
+        *,
+        drop_critic: bool = False,
+        critic_valid_value: Any = _UNSET,
+    ) -> None:
         self._critic_calls = 0
         self._reject = reject_critiques
         self._drop_critic = drop_critic  # emit no tool call for the critic (malformed)
+        # When set, the critic emits this exact (possibly non-bool) `valid` value —
+        # used to exercise strict-boolean validation (P12-5).
+        self._critic_valid_value = critic_valid_value
         self.seen: list[str] = []
         self.prompts: dict[str, str] = {}  # node -> last user prompt seen
 
@@ -66,7 +78,10 @@ class RoutingFakeModel:
         elif "critic" in sys:  # checked before 'root-cause' (critic prompt mentions both)
             self._critic_calls += 1
             valid = self._critic_calls > self._reject
-            args = {"valid": valid, "reason": "grounded" if valid else "insufficient evidence"}
+            raw_valid = (
+                self._critic_valid_value if self._critic_valid_value is not _UNSET else valid
+            )
+            args = {"valid": raw_valid, "reason": "grounded" if valid else "insufficient evidence"}
         elif "root-cause" in sys:
             args = {
                 "root_cause_service": "payment-service",
@@ -183,7 +198,9 @@ async def test_v4_resumes_from_sqlite_checkpoint(tmp_path: Any) -> None:
 
     async with sqlite_checkpointer(db) as saver:
         v4 = V4LangGraph(
-            RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(),
+            RoutingFakeModel(),
+            FakeTelemetry(_slow_metrics()),
+            default_topology(),
             checkpointer=saver,
         )
         diag = await v4.investigate(incident)
@@ -192,7 +209,9 @@ async def test_v4_resumes_from_sqlite_checkpoint(tmp_path: Any) -> None:
     # Fresh process: a new saver on the SAME file must see the persisted state.
     async with sqlite_checkpointer(db) as saver2:
         v4b = V4LangGraph(
-            RoutingFakeModel(), FakeTelemetry(_slow_metrics()), default_topology(),
+            RoutingFakeModel(),
+            FakeTelemetry(_slow_metrics()),
+            default_topology(),
             checkpointer=saver2,
         )
         snapshot = await v4b._graph.aget_state({"configurable": {"thread_id": "resume-1"}})
@@ -216,8 +235,11 @@ async def test_per_model_cost_accounting(monkeypatch: Any) -> None:
     strong = RoutingFakeModel()
     strong.model = "strong/model"
     v4 = V4LangGraph(
-        strong, FakeTelemetry(_slow_metrics()), default_topology(),
-        fast_model=fast, strong_model=strong,
+        strong,
+        FakeTelemetry(_slow_metrics()),
+        default_topology(),
+        fast_model=fast,
+        strong_model=strong,
     )
     diag = await v4.investigate(Incident(incident_id="t", description="d"))
     # 2 fast specialists (15 tok each) + 2 strong calls (rca+critic, 15 tok each).
@@ -307,6 +329,37 @@ async def test_v4_malformed_critic_is_not_validated() -> None:
     assert diag.top_hypothesis is not None
     assert diag.status is DiagnosisStatus.UNVALIDATED
     assert plan_remediation(diag).action is None or diag.status is DiagnosisStatus.UNVALIDATED
+
+
+async def test_v4_non_bool_critic_is_malformed_not_rejection() -> None:
+    # P12-5: a non-boolean `valid` (here the string "maybe") fails strict validation
+    # and parses to {} — it must be treated as MALFORMED (fail-closed UNVALIDATED),
+    # which is distinct from an explicit, well-formed valid=False (REJECTED).
+    model = RoutingFakeModel(critic_valid_value="maybe")
+    v4 = V4LangGraph(model, FakeTelemetry(_slow_metrics()), default_topology(), max_iterations=2)
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+    assert diag.top_hypothesis is not None
+    assert diag.status is DiagnosisStatus.UNVALIDATED
+
+
+async def test_v4_explicit_false_critic_is_rejected() -> None:
+    # P12-5: a well-formed explicit valid=False on every pass exhausts the bounded
+    # budget and must land as REJECTED — never conflated with malformed output.
+    model = RoutingFakeModel(critic_valid_value=False)
+    v4 = V4LangGraph(model, FakeTelemetry(_slow_metrics()), default_topology(), max_iterations=2)
+    diag = await v4.investigate(Incident(incident_id="t", description="d"))
+    assert diag.top_hypothesis is not None
+    assert diag.status is DiagnosisStatus.REJECTED
+
+
+async def test_v4_critic_sees_original_metrics() -> None:
+    # P12-2: the critic must validate against the original bounded metrics/logs,
+    # not just the specialists' summarized findings.
+    model = RoutingFakeModel()
+    v4 = V4LangGraph(model, FakeTelemetry(_slow_metrics()), default_topology())
+    await v4.investigate(Incident(incident_id="t", description="d"))
+    assert "Metrics:" in model.prompts["critic"]
+    assert "payment-service" in model.prompts["critic"]
 
 
 async def test_v4_resume_after_interruption(tmp_path: Any) -> None:

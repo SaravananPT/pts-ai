@@ -43,6 +43,7 @@ class V1PlusLogRules(Architecture):
             diag.evidence.append(
                 Evidence(
                     source=f"logs:{top.service}",
+                    service=top.service,
                     observation=format_log_lines(logs),
                     data={"logs": messages},
                 )

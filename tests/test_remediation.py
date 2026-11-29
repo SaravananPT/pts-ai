@@ -146,6 +146,47 @@ def test_planner_abstains_on_confidence_without_corroborating_evidence() -> None
     assert "corroborate" in plan.reason
 
 
+def test_corroboration_uses_exact_service_provenance_not_substring() -> None:
+    # P12-3: 'order-service' is a substring of 'reorder-service' and also appears
+    # in a cascade note on another service's evidence. Only evidence EXACTLY about
+    # order-service may corroborate it — substring matching would wrongly accept
+    # the error metrics that actually belong to reorder-service.
+    error_on_reorder = ServiceMetrics(
+        service="reorder-service", total_requests=100, error_requests=95
+    )
+    cascade_note = ServiceMetrics(service="api-gateway", total_requests=100, error_requests=0)
+    diag = Diagnosis(
+        incident_id="t",
+        architecture="v1_deterministic",
+        hypotheses=[
+            Hypothesis(service="order-service", fault_type="error", confidence=0.99, rationale="x")
+        ],
+        evidence=[
+            # Belongs to reorder-service — must NOT corroborate order-service.
+            Evidence(
+                source="metrics:reorder-service",
+                service="reorder-service",
+                observation="order-service downstream mentioned",
+                data=error_on_reorder.model_dump(),
+            ),
+            # api-gateway evidence whose text names order-service (cascade) — also no.
+            Evidence(
+                source="metrics:api-gateway",
+                service="api-gateway",
+                observation="dependency call to order-service failed",
+                data=cascade_note.model_dump(),
+            ),
+        ],
+    )
+    plan = plan_remediation(diag)
+    assert plan.action is None
+    assert "corroborate" in plan.reason
+
+    # Add evidence EXACTLY about order-service that supports the error fault => eligible.
+    diag.evidence.append(_corroborating_evidence("order-service", "error"))
+    assert plan_remediation(diag).action is not None
+
+
 def test_planner_corroborates_memory_via_log_signature() -> None:
     # P11-4: metrics can't prove 'memory'; a known log signature can.
     diag = Diagnosis(
@@ -264,6 +305,75 @@ async def test_verifier_requires_fresh_delta_not_cumulative() -> None:
     ok = await v2.verify("payment-service", baseline=base2)
     assert ok.recovered is True
     assert ok.sample_requests == 20
+
+
+async def test_verifier_counter_reset_after_restart_counts_fresh_traffic() -> None:
+    # P12-1: the restart remediation ZEROES cumulative counters. The post-restart
+    # counters are below the baseline, so a naive delta would be negative and read
+    # as "no fresh traffic". Reset-aware logic must treat the post-restart counters
+    # as the fresh window and confirm recovery.
+    pre = ServiceMetrics(
+        service="payment-service",
+        total_requests=5000,
+        error_requests=4500,  # was badly broken
+        latency_count=5000,
+        latency_sum_s=15000.0,
+    )
+    post_restart = ServiceMetrics(
+        service="payment-service",
+        total_requests=30,  # counters reset to 0, then 30 fresh healthy requests
+        error_requests=0,
+        avg_latency_s=0.04,
+        latency_count=30,
+        latency_sum_s=1.2,  # fresh avg 0.04s
+    )
+    verifier = RecoveryVerifier(_GrowingTelemetry(pre, post_restart), min_requests=5)
+    baseline = await verifier.capture_baseline("payment-service")
+    result = await verifier.verify("payment-service", baseline=baseline)
+    assert result.recovered is True
+    assert result.sample_requests == 30
+    assert result.post_error_rate == 0.0
+    assert result.post_avg_latency_s == pytest.approx(0.04)
+
+
+async def test_verifier_uses_fresh_latency_delta_not_cumulative() -> None:
+    # P12-1: a service that was slow before the fix but fast on fresh traffic must
+    # be judged on the FRESH latency delta, not the cumulative average (which is
+    # still dominated by the pre-remediation slow requests).
+    pre = ServiceMetrics(
+        service="payment-service",
+        total_requests=1000,
+        error_requests=0,
+        latency_count=1000,
+        latency_sum_s=5000.0,  # cumulative avg 5s — very slow history
+    )
+    post = ServiceMetrics(
+        service="payment-service",
+        total_requests=1010,
+        error_requests=0,
+        avg_latency_s=5000.05 / 1010,  # cumulative avg still ~5s
+        latency_count=1010,
+        latency_sum_s=5000.5,  # +0.5s over 10 fresh requests => 0.05s fresh avg
+    )
+    verifier = RecoveryVerifier(
+        _GrowingTelemetry(pre, post), min_requests=5, latency_threshold_s=1.0
+    )
+    baseline = await verifier.capture_baseline("payment-service")
+    result = await verifier.verify("payment-service", baseline=baseline)
+    assert result.recovered is True
+    assert result.post_avg_latency_s == pytest.approx(0.05, abs=0.01)
+
+
+async def test_verifier_latency_unmeasured_without_fresh_traffic() -> None:
+    # P12-1: no fresh completed request => latency is unmeasured (None internally),
+    # never silently 0.0; recovery cannot be confirmed.
+    pre = ServiceMetrics(service="payment-service", total_requests=100, latency_count=100)
+    stale = ServiceMetrics(service="payment-service", total_requests=100, latency_count=100)
+    verifier = RecoveryVerifier(_GrowingTelemetry(pre, stale), min_requests=1)
+    baseline = await verifier.capture_baseline("payment-service")
+    result = await verifier.verify("payment-service", baseline=baseline)
+    assert result.recovered is False
+    assert result.sample_requests == 0
 
 
 async def test_verifier_rejects_failing_health_check() -> None:

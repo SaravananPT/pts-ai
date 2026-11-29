@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 11 — correctness & evaluation hardening (2026-11-29)
+**Current phase:** Phase 12 — third-audit hardening (2026-11-29)
 **Last updated:** 2026-11-29
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -19,6 +19,31 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 12 — third-audit hardening (2026-11-29)
+
+Third independent review of `7ccdcfd`; 9 findings verified in
+`docs/TECHNICAL_AUDIT_P12.md`, fixed with regression tests (ADR-0012).
+**211 tests**, mypy strict + Ruff clean, frontend build green.
+
+- [x] **Recovery** — `RecoveryVerifier` is counter-reset-aware (a restart zeroes
+      counters; post-restart counters are the fresh window) and measures fresh
+      latency from the histogram delta; unmeasured latency is `None`, not 0.0.
+- [x] **V4** — critic validates against the original bounded metrics + logs (not
+      just summarized findings); `_Critique.valid` is `StrictBool` so a non-bool
+      is fail-closed UNVALIDATED (malformed), distinct from explicit REJECTED.
+- [x] **Attribution** — exact structured `Evidence.service` provenance replaces
+      substring matching in remediation corroboration.
+- [x] **API** — one shared `LLMInvoker`/rate limiter reused across all requests.
+- [x] **Instrumentation** — failed-call wall-clock latency captured; token/cost
+      marked unavailable (not zero) when unobservable after an exception.
+- [x] **Frontend** — three separate, never-merged benchmark datasets (current
+      offline · historical live/superseded · future live/pending).
+- [x] **Docs** — remaining idempotency / "V4 most expensive" claims corrected.
+- [x] **Stratified subset** — `--stratify N` yields one identical class-balanced
+      subset (12 = 2/class) for every architecture.
+- [x] **Reproduced offline ($0):** V1 **79/100**, V1PlusLogRules **100/100**
+      (unchanged). Live stratified LLM run still **gated** (ADR-0011/0012).
 
 ### Phase 9 — engineering hardening (2026-11-28)
 
@@ -166,8 +191,9 @@ follow). Live accuracy measurement gated on operator approval (not run).
       **critic** with bounded re-investigation loop (`operator.add` reducers).
 - [x] `structured_call` helper shared across V3/V4; `v4` + `router4` in CLI.
 - [x] 3 offline tests incl. the critic rejection→re-investigation loop; **86 passed**.
-- [x] **Measured (3 scenarios):** V4 100% / 3861 ms / $0.0047 — most expensive,
-      no accuracy gain vs V2/V3 here → "more agents ≠ better" (see EVALUATION).
+- [x] **Measured (3 scenarios):** V4 100% / 3861 ms / $0.0047 — the *slowest*
+      (not the most expensive: V2's autonomous tool loop cost $0.0051 > V4), no
+      accuracy gain vs V2/V3 here → "more agents ≠ better" (see EVALUATION).
 
 **Phase 4 complete: all four architectures (V1–V4) + adaptive router implemented
 and benchmarked live. Router wins cost/accuracy; V4 needs harder scenarios.**

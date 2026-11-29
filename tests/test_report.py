@@ -112,6 +112,22 @@ def test_failed_metrics_reported_separately() -> None:
     assert summary.completion_rate == 0.5
     assert summary.failed_mean_latency_ms == 2000.0
     assert summary.failed_partial_tokens == 130
+    assert summary.failed_tokens_unavailable == 0
+
+
+def test_failed_token_usage_unavailable_is_not_zero() -> None:
+    # P12-7: a cell that failed before any observable usage must NOT contribute a
+    # measured-zero to partial tokens; it is counted as unavailable, and its
+    # observable wall-clock latency is still recorded.
+    scenario = _scenario()
+    ok = _outcome("A", True, 0.05)
+    failed = error_outcome(scenario, "v2", OutcomeStatus.PROVIDER_ERROR, latency_s=1.5)
+    assert failed.instrumentation_complete is False
+    assert failed.latency_s == 1.5
+    summary = aggregate("v2", [ok, failed], repeats=1)
+    assert summary.failed_partial_tokens == 0  # nothing measured, nothing summed
+    assert summary.failed_tokens_unavailable == 1
+    assert summary.failed_mean_latency_ms == 1500.0
 
 
 def test_per_class_accuracy_breakout() -> None:

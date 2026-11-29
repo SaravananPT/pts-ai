@@ -3,7 +3,8 @@
 Least privilege: this executor can only `docker compose restart` a container
 from a fixed, known set of services — nothing else. It shells out to a single,
 fully-specified command with no user-controlled string interpolation beyond a
-validated service name. Restart is idempotent.
+validated service name. A restart is effectively idempotent *as a first response*
+to an already-failing service — not a general claim that every remediation is.
 """
 
 from __future__ import annotations
