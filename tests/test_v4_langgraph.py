@@ -307,3 +307,48 @@ async def test_v4_malformed_critic_is_not_validated() -> None:
     assert diag.top_hypothesis is not None
     assert diag.status is DiagnosisStatus.UNVALIDATED
     assert plan_remediation(diag).action is None or diag.status is DiagnosisStatus.UNVALIDATED
+
+
+async def test_v4_resume_after_interruption(tmp_path: Any) -> None:
+    # P11-10: a graph interrupted mid-run (root_cause raises) resumes from the
+    # last SQLite checkpoint in a fresh process WITHOUT re-running completed nodes.
+    import pytest
+
+    from opspilot_ai.architectures.checkpointing import sqlite_checkpointer
+
+    class _FlakyModel(RoutingFakeModel):
+        """Raises on the FIRST root_cause call to simulate a crash mid-graph."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self._rca_calls = 0
+
+        async def ainvoke(self, messages: Any) -> AIMessage:
+            sys = messages[0].content.lower()
+            if "root-cause agent" in sys:
+                self._rca_calls += 1
+                if self._rca_calls == 1:
+                    raise RuntimeError("simulated crash during root_cause")
+            return await super().ainvoke(messages)
+
+    db = tmp_path / "resume.db"
+    tele = FakeTelemetry(_slow_metrics())
+    topo = default_topology()
+    incident = Incident(incident_id="r-1", description="d")
+
+    # Process 1: specialists complete, then root_cause crashes.
+    async with sqlite_checkpointer(db) as saver1:
+        v4a = V4LangGraph(_FlakyModel(), tele, topo, checkpointer=saver1)
+        with pytest.raises(RuntimeError):
+            await v4a.investigate(incident)
+
+    # Process 2 (fresh saver + fresh model): resume from the durable checkpoint.
+    model2 = RoutingFakeModel()
+    async with sqlite_checkpointer(db) as saver2:
+        v4b = V4LangGraph(model2, tele, topo, checkpointer=saver2)
+        diag = await v4b.resume("r-1")
+    assert diag.top_hypothesis is not None
+    # The specialists were NOT re-run after resume; only root_cause/critic ran.
+    assert "telemetry" not in model2.seen
+    assert "dependency" not in model2.seen
+    assert "rca" in model2.seen

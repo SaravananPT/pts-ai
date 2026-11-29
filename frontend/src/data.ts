@@ -7,6 +7,8 @@
 // answer-leakage fix (P1-9) and are pending re-measurement; latency/cost and V1
 // are unaffected. See the Phase 9 note in docs/EVALUATION.md.
 
+import { benchmark as measured } from "./benchmark.generated";
+
 export interface ArchRow {
   id: string;
   name: string;
@@ -17,13 +19,23 @@ export interface ArchRow {
   router?: boolean;
 }
 
-export const architectures: ArchRow[] = [
+// Curated rows. The LLM rows (v2/v3/v4/router) predate the Phase 9 leakage fix
+// and are pending re-measurement (see docs/EVALUATION.md). The deterministic
+// rows are authoritatively replaced by the machine-generated `measured` data
+// (P11-13) so the dashboard numbers track benchmarks/report.json exactly.
+const curated: ArchRow[] = [
   { id: "v1", name: "V1 · Deterministic", sub: "no LLM · graph-walk RCA", accuracy: 67, latencyMs: 66, cost: 0 },
   { id: "v2", name: "V2 · Single agent", sub: "LangChain · tool loop", accuracy: 100, latencyMs: 3462, cost: 0.0051 },
   { id: "v3", name: "V3 · Sequential", sub: "fixed specialist pipeline", accuracy: 100, latencyMs: 2375, cost: 0.0025 },
   { id: "v4", name: "V4 · LangGraph", sub: "parallel + critic", accuracy: 100, latencyMs: 3861, cost: 0.0047 },
   { id: "router", name: "Adaptive router", sub: "V1 → escalate when unsure", accuracy: 100, latencyMs: 1225, cost: 0.0016, router: true },
 ];
+
+// Generated (real, measured) rows override curated ones by id; any new generated
+// architectures are appended. This is the single source the dashboard renders.
+const _byId = new Map<string, ArchRow>(curated.map((r) => [r.id, r]));
+for (const r of measured) _byId.set(r.id, r);
+export const architectures: ArchRow[] = Array.from(_byId.values());
 
 export interface ArchCard {
   tag: string;

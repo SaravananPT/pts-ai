@@ -69,7 +69,7 @@ def plan_remediation(
     # P11-4: an UNVALIDATED diagnosis must be corroborated by deterministic
     # evidence — confidence alone never qualifies. A VALIDATED one was approved by
     # the critic, but we still require corroboration as defense in depth.
-    if not _evidence_corroborates(top, diagnosis.evidence):
+    if not evidence_corroborates(top, diagnosis.evidence):
         return RemediationPlan(
             reason=f"abstained: evidence does not corroborate {top.fault_type} at {top.service}"
         )
@@ -89,10 +89,13 @@ def plan_remediation(
     )
 
 
-def _evidence_corroborates(top: Hypothesis, evidence: list[Evidence]) -> bool:
+def evidence_corroborates(top: Hypothesis, evidence: list[Evidence]) -> bool:
     """Does the collected evidence for ``top.service`` deterministically support
     the claimed ``fault_type`` — via metrics (error/latency/crash) or a known log
-    signature (memory/cpu and others)? (P11-4)"""
+    signature (memory/cpu and others)? (P11-4)
+
+    Also the router's evidence-sufficiency gate (P11-9): a cheap prediction whose
+    own evidence does not support it is escalated regardless of its confidence."""
     service = top.service.lower()
     for ev in evidence:
         ref = f"{ev.source} {ev.observation}".lower()

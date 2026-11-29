@@ -51,6 +51,7 @@ class ScenarioOutcome(BaseModel):
     expected_fault: str
     predicted_service: str | None
     predicted_fault: str | None
+    predicted_confidence: float = 0.0  # top hypothesis confidence (for calibration, P11-9)
     service_correct: bool
     fault_correct: bool
     # Did the correct service appear anywhere in the ranked hypotheses (top-k)?
@@ -115,6 +116,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         expected_fault=expected.fault_type,
         predicted_service=predicted_service,
         predicted_fault=predicted_fault,
+        predicted_confidence=top.confidence if top else 0.0,
         service_correct=service_correct,
         fault_correct=fault_correct,
         service_in_topk=any(h.service == expected.service for h in diagnosis.hypotheses),

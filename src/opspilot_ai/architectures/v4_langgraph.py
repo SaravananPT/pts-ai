@@ -169,7 +169,23 @@ class V4LangGraph(Architecture):
             else None
         )
         final: _State = await self._graph.ainvoke(initial, config)
+        return self._build_diagnosis(incident.incident_id, final, start)
 
+    async def resume(self, incident_id: str) -> Diagnosis:
+        """Resume a graph that was interrupted mid-run (P11-10).
+
+        Requires a checkpointer. Re-invokes with ``None`` input so LangGraph
+        continues the pending tasks from the last durable checkpoint for this
+        ``thread_id`` — completed nodes are NOT re-run. Use after a process crash:
+        reopen the SQLite saver on the same DB file, rebuild V4, and call resume."""
+        if self._checkpointer is None:
+            raise RuntimeError("resume requires a checkpointer")
+        start = time.perf_counter()
+        config = {"configurable": {"thread_id": incident_id}}
+        final: _State = await self._graph.ainvoke(None, config)
+        return self._build_diagnosis(incident_id, final, start)
+
+    def _build_diagnosis(self, incident_id: str, final: _State, start: float) -> Diagnosis:
         hyp = final.get("hypothesis") or {}
         hypotheses: list[Hypothesis] = []
         remediation: str | None = None
@@ -184,14 +200,13 @@ class V4LangGraph(Architecture):
             )
             remediation = str(hyp.get("remediation") or "") or None
 
-        # Validation status (P0-2): if the critic rejected the hypothesis and the
-        # bounded re-investigation budget was exhausted, the hypothesis is still
-        # *reported* for transparency but marked REJECTED so it can never drive an
-        # executable remediation. No hypothesis at all => INCONCLUSIVE.
+        # Validation status (P0-2/P11-4): VALIDATED only on an explicit critic pass;
+        # a rejected hypothesis is reported but marked REJECTED; no hypothesis =>
+        # INCONCLUSIVE; anything else (critic absent/malformed) => UNVALIDATED.
         status = self._diagnosis_status(final.get("critique"), hypotheses)
 
         return Diagnosis(
-            incident_id=incident.incident_id,
+            incident_id=incident_id,
             architecture=self.name,
             hypotheses=hypotheses,
             evidence=final.get("evidence", []),

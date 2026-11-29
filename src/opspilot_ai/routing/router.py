@@ -12,6 +12,7 @@ benchmark reflects the router's *true* end-to-end cost.
 from __future__ import annotations
 
 from opspilot_ai.architectures.base import Architecture
+from opspilot_ai.remediation.planner import evidence_corroborates
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Incident
 
 
@@ -48,10 +49,14 @@ class AdaptiveRouter(Architecture):
         cheap = await self._cheap.investigate(incident)
         top = cheap.top_hypothesis
 
+        # Keep the cheap result only when it is both confident AND its own evidence
+        # supports it (P11-9). The evidence-sufficiency gate catches a *confidently
+        # incorrect* probe whose claim its telemetry/logs do not back up.
         confident = (
             top is not None and top.fault_type != "unknown" and top.confidence >= self._threshold
         )
-        if confident:
+        sufficient = top is not None and evidence_corroborates(top, cheap.evidence)
+        if confident and sufficient:
             assert top is not None
             cheap.architecture = f"router->{self._cheap.name}"
             cheap.evidence.append(
@@ -59,7 +64,7 @@ class AdaptiveRouter(Architecture):
                     source="router",
                     observation=(
                         f"handled by {self._cheap.name}: confidence "
-                        f"{top.confidence:.2f} >= {self._threshold}"
+                        f"{top.confidence:.2f} >= {self._threshold}, evidence-sufficient"
                     ),
                 )
             )
@@ -68,12 +73,13 @@ class AdaptiveRouter(Architecture):
         escalated = await self._escalate.investigate(incident)
         escalated.architecture = f"router->{self._escalate.name}"
         _fold_probe_cost(escalated, cheap)
+        why = "low confidence" if not confident else "insufficient evidence"
         prior = f"{top.confidence:.2f}" if top else "none"
         escalated.evidence.append(
             Evidence(
                 source="router",
                 observation=(
-                    f"escalated {self._cheap.name} (confidence {prior} < {self._threshold}) "
+                    f"escalated {self._cheap.name} ({why}, confidence {prior}) "
                     f"-> {self._escalate.name}"
                 ),
             )
@@ -124,7 +130,8 @@ class MultiTierRouter(Architecture):
         confident = (
             top is not None and top.fault_type != "unknown" and top.confidence >= self._threshold
         )
-        if confident:
+        sufficient = top is not None and evidence_corroborates(top, cheap.evidence)
+        if confident and sufficient:
             assert top is not None
             cheap.architecture = f"router->{self._cheap.name}"
             cheap.evidence.append(
@@ -132,7 +139,7 @@ class MultiTierRouter(Architecture):
                     source="router",
                     observation=(
                         f"handled by {self._cheap.name}: confidence "
-                        f"{top.confidence:.2f} >= {self._threshold}"
+                        f"{top.confidence:.2f} >= {self._threshold}, evidence-sufficient"
                     ),
                 )
             )

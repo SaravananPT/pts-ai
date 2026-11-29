@@ -42,6 +42,8 @@ class ArchitectureSummary(BaseModel):
     completion_rate: float = 0.0  # attempted / runs
     failed_mean_latency_ms: float = 0.0  # mean latency of failed cells (partial work)
     failed_partial_tokens: int = 0  # tokens consumed by cells that then failed
+    # Confidence calibration (P11-9): attempts that were WRONG yet highly confident.
+    confidently_incorrect: int = 0
     # How many cells fell into each OutcomeStatus (P1-10) — failures are visible,
     # not folded into "accuracy".
     status_counts: dict[str, int] = Field(default_factory=dict)
@@ -125,6 +127,9 @@ def aggregate(
         completion_rate=frac(a, n),
         failed_mean_latency_ms=mean(failed_latencies) if failed_latencies else 0.0,
         failed_partial_tokens=sum(o.tokens for o in failed),
+        confidently_incorrect=sum(
+            1 for o in attempted if not o.correct and o.predicted_confidence >= 0.7
+        ),
         status_counts=status_counts,
         per_scenario_success={k: mean(v) for k, v in per_scenario.items()},
         per_class_accuracy={k: mean(v) for k, v in per_class.items()},
