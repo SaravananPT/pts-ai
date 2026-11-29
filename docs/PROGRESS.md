@@ -43,6 +43,34 @@ Third independent review of `7ccdcfd`; 9 findings verified in
 - [x] **Stratified subset** — `--stratify N` yields one identical class-balanced
       subset (12 = 2/class) for every architecture.
 - [x] **Reproduced offline ($0):** V1 **79/100**, V1PlusLogRules **100/100**
+
+### Phase 12 — review corrections & held-out challenge suite (2026-11-29)
+
+Independent review of the Phase-12 branch accepted the core hardening and asked
+for targeted corrections before merge (ADR-0013). **209 tests**, mypy strict +
+Ruff clean, frontend build green. No new framework, no refactor.
+
+- [x] **V2 evidence attributable** — `V2SingleAgent._evidence_from` emits
+      structured `service` + `data` (`metrics:<svc>`/`logs:<svc>`), matching
+      V1/V3, so the deterministic remediation validator can corroborate a V2
+      diagnosis (previously impossible: free-text source only).
+- [x] **V2 diagnosis validated** — `submit_diagnosis` args are
+      `_DiagnosisArg.model_validate`-checked; a malformed submission is handed
+      back for resubmission, never finalized.
+- [x] **Idempotency wording removed** — restart is a "safe, reversible first
+      response," not strictly idempotent (planner, executor, ARCHITECTURE.md,
+      dashboard).
+- [x] **Held-out challenge suite** — `evaluation/challenge_catalog.py`, 13 cases
+      across novel-signature / conflicting-evidence / incomplete-telemetry /
+      multi-cause; `make bench SUITE=challenge`; pre-registered in
+      `docs/PHASE_12_CHALLENGE_SUITE.md`. Baseline unchanged.
+- [x] **Measured ($0):** V1 **8/13**, V1PlusLogRules **8/13** (0/4 on
+      novel-signature) — the leak-free gap LLM archs must close (vs V1+'s 100/100
+      on the DevOps catalog).
+- [x] **Gemini quota verified (non-billable `models.list`):**
+      `gemini-flash-lite-latest` live/callable; free tier 15 RPM / 250k TPM /
+      **500 RPD (binding)**. Final comparative run plan + call budget documented;
+      **GATED** — no live LLM calls run.
       (unchanged). Live stratified LLM run still **gated** (ADR-0011/0012).
 
 ### Phase 9 — engineering hardening (2026-11-28)

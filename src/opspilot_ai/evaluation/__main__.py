@@ -13,6 +13,7 @@ import time
 from uuid import uuid4
 
 from opspilot_ai.architectures.registry import build_architecture
+from opspilot_ai.evaluation.challenge_catalog import build_challenge_suite
 from opspilot_ai.evaluation.devops_catalog import (
     DevOpsCase,
     FixtureTelemetry,
@@ -56,18 +57,20 @@ async def run_devops(
     seed: int,
     shared_invoker: object | None = None,
     cases: list[DevOpsCase] | None = None,
+    label: str = "devops",
 ) -> list[ScenarioOutcome]:
-    """Offline evaluation over the realistic DevOps incident catalog (no Docker).
+    """Offline evaluation over an offline fixture catalog (no Docker).
 
     Each case injects synthetic metrics + logs via a FixtureTelemetry; the
     architecture runs unchanged. V1 (deterministic, no LLM) runs all cases for
     free; V2/V3/V4 make LLM calls (approval-gated for live providers). A single
     shared_invoker is reused across every case so rate limiting is process-wide
-    (P11-11). ``cases`` lets the caller pass ONE pre-built (e.g. stratified) set so
-    every architecture is scored on the identical incidents."""
+    (P11-11). ``cases`` lets the caller pass ONE pre-built set (e.g. a stratified
+    DevOps subset, or the held-out challenge suite) so every architecture is
+    scored on the identical incidents."""
     if cases is None:
         cases = build_catalog(count, seed=seed)
-    print(f"suite='devops' ({len(cases)} offline cases)")
+    print(f"suite='{label}' ({len(cases)} offline cases)")
     outcomes: list[ScenarioOutcome] = []
     run_id = uuid4().hex[:8]
     counter = 0
@@ -242,8 +245,10 @@ def main() -> int:
     parser.add_argument(
         "--suite",
         default="core",
-        choices=["core", "held-out", "devops"],
-        help="core/held-out = live sim; devops = offline DevOps fixture catalog",
+        choices=["core", "held-out", "devops", "challenge"],
+        help="core/held-out = live sim; devops = offline DevOps fixture catalog; "
+        "challenge = offline held-out hard suite (novel signatures, conflicting "
+        "evidence, incomplete telemetry, multi-cause)",
     )
     parser.add_argument("--count", type=int, default=100, help="devops catalog size")
     parser.add_argument("--seed", type=int, default=2026, help="devops catalog seed")
@@ -265,7 +270,8 @@ def main() -> int:
 
     configure_observability(get_settings())
 
-    scenarios = None if args.suite == "devops" else load_suite(args.suite)
+    offline_suites = ("devops", "challenge")
+    scenarios = None if args.suite in offline_suites else load_suite(args.suite)
     if scenarios is not None:
         print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
 
@@ -285,13 +291,25 @@ def main() -> int:
                 f"stratified subset: {args.stratify}/class x {len(classes)} classes "
                 f"= {len(devops_cases)} cases (identical for every architecture)"
             )
+    elif args.suite == "challenge":
+        # The held-out hard suite is a fixed, hand-authored set (already balanced
+        # across its four families); the SAME set runs against every architecture.
+        devops_cases = build_challenge_suite()
 
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
     for name in names:
-        if args.suite == "devops":
+        if args.suite in offline_suites:
             outcomes = asyncio.run(
-                run_devops(name, args.repeats, args.count, args.seed, shared_invoker, devops_cases)
+                run_devops(
+                    name,
+                    args.repeats,
+                    args.count,
+                    args.seed,
+                    shared_invoker,
+                    devops_cases,
+                    label=args.suite,
+                )
             )
         else:
             outcomes = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))

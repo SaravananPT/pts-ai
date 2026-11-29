@@ -25,11 +25,12 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langchain_core.tools import StructuredTool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
+from opspilot_ai.tools.telemetry import format_log_lines, log_messages
 from opspilot_ai.tools.topology import Topology
 
 SYSTEM_PROMPT = """\
@@ -135,7 +136,20 @@ class V2SingleAgent(Architecture):
             for call in ai.tool_calls:
                 name, args, call_id = call["name"], call["args"], call["id"]
                 if name == "submit_diagnosis":
-                    diagnosis_args = args
+                    # Validate the final answer against its Pydantic schema (P12).
+                    # A malformed submission is NOT accepted: we hand the error back
+                    # so the agent can resubmit, rather than finalizing on garbage.
+                    try:
+                        validated = _DiagnosisArg.model_validate(args)
+                    except ValidationError as exc:
+                        messages.append(
+                            ToolMessage(
+                                content=f"invalid diagnosis arguments: {exc}; please resubmit",
+                                tool_call_id=call_id,
+                            )
+                        )
+                        continue
+                    diagnosis_args = validated.model_dump()
                     messages.append(ToolMessage(content="diagnosis recorded", tool_call_id=call_id))
                     finished = True
                     continue
@@ -143,7 +157,7 @@ class V2SingleAgent(Architecture):
                     await tools[name].ainvoke(args) if name in tools else {"error": "unknown tool"}
                 )
                 tool_calls += 1
-                evidence.append(Evidence(source=f"{name}({args})", observation=str(result)[:400]))
+                evidence.append(self._evidence_from(name, args, result))
                 messages.append(
                     ToolMessage(content=json.dumps(result, default=str), tool_call_id=call_id)
                 )
@@ -160,6 +174,40 @@ class V2SingleAgent(Architecture):
             output_tokens,
             time.perf_counter() - start,
         )
+
+    @staticmethod
+    def _evidence_from(name: str, args: dict[str, Any], result: Any) -> Evidence:
+        """Build structured, service-attributed evidence from a tool result (P12).
+
+        The deterministic remediation validator corroborates a hypothesis only
+        from evidence whose ``service``/``data`` exactly attribute to the suspect
+        service (``metrics:<svc>`` / ``logs:<svc>`` convention, matching V1/V3).
+        V2 previously stored only free-text ``source=f"{name}({args})"`` with no
+        ``service`` or ``data``, so none of its evidence could ever corroborate —
+        a correct V2 diagnosis was never eligible for an automated first response.
+        """
+        service = str(args.get("service", "")) if isinstance(args, dict) else ""
+        if name == "get_service_metrics" and service:
+            data: dict[str, object] = result if isinstance(result, dict) else {}
+            return Evidence(
+                source=f"metrics:{service}",
+                service=service,
+                observation=str(result)[:400],
+                data=data,
+            )
+        if name == "get_service_logs" and service:
+            logs = log_messages(result) if isinstance(result, list) else []
+            observation = (
+                format_log_lines(result) if isinstance(result, list) else str(result)[:400]
+            )
+            return Evidence(
+                source=f"logs:{service}",
+                service=service,
+                observation=observation or str(result)[:400],
+                data={"logs": logs},
+            )
+        # Non-service-scoped tool (e.g. get_services): no structured attribution.
+        return Evidence(source=f"{name}({args})", observation=str(result)[:400])
 
     def _incident_prompt(self, incident: Incident) -> str:
         return (

@@ -119,8 +119,8 @@ detect (architecture) ─▶ propose (deterministic planner) ─▶ AUTHORIZE (a
 - **`remediation/planner.py`** — deterministic, *abstaining* eligibility
   (validated diagnosis + min confidence + evidence + supported fault) → restart.
 - **`remediation/executor.py`** — `DockerRestartExecutor`: can only restart an
-  allow-listed container; validated argv; a restart is an effectively-idempotent
-  first response.
+  allow-listed container; validated argv; a restart is a safe, reversible first
+  response (not a strictly idempotent one).
 - **`remediation/pipeline.py`** — orchestrates the stages; any stage can veto;
   every step audited. Verifies the approval is bound to this action/incident and
   unexpired before executing. `ApprovalPolicy` (AutoApprove / interactive prompt).

@@ -80,10 +80,11 @@ def plan_remediation(
         params={"reason_fault": top.fault_type},
         risk=risk,
         reversible=True,
-        rollback="Restart is effectively idempotent as a first response — the "
-        "service was already failing, so re-applying it does not worsen state. "
-        "This is not a claim that every remediation is idempotent. "
-        "If recovery fails, escalate to manual investigation.",
+        rollback="Restart is a safe, reversible first response: the service was "
+        "already failing, so re-applying it does not worsen the incident. Restart "
+        "is NOT idempotent in the strict sense — it drops in-flight requests and "
+        "resets process state — so it is chosen for safety, not idempotency. "
+        "If recovery is not verified, escalate to manual investigation.",
         reason=f"{top.fault_type} identified at {top.service}; restart as safe first response.",
     )
     return RemediationPlan(

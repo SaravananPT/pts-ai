@@ -7,6 +7,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from opspilot_ai.architectures.v2_single_agent import V2SingleAgent, _normalize_fault
+from opspilot_ai.remediation.planner import plan_remediation
 from opspilot_ai.schemas.incident import Incident
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.tools.topology import default_topology
@@ -123,6 +124,116 @@ async def test_no_diagnosis_when_agent_never_submits() -> None:
     diag = await agent.investigate(Incident(incident_id="t", description="d"))
     assert diag.hypotheses == []
     assert diag.llm_calls == 1
+
+
+def _error_metrics() -> dict[str, ServiceMetrics]:
+    """payment-service metrics corroborate an 'error' fault (error_rate == 1.0)."""
+    return {
+        "api-gateway": ServiceMetrics(service="api-gateway"),
+        "order-service": ServiceMetrics(service="order-service"),
+        "payment-service": ServiceMetrics(
+            service="payment-service", total_requests=20, error_requests=20
+        ),
+    }
+
+
+async def test_evidence_is_service_attributed_and_corroborates() -> None:
+    # Regression (P12): V2 evidence must carry exact structured provenance
+    # (service + data) so the deterministic remediation validator can attribute
+    # and corroborate it. Previously V2 stored only free-text source, so a correct
+    # V2 diagnosis could never become an eligible automated first response.
+    scripted = [
+        _ai("get_service_metrics", {"service": "payment-service"}, "c1"),
+        _ai(
+            "submit_diagnosis",
+            {
+                "root_cause_service": "payment-service",
+                "fault_type": "error",
+                "confidence": 0.8,
+                "rationale": "payment-service is returning 5xx on every request.",
+            },
+            "c2",
+        ),
+    ]
+    agent = V2SingleAgent(
+        FakeChatModel(scripted), FakeTelemetry(_error_metrics()), default_topology()
+    )
+    diag = await agent.investigate(Incident(incident_id="t", description="checkout failing"))
+
+    ev = diag.evidence[0]
+    assert ev.source == "metrics:payment-service"
+    assert ev.service == "payment-service"
+    assert ev.attributed_service == "payment-service"
+    assert ev.data.get("service") == "payment-service"
+
+    # The deterministic validator can now attribute + corroborate -> eligible action.
+    plan = plan_remediation(diag)
+    assert plan.action is not None
+    assert plan.action.target == "payment-service"
+
+
+async def test_logs_evidence_is_service_attributed() -> None:
+    # get_service_logs evidence must also carry structured provenance for the
+    # log-signature corroboration path.
+    scripted = [
+        _ai("get_service_logs", {"service": "payment-service"}, "c1"),
+        _ai(
+            "submit_diagnosis",
+            {
+                "root_cause_service": "payment-service",
+                "fault_type": "error",
+                "confidence": 0.8,
+                "rationale": "logs show 502s.",
+            },
+            "c2",
+        ),
+    ]
+    agent = V2SingleAgent(
+        FakeChatModel(scripted), FakeTelemetry(_error_metrics()), default_topology()
+    )
+    diag = await agent.investigate(Incident(incident_id="t", description="d"))
+
+    ev = diag.evidence[0]
+    assert ev.source == "logs:payment-service"
+    assert ev.attributed_service == "payment-service"
+    assert isinstance(ev.data.get("logs"), list)
+
+
+async def test_malformed_diagnosis_is_rejected_then_resubmitted() -> None:
+    # Regression (P12): submit_diagnosis args are validated against _DiagnosisArg.
+    # A malformed submission (confidence out of [0,1]) must NOT finalize the loop;
+    # the agent is asked to resubmit, and the valid resubmission wins.
+    scripted = [
+        _ai(
+            "submit_diagnosis",
+            {
+                "root_cause_service": "payment-service",
+                "fault_type": "error",
+                "confidence": 5.0,  # invalid: le=1.0
+                "rationale": "bad confidence",
+            },
+            "c1",
+        ),
+        _ai(
+            "submit_diagnosis",
+            {
+                "root_cause_service": "payment-service",
+                "fault_type": "error",
+                "confidence": 0.8,
+                "rationale": "corrected submission",
+            },
+            "c2",
+        ),
+    ]
+    agent = V2SingleAgent(
+        FakeChatModel(scripted), FakeTelemetry(_error_metrics()), default_topology()
+    )
+    diag = await agent.investigate(Incident(incident_id="t", description="d"))
+
+    top = diag.top_hypothesis
+    assert top is not None
+    assert top.confidence == 0.8  # the valid resubmission, not the rejected one
+    assert diag.llm_calls == 2  # the rejected submission did not end the loop
 
 
 def test_normalize_fault() -> None:

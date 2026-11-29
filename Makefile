@@ -68,7 +68,7 @@ api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
 mcp: ## Run the MCP server (stdio) exposing the investigation tools
 	uv run python -m opspilot_ai.mcp_server
 
-bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|devops
+bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|devops|challenge
 	uv run python -m opspilot_ai.evaluation --architecture $(ARCH) --suite $(SUITE)
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json

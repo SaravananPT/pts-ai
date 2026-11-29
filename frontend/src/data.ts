@@ -96,7 +96,7 @@ export const pipeline: Step[] = [
   { n: "01", title: "Detect", detail: "Diagnose the root-cause service & fault." },
   { n: "02", title: "Authorize", detail: "Deterministic allow-list — not the LLM.", kind: "gate" },
   { n: "03", title: "Approve", detail: "Human-in-the-loop sign-off.", kind: "gate" },
-  { n: "04", title: "Execute", detail: "Least-privilege, idempotent restart." },
+  { n: "04", title: "Execute", detail: "Least-privilege, safe reversible restart." },
   { n: "05", title: "Verify", detail: "Confirm recovery from fresh metrics.", kind: "done" },
 ];
 
