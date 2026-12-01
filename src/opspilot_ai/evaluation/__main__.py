@@ -21,6 +21,7 @@ from opspilot_ai.evaluation.devops_catalog import (
     stratified_subset,
 )
 from opspilot_ai.evaluation.harness import SimHarness
+from opspilot_ai.evaluation.live_store import LiveResultStore
 from opspilot_ai.evaluation.production_catalog import build_production_suite
 from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
@@ -59,25 +60,34 @@ async def run_devops(
     shared_invoker: object | None = None,
     cases: list[DevOpsCase] | None = None,
     label: str = "devops",
+    store: LiveResultStore | None = None,
+    stop_after_consecutive_errors: int = 4,
 ) -> list[ScenarioOutcome]:
     """Offline evaluation over an offline fixture catalog (no Docker).
 
     Each case injects synthetic metrics + logs via a FixtureTelemetry; the
     architecture runs unchanged. V1 (deterministic, no LLM) runs all cases for
-    free; V2/V3/V4 make LLM calls (approval-gated for live providers). A single
-    shared_invoker is reused across every case so rate limiting is process-wide
-    (P11-11). ``cases`` lets the caller pass ONE pre-built set (e.g. a stratified
-    DevOps subset, or the held-out challenge suite) so every architecture is
-    scored on the identical incidents."""
+    free; V2/V3/V4 make LLM calls. A single shared_invoker is reused across every
+    case so rate limiting is process-wide (P11-11). ``cases`` lets the caller pass
+    ONE pre-built set so every architecture is scored on the identical incidents.
+
+    When ``store`` is given (``--resume``): skip cells already persisted, persist
+    each SUCCESSFUL cell the moment it completes, and — because a run can hit the
+    daily quota (429) mid-way — stop this architecture after
+    ``stop_after_consecutive_errors`` consecutive provider failures so the quota
+    is not hammered; the un-run cells remain for the next resume."""
     if cases is None:
         cases = build_catalog(count, seed=seed)
     print(f"suite='{label}' ({len(cases)} offline cases)")
     outcomes: list[ScenarioOutcome] = []
     run_id = uuid4().hex[:8]
     counter = 0
+    consecutive_errors = 0
     for _rep in range(repeats):
         for case in cases:
             counter += 1
+            if store is not None and store.is_done(architecture, case.id):
+                continue  # already completed on a previous run — do not repeat
             telemetry = FixtureTelemetry(case)
             arch = build_architecture(
                 architecture, telemetry=telemetry, shared_invoker=shared_invoker
@@ -92,6 +102,7 @@ async def run_devops(
                 diagnosis = await arch.investigate(incident)
             except Exception as exc:
                 print(f"  ! {case.id} failed ({type(exc).__name__}); provider_error")
+                # NOT persisted — retried on the next resume (e.g. after quota reset).
                 outcomes.append(
                     error_outcome(
                         case,
@@ -100,8 +111,19 @@ async def run_devops(
                         latency_s=time.perf_counter() - t0,
                     )
                 )
+                consecutive_errors += 1
+                if store is not None and consecutive_errors >= stop_after_consecutive_errors:
+                    print(
+                        f"  ⏸ stopping {architecture}: {consecutive_errors} consecutive provider "
+                        f"errors (daily quota likely exhausted); resume later to continue."
+                    )
+                    return outcomes
                 continue
-            outcomes.append(score_diagnosis(case, diagnosis))
+            consecutive_errors = 0
+            outcome = score_diagnosis(case, diagnosis)
+            outcomes.append(outcome)
+            if store is not None:
+                store.append(outcome)  # persist immediately so progress survives
     return outcomes
 
 
@@ -284,6 +306,14 @@ def main() -> int:
         help="devops only: run a class-balanced subset of N cases per incident class "
         "(the SAME subset for every architecture); 0 = full catalog",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="offline suites: persist each completed cell to "
+        "benchmarks/<suite>_live/outcomes.jsonl and skip cells already done, so a "
+        "quota-limited live run (500 RPD) can resume without repeating work. "
+        "Writes benchmarks/<suite>_live.json (report.json is left untouched).",
+    )
     args = parser.parse_args()
 
     from pathlib import Path
@@ -324,11 +354,20 @@ def main() -> int:
         # The behavioural production catalogue — same set for every architecture.
         devops_cases = build_production_suite()
 
+    # Resumable store (quota-limited live runs). Persists per-cell outcomes to a
+    # suite-specific file so interrupted runs continue without repeating work.
+    store: LiveResultStore | None = None
+    if args.resume:
+        if args.suite not in offline_suites:
+            parser.error("--resume is only supported for offline suites")
+        store = LiveResultStore(Path("benchmarks") / f"{args.suite}_live" / "outcomes.jsonl")
+        print(f"resume: {store.path} ({len(store)} cells, {len(store.architectures())} archs done)")
+
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()
     for name in names:
         if args.suite in offline_suites:
-            outcomes = asyncio.run(
+            ran = asyncio.run(
                 run_devops(
                     name,
                     args.repeats,
@@ -337,15 +376,21 @@ def main() -> int:
                     shared_invoker,
                     devops_cases,
                     label=args.suite,
+                    store=store,
                 )
             )
+            # When resuming, aggregate from the DURABLE store so prior progress is
+            # included; otherwise use just this run's outcomes.
+            outcomes = store.for_arch(name) if store is not None else ran
         else:
             outcomes = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))
         _report(outcomes, name)
         report.summaries.append(aggregate(name, outcomes, repeats=args.repeats))
 
     print("\n" + render_markdown(report))
-    out = Path("benchmarks") / "report.json"
+    # A resumed/live run writes a SEPARATE report so the historical report.json
+    # (devops, backing the dashboard drift check) is never overwritten.
+    out = Path("benchmarks") / (f"{args.suite}_live.json" if store is not None else "report.json")
     out.parent.mkdir(exist_ok=True)
     out.write_text(report.model_dump_json(indent=2))
     print(f"\nwrote {out}")

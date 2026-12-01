@@ -36,3 +36,6 @@ data/local/
 # A single burst run can be rate-limited on the free tier; authoritative
 # numbers are the clean per-architecture runs recorded in docs/EVALUATION.md.
 benchmarks/*.json
+benchmarks/*.log
+# Resumable live-benchmark stores (per-cell outcomes; reproducible).
+benchmarks/*_live/
