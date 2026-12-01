@@ -79,17 +79,25 @@ incidents and **healthy** no-op cases — and adds a non-agentic **single-call L
 baseline** (`llm_single`) plus false-positive, abstention, evidence-correctness and
 remediation-safety metrics. Measured deterministically ($0):
 
-| Architecture | Overall | Known | **Unseen** | Healthy FP |
-|---|---|---|---|---|
-| V1 deterministic | 66% | 73% | **47%** | 0% |
-| V1+ log rules | 79% | 96% | **47%** | 0% |
+Measured live on Gemini (`gemini-flash-lite-latest`); `v1`–`v4` + `llm_single`
+complete (47/47), V2 partial (quota), routers pending — full detail and honesty
+notes in [`docs/PRODUCTION_RESULTS.md`](docs/PRODUCTION_RESULTS.md):
 
-The signature baseline's edge is entirely on *known* mechanisms; on *unseen* ones
-it is no better than plain V1. Whether the LLM architectures beat that 47% — and
-whether agents beat the single `llm_single` call — is the gated live experiment.
-See [`docs/PRODUCTION_INCIDENT_CATALOG.md`](docs/PRODUCTION_INCIDENT_CATALOG.md).
-No LLM numbers are claimed until that run is approved; if deterministic wins, we
-report it.
+| Architecture | Overall | Known | **Unseen** | Healthy FP | $/incident |
+|---|---|---|---|---|---|
+| V1 deterministic | 66% | 73% | **47%** | **0%** | $0 |
+| **V1+ log rules** | **79%** | **96%** | **47%** | **0%** | **$0** |
+| llm_single (1 call) | 68% | 81% | **47%** | 25% | $0.0006 |
+| V3 sequential | 53% | 73% | **35%** | 100% | $0.0008 |
+| V4 LangGraph (parallel+critic) | 68% | 77% | **71%** | 100% | $0.0016 |
+
+**The honest answer to "when does agentic AI win?"** On this behavioural suite,
+**only V4, and only on genuinely *unseen* mechanisms** (71% vs 47%). Everywhere
+else the deterministic `v1_log_rules` baseline wins on accuracy **and** cost **and**
+latency **and** safety: every LLM path fabricates a root cause on healthy systems
+(25–100% false positives) where deterministic abstains perfectly (0%). A single
+LLM call adds nothing over deterministic. This is exactly the case for an adaptive
+router that escalates to V4 *only* on likely-novel incidents (measured next).
 
 ---
 

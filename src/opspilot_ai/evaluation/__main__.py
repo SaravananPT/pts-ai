@@ -379,13 +379,20 @@ def main() -> int:
                     store=store,
                 )
             )
-            # When resuming, aggregate from the DURABLE store so prior progress is
-            # included; otherwise use just this run's outcomes.
-            outcomes = store.for_arch(name) if store is not None else ran
         else:
-            outcomes = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))
-        _report(outcomes, name)
-        report.summaries.append(aggregate(name, outcomes, repeats=args.repeats))
+            ran = asyncio.run(run(name, args.repeats, scenarios, shared_invoker))
+        _report(ran, name)
+        if store is None:
+            report.summaries.append(aggregate(name, ran, repeats=args.repeats))
+
+    # Resume mode: aggregate from the DURABLE store keyed by the ACTUAL architecture
+    # label (``Architecture.name``, e.g. "v3_sequential"), so the combined report
+    # captures every stage's progress regardless of the CLI id used to launch it.
+    if store is not None:
+        for label in store.architectures():
+            report.summaries.append(
+                aggregate(label, store.for_arch(label), repeats=args.repeats)
+            )
 
     print("\n" + render_markdown(report))
     # A resumed/live run writes a SEPARATE report so the historical report.json

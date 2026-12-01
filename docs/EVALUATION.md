@@ -60,9 +60,13 @@ Reported **separately** for simple / moderate / complex incidents.
 > (Phase 13): telemetry derived from failure *mechanisms*, known+unseen+healthy,
 > with false-positive / abstention / evidence-correctness / remediation-safety
 > metrics. Full detail: [`PRODUCTION_INCIDENT_CATALOG.md`](PRODUCTION_INCIDENT_CATALOG.md).
-> Deterministic ($0): V1 66% / V1+ 79% overall; on **unseen** mechanisms both 47%.
-> The live LLM comparison (incl. `llm_single`) is **gated**; no LLM numbers are
-> claimed until it runs, and if deterministic wins we report that.
+> **Live LLM results measured** (`gemini-flash-lite-latest`) — see
+> [`PRODUCTION_RESULTS.md`](PRODUCTION_RESULTS.md). Headline: no LLM architecture
+> beats deterministic V1+ (79%) overall; a single LLM call ties deterministic
+> (both 47% on unseen); V4 (parallel+critic) is the *only* architecture to beat
+> deterministic on **unseen** mechanisms (71% vs 47%) but over-reasons on known
+> ones; every LLM path fabricates root causes on healthy systems (25–100% FP) vs
+> 0% deterministic. V2 partial (quota) + routers pending the next quota window.
 
 ## Phase 1 foundation that enables measurement
 

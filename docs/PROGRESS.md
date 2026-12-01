@@ -42,10 +42,16 @@ preserved.
 - [x] **Live-sim behavioural faults** — real bounded-semaphore pool/thread
       exhaustion + real capped-tmpfs disk-fill (labeled approximations, not real
       infra) + healthy baseline scenario. 16 MB tmpfs, no new containers.
-- [x] **Measured ($0):** V1 66%, V1+ 79% on production. V1+'s edge is all on
-      KNOWN mechanisms (96%); on UNSEEN both score 47%. Healthy FP 0%; 2 unsafe
-      remediations each on misdiagnoses. **Live LLM comparison GATED** (incl.
-      `llm_single`); ~2.3k calls worst case → split across days, not run.
+- [x] **Resumable live store** (`--resume`, `evaluation/live_store.py`) — persists
+      each completed cell so a 500-RPD-limited run resumes without repeating work.
+- [x] **Live LLM comparison MEASURED** (`gemini-flash-lite-latest`), complete 47/47
+      for v1/v1_log_rules/llm_single/v3/v4; V2 29/47 (hit ~500 RPD, resumes);
+      routers pending next window. Full table + honesty notes in
+      `docs/PRODUCTION_RESULTS.md`. **Headline: no LLM arch beats deterministic V1+
+      (79%) overall; single LLM call ties deterministic (47% unseen); V4 is the
+      ONLY arch to beat deterministic on UNSEEN (71% vs 47%) but over-reasons on
+      known; every LLM path fabricates root causes on healthy systems (25–100% FP)
+      vs 0% deterministic.** Simpler architecture wins overall — reported as-is.
 
 ### Phase 12 — third-audit hardening (2026-11-29)
 
