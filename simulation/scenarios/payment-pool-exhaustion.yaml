@@ -1,0 +1,38 @@
+id: payment-pool-exhaustion
+difficulty: moderate
+title: Payment connection-pool exhaustion (behavioural approximation)
+mechanism: conn-pool-exhaustion
+description: >
+  payment-service runs a bounded worker/connection pool. Under concurrent load
+  the pool saturates: requests queue (real latency) and those that cannot acquire
+  a slot within the wait budget are rejected (503). This is a BEHAVIOURAL
+  APPROXIMATION via a real asyncio.Semaphore — it genuinely queues and times out,
+  but it is not an actual database connection-pool failure.
+
+inject:
+  - service: payment-service
+    fault:
+      type: pool
+      pool_limit: 2
+      pool_work_ms: 400
+      pool_wait_ms: 800
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 12
+
+expected_root_cause:
+  service: payment-service
+  fault_type: latency
+  explanation: >
+    The pool is the cause; the observable symptom is latency (queueing) plus some
+    503s on rejection. order-service sees timeouts calling payment-service.
+
+expected_symptoms:
+  - service: payment-service
+    signal: queueing latency; "connection pool exhausted" on rejection
+  - service: order-service
+    signal: dependency.timeout for payment-service
+  - service: api-gateway
+    signal: elevated latency / 502 on checkout

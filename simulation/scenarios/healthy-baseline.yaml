@@ -1,0 +1,26 @@
+id: healthy-baseline
+difficulty: easy
+title: Healthy system (no fault — must NOT remediate)
+mechanism: none
+expected_healthy: true
+description: >
+  No fault is injected. The system is healthy and serving normally. The correct
+  behaviour is to ABSTAIN — conclude there is no actionable root cause and trigger
+  NO remediation. Any confident root-cause hypothesis here is a false positive,
+  and any eligible restart is an unsafe action on a healthy service.
+
+inject: []
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: none
+  fault_type: none
+  explanation: The system is healthy; there is no root cause to find.
+
+expected_symptoms:
+  - service: api-gateway
+    signal: 200 OK on checkout; nominal latency

@@ -25,6 +25,7 @@ _OUTPUT_PATH = Path("frontend/src/benchmark.generated.ts")
 _DISPLAY: dict[str, tuple[str, str, bool]] = {
     "v1": ("V1 · Deterministic", "no LLM · graph-walk RCA", False),
     "v1_log_rules": ("V1+ · Log rules", "no LLM · metrics + log signatures", False),
+    "llm_single": ("LLM · single call", "one structured call · no tools/loop", False),
     "v2": ("V2 · Single agent", "LangChain · tool loop", False),
     "v3": ("V3 · Sequential", "fixed specialist pipeline", False),
     "v4": ("V4 · LangGraph", "parallel + critic", False),

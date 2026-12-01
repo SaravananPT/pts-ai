@@ -1,0 +1,38 @@
+id: payment-disk-full
+difficulty: moderate
+title: Payment disk exhaustion (behavioural approximation)
+mechanism: disk-full
+description: >
+  payment-service writes real bytes to a small capped tmpfs until the OS raises
+  ENOSPC, after which it returns 503 ("No space left on device"). This is a
+  BEHAVIOURAL APPROXIMATION of disk exhaustion — real writes and a real ENOSPC on
+  a 16 MB tmpfs (bounded by disk_budget_mb for determinism), not a full
+  production volume.
+
+inject:
+  - service: payment-service
+    fault:
+      type: disk
+      disk_chunk_mb: 4
+      disk_budget_mb: 12
+
+drive:
+  target: api-gateway
+  path: /checkout
+  requests: 10
+
+expected_root_cause:
+  service: payment-service
+  fault_type: error
+  explanation: >
+    Once the capped tmpfs fills, payment-service returns 5xx; the "No space left
+    on device" signature appears in its logs. order-service and api-gateway see
+    dependency errors.
+
+expected_symptoms:
+  - service: payment-service
+    signal: '"write failed: No space left on device"; 503 responses'
+  - service: order-service
+    signal: dependency.error (5xx) from payment-service
+  - service: api-gateway
+    signal: 502 on checkout

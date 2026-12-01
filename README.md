@@ -67,6 +67,30 @@ always-on LLM by escalating only when cheap deterministic logic is unsure;
 (2) the most complex architecture (V4) added **no** accuracy on these incidents —
 *complexity must be earned, not assumed*.
 
+### Production-like behavioural benchmark (Phase 13)
+
+The research question: **when does agentic AI beat strong deterministic
+automation *and* a single LLM call?** The `devops` fixture catalog can't answer
+it (its ground truth is a known log substring, so the deterministic `v1_log_rules`
+baseline scores 100/100). The new **behavioural** `production` suite (47 cases,
+`make bench SUITE=production`) derives telemetry from failure *mechanisms* — with
+realistic held-out mechanisms, conflicting signals, telemetry gaps, multi-cause
+incidents and **healthy** no-op cases — and adds a non-agentic **single-call LLM
+baseline** (`llm_single`) plus false-positive, abstention, evidence-correctness and
+remediation-safety metrics. Measured deterministically ($0):
+
+| Architecture | Overall | Known | **Unseen** | Healthy FP |
+|---|---|---|---|---|
+| V1 deterministic | 66% | 73% | **47%** | 0% |
+| V1+ log rules | 79% | 96% | **47%** | 0% |
+
+The signature baseline's edge is entirely on *known* mechanisms; on *unseen* ones
+it is no better than plain V1. Whether the LLM architectures beat that 47% — and
+whether agents beat the single `llm_single` call — is the gated live experiment.
+See [`docs/PRODUCTION_INCIDENT_CATALOG.md`](docs/PRODUCTION_INCIDENT_CATALOG.md).
+No LLM numbers are claimed until that run is approved; if deterministic wins, we
+report it.
+
 ---
 
 ## LLM provider independence

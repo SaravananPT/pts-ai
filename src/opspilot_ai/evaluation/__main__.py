@@ -21,6 +21,7 @@ from opspilot_ai.evaluation.devops_catalog import (
     stratified_subset,
 )
 from opspilot_ai.evaluation.harness import SimHarness
+from opspilot_ai.evaluation.production_catalog import build_production_suite
 from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
     ScenarioOutcome,
@@ -200,6 +201,30 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
     print(f"  avg diagnose latency     : {avg_latency * 1000:.0f} ms")
     print(f"  total LLM cost           : ${total_cost:.6f}")
     print(f"  outcome breakdown        : {counts}")
+
+    # Phase-13 slices: known vs unseen, false positives, evidence, remediation.
+    def _acc(cells: list[ScenarioOutcome]) -> str:
+        att = [c for c in cells if c.attempted]
+        if not att:
+            return "n/a"
+        c = sum(o.correct for o in att)
+        return f"{c}/{len(att)} ({c / len(att):.0%})"
+
+    known = [o for o in attempted if o.known and not o.expected_healthy]
+    unseen = [o for o in attempted if not o.known and not o.expected_healthy]
+    healthy = [o for o in attempted if o.expected_healthy]
+    predicted = [o for o in attempted if not o.expected_healthy and o.predicted_service]
+    if unseen:
+        print(f"  known vs unseen accuracy : known {_acc(known)} | unseen {_acc(unseen)}")
+    if healthy:
+        fp = sum(o.false_positive for o in healthy)
+        print(f"  healthy false-positive   : {fp}/{len(healthy)} ({fp / len(healthy):.0%})")
+    if predicted:
+        ec = sum(o.evidence_correct for o in predicted)
+        print(f"  evidence supports diag.  : {ec}/{len(predicted)} ({ec / len(predicted):.0%})")
+    unsafe = sum(1 for o in attempted if o.remediation_eligible and not o.remediation_safe)
+    elig = sum(1 for o in attempted if o.remediation_eligible)
+    print(f"  remediation eligible/safe: {elig} eligible, {unsafe} UNSAFE")
     # Raw vs validated accuracy (P11-6).
     validated = [o for o in attempted if o.diagnosis_validated]
     if validated:
@@ -233,7 +258,7 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
 
 # Fair stratified comparison set: deterministic (V1, V1+log-rules), single agent,
 # sequential, LangGraph, and both routers — all on the SAME subset.
-_ALL = ["v1", "v1_log_rules", "v2", "v3", "v4", "router", "router_multi"]
+_ALL = ["v1", "v1_log_rules", "llm_single", "v2", "v3", "v4", "router", "router_multi"]
 
 
 def main() -> int:
@@ -245,10 +270,10 @@ def main() -> int:
     parser.add_argument(
         "--suite",
         default="core",
-        choices=["core", "held-out", "devops", "challenge"],
-        help="core/held-out = live sim; devops = offline DevOps fixture catalog; "
-        "challenge = offline held-out hard suite (novel signatures, conflicting "
-        "evidence, incomplete telemetry, multi-cause)",
+        choices=["core", "held-out", "devops", "challenge", "production"],
+        help="core/held-out = live sim; devops = historical signature catalog "
+        "(reference); challenge = offline held-out hard suite; production = "
+        "behavioural catalog (known+unseen mechanisms, conflicting/multi-cause/healthy)",
     )
     parser.add_argument("--count", type=int, default=100, help="devops catalog size")
     parser.add_argument("--seed", type=int, default=2026, help="devops catalog seed")
@@ -270,7 +295,7 @@ def main() -> int:
 
     configure_observability(get_settings())
 
-    offline_suites = ("devops", "challenge")
+    offline_suites = ("devops", "challenge", "production")
     scenarios = None if args.suite in offline_suites else load_suite(args.suite)
     if scenarios is not None:
         print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
@@ -295,6 +320,9 @@ def main() -> int:
         # The held-out hard suite is a fixed, hand-authored set (already balanced
         # across its four families); the SAME set runs against every architecture.
         devops_cases = build_challenge_suite()
+    elif args.suite == "production":
+        # The behavioural production catalogue — same set for every architecture.
+        devops_cases = build_production_suite()
 
     names = _ALL if args.architecture == "all" else [args.architecture]
     report = BenchmarkReport()

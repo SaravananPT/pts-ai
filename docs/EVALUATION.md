@@ -46,11 +46,23 @@ Reported **separately** for simple / moderate / complex incidents.
 
 ## Central questions the benchmarks must answer
 
+- **When does agentic AI beat strong deterministic automation AND a single LLM
+  call?** (Phase 13; the `llm_single` baseline is the control.)
 - Does multi-agent (V3/V4) beat single-agent (V2)? Where, and by how much?
 - When does deterministic V1 win on accuracy *and* cost?
 - Does the adaptive router pick the right architecture per incident?
 - What is the cost/latency premium of parallelism and reflection, and is it
   justified by accuracy or recovery gains?
+
+> **Suites.** `core`/`held-out` = live sim. `devops` = historical 100-case
+> signature catalog (reference; V1 79 / V1+ 100 — preserved, not changed).
+> `challenge` = curated hard families. **`production`** = behavioural catalogue
+> (Phase 13): telemetry derived from failure *mechanisms*, known+unseen+healthy,
+> with false-positive / abstention / evidence-correctness / remediation-safety
+> metrics. Full detail: [`PRODUCTION_INCIDENT_CATALOG.md`](PRODUCTION_INCIDENT_CATALOG.md).
+> Deterministic ($0): V1 66% / V1+ 79% overall; on **unseen** mechanisms both 47%.
+> The live LLM comparison (incl. `llm_single`) is **gated**; no LLM numbers are
+> claimed until it runs, and if deterministic wins we report that.
 
 ## Phase 1 foundation that enables measurement
 

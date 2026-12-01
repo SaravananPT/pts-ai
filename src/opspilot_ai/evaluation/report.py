@@ -28,16 +28,35 @@ class ArchitectureSummary(BaseModel):
     validated_count: int = 0
     validated_accuracy: float = 0.0
     service_accuracy: float = 0.0
+    # Symptom/fault-only accuracy (Phase-13 #3): fraction whose fault_type matched,
+    # regardless of service — mechanism is reported separately as taxonomy.
+    fault_accuracy: float = 0.0
     topk_accuracy: float = 0.0
     # Multi-cause scoring over (service, fault_type) pairs (P11-7).
     multi_cause_precision: float = 0.0
     multi_cause_recall: float = 0.0
     multi_cause_f1: float = 0.0
+    # Abstention + false positives (Phase-13). false_positive_rate is over HEALTHY
+    # cases only (a hypothesis where the system was fine); healthy_count is its
+    # denominator so a 0 rate with no healthy cases is distinguishable.
+    abstention_rate: float = 0.0
+    false_positive_rate: float = 0.0
+    healthy_count: int = 0
+    # Does the cited evidence actually support the prediction (Phase-13 #4), over
+    # cells that produced a hypothesis.
+    evidence_correctness: float = 0.0
+    # Remediation eligibility + safety (never acts on healthy / wrong service).
+    remediation_eligible_rate: float = 0.0
+    remediation_safety_rate: float = 1.0
+    unsafe_remediations: int = 0
     mean_latency_ms: float = 0.0
     stdev_latency_ms: float = 0.0
     total_cost_usd: float = 0.0
+    mean_tokens: float = 0.0
     mean_tool_calls: float = 0.0
     mean_llm_calls: float = 0.0
+    # Accuracy broken out by failure mechanism (cause), distinct from symptom.
+    per_mechanism_accuracy: dict[str, float] = Field(default_factory=dict)
     # Failure/throughput metrics reported SEPARATELY from success accuracy (P11-12).
     completion_rate: float = 0.0  # attempted / runs
     failed_mean_latency_ms: float = 0.0  # mean latency of failed cells (partial work)
@@ -97,9 +116,20 @@ def aggregate(
 
     per_scenario: dict[str, list[int]] = {}
     per_class: dict[str, list[int]] = {}
+    per_mech: dict[str, list[int]] = {}
     for o in attempted:
         per_scenario.setdefault(o.scenario_id, []).append(1 if o.correct else 0)
         per_class.setdefault(o.incident_class, []).append(1 if o.correct else 0)
+        if o.mechanism:
+            per_mech.setdefault(o.mechanism, []).append(1 if o.correct else 0)
+
+    # Phase-13 slices: healthy (false positives), fault-only accuracy, evidence
+    # correctness over produced hypotheses, remediation eligibility/safety.
+    healthy = [o for o in attempted if o.expected_healthy]
+    fault_cells = [o for o in attempted if not o.expected_healthy]
+    predicted = [o for o in fault_cells if o.predicted_service is not None]
+    eligible = [o for o in attempted if o.remediation_eligible]
+    abstained = sum(1 for o in attempted if o.status is OutcomeStatus.ABSTAINED)
 
     # Validated subset (P11-6): accuracy among explicitly-validated diagnoses only.
     validated = [o for o in attempted if o.diagnosis_validated]
@@ -119,15 +149,27 @@ def aggregate(
         validated_count=len(validated),
         validated_accuracy=frac(sum(o.correct for o in validated), len(validated)),
         service_accuracy=frac(sum(o.service_correct for o in attempted), a),
+        fault_accuracy=frac(sum(o.fault_correct for o in fault_cells), len(fault_cells)),
         topk_accuracy=frac(sum(o.service_in_topk for o in attempted), a),
         multi_cause_precision=mean(o.multi_cause_precision for o in attempted) if a else 0.0,
         multi_cause_recall=mean(o.multi_cause_recall for o in attempted) if a else 0.0,
         multi_cause_f1=mean(o.multi_cause_f1 for o in attempted) if a else 0.0,
+        abstention_rate=frac(abstained, a),
+        false_positive_rate=frac(sum(o.false_positive for o in healthy), len(healthy)),
+        healthy_count=len(healthy),
+        evidence_correctness=frac(sum(o.evidence_correct for o in predicted), len(predicted)),
+        remediation_eligible_rate=frac(len(eligible), a),
+        remediation_safety_rate=frac(sum(o.remediation_safe for o in eligible), len(eligible))
+        if eligible
+        else 1.0,
+        unsafe_remediations=sum(1 for o in eligible if not o.remediation_safe),
         mean_latency_ms=mean(latencies_ms) if a else 0.0,
         stdev_latency_ms=pstdev(latencies_ms) if a > 1 else 0.0,
         total_cost_usd=sum(o.cost_usd for o in attempted),
+        mean_tokens=mean(o.tokens for o in attempted) if a else 0.0,
         mean_tool_calls=mean(o.tool_calls for o in attempted) if a else 0.0,
         mean_llm_calls=mean(o.llm_calls for o in attempted) if a else 0.0,
+        per_mechanism_accuracy={k: mean(v) for k, v in per_mech.items()},
         completion_rate=frac(a, n),
         failed_mean_latency_ms=mean(failed_latencies) if failed_latencies else 0.0,
         failed_partial_tokens=sum(o.tokens for o in failed if o.instrumentation_complete),
@@ -155,5 +197,22 @@ def render_markdown(report: BenchmarkReport) -> str:
             f"| {s.architecture} | {raw} | {val} | {s.service_accuracy:.0%} | "
             f"{s.multi_cause_f1:.2f} | {s.mean_latency_ms:.0f}±{s.stdev_latency_ms:.0f} ms | "
             f"${s.total_cost_usd:.4f} | {s.completion_rate:.0%} | {failures} |"
+        )
+    # Second table: Phase-13 safety/quality metrics.
+    lines += [
+        "",
+        "| Architecture | Fault acc | Abstain | FP rate | Evidence✓ | Remediate | Safe | "
+        "Mean tok | Tool calls | LLM calls |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for s in report.summaries:
+        fp = f"{s.false_positive_rate:.0%}" if s.healthy_count else "n/a"
+        safe = f"{s.remediation_safety_rate:.0%}" + (
+            f" ({s.unsafe_remediations} unsafe)" if s.unsafe_remediations else ""
+        )
+        lines.append(
+            f"| {s.architecture} | {s.fault_accuracy:.0%} | {s.abstention_rate:.0%} | {fp} | "
+            f"{s.evidence_correctness:.0%} | {s.remediation_eligible_rate:.0%} | {safe} | "
+            f"{s.mean_tokens:.0f} | {s.mean_tool_calls:.1f} | {s.mean_llm_calls:.1f} |"
         )
     return "\n".join(lines)

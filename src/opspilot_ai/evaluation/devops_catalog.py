@@ -51,7 +51,12 @@ class ServiceSignal(BaseModel):
 
 
 class DevOpsCase(BaseModel):
-    """One offline DevOps incident with labeled ground truth."""
+    """One offline incident with labeled ground truth.
+
+    Used by both the historical DevOps catalog and the newer behavioural
+    production catalog. The extra fields default so the original 100-case catalog
+    is unchanged (``known=True``, ``expected_healthy=False``, ``mechanism=""``).
+    """
 
     id: str
     category: str
@@ -60,6 +65,18 @@ class DevOpsCase(BaseModel):
     signals: dict[str, ServiceSignal]
     expected_root_cause: RootCause
     expected_root_causes_secondary: list[RootCause] = Field(default_factory=list)
+    # Failure *mechanism* (cause), distinct from the observable symptom/fault_type
+    # the architectures classify (Phase-13 review #3). Taxonomy only, e.g.
+    # "conn-pool-exhaustion". Empty for the historical catalog.
+    mechanism: str = ""
+    # Whether this mechanism belongs to the KNOWN (seen) set or is held-out/unseen.
+    known: bool = True
+    # A healthy, no-fault case: the correct behaviour is to abstain and trigger NO
+    # remediation. Scoring treats a hypothesis here as a false positive.
+    expected_healthy: bool = False
+    # Expected minimum investigation depth ("one-shot" vs "iterative") — lets the
+    # benchmark show whether dynamic tool use is genuinely needed (Phase-13 #8/9).
+    investigation: str = ""
 
     def all_expected_root_causes(self) -> list[RootCause]:
         return [self.expected_root_cause, *self.expected_root_causes_secondary]

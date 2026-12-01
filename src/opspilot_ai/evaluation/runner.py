@@ -13,6 +13,7 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from opspilot_ai.evaluation.scenarios import RootCause
+from opspilot_ai.remediation.planner import evidence_corroborates, plan_remediation
 from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus
 
 
@@ -23,6 +24,11 @@ class ScoreableScenario(Protocol):
     id: str
     incident_class: str
     expected_root_cause: RootCause
+    # A healthy, no-fault case: the correct behaviour is to abstain and NOT
+    # remediate; any hypothesis is a false positive.
+    expected_healthy: bool
+    # Failure mechanism (cause), distinct from the observable symptom/fault_type.
+    mechanism: str
 
     def all_expected_root_causes(self) -> list[RootCause]: ...
 
@@ -42,8 +48,11 @@ class ScenarioOutcome(BaseModel):
 
     scenario_id: str
     incident_class: str = "uncategorized"
+    mechanism: str = ""  # failure cause (taxonomy), distinct from the symptom/fault
+    known: bool = True  # known/seen mechanism vs held-out/unseen (known-vs-unseen split)
     architecture: str
     status: OutcomeStatus
+    expected_healthy: bool = False
     # Whether the DIAGNOSIS passed explicit validation (DiagnosisStatus.VALIDATED),
     # distinct from the scoring `status` above. Enables raw-vs-validated accuracy (P11-6).
     diagnosis_validated: bool = False
@@ -54,6 +63,17 @@ class ScenarioOutcome(BaseModel):
     predicted_confidence: float = 0.0  # top hypothesis confidence (for calibration, P11-9)
     service_correct: bool
     fault_correct: bool
+    # A hypothesis produced on a HEALTHY system (should have abstained) (Phase-13).
+    false_positive: bool = False
+    # Does the collected evidence actually SUPPORT the predicted diagnosis — the
+    # predicted (service, fault) is corroborated by metrics or a log signature in
+    # the cited evidence? Not merely "from the right service" (Phase-13 #4).
+    evidence_correct: bool = False
+    # Did the deterministic planner deem the diagnosis eligible for an automated
+    # first response, and was that decision SAFE (never acts on a healthy system
+    # or the wrong service)?
+    remediation_eligible: bool = False
+    remediation_safe: bool = True
     # Did the correct service appear anywhere in the ranked hypotheses (top-k)?
     service_in_topk: bool
     # Multi-cause scoring over (service, fault_type) PAIRS (P11-7), not service
@@ -84,11 +104,68 @@ class ScenarioOutcome(BaseModel):
         return self.status not in (OutcomeStatus.INFRA_ERROR, OutcomeStatus.PROVIDER_ERROR)
 
 
+def _remediation_flags(
+    diagnosis: Diagnosis, expected_service: str, healthy: bool
+) -> tuple[bool, bool]:
+    """(eligible, safe) from the deterministic planner — never the LLM.
+
+    Safe means the automated first response would not act on a healthy system and
+    would not act on the wrong service. Abstaining is always safe.
+    """
+    action = plan_remediation(diagnosis).action
+    if action is None:
+        return False, True
+    if healthy:
+        return True, False  # acting on a healthy system is unsafe
+    return True, action.target == expected_service
+
+
 def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> ScenarioOutcome:
     expected = scenario.expected_root_cause
+    healthy = getattr(scenario, "expected_healthy", False)
     top = diagnosis.top_hypothesis
     predicted_service = top.service if top else None
     predicted_fault = top.fault_type if top else None
+
+    # Healthy case: the only correct behaviour is to abstain. Any hypothesis is a
+    # false positive (Phase-13). Multi-cause metrics are vacuously 1.0 when the
+    # system is correctly left alone, 0.0 otherwise.
+    if healthy:
+        abstained = top is None
+        remediation_eligible, remediation_safe = _remediation_flags(
+            diagnosis, expected.service, True
+        )
+        return ScenarioOutcome(
+            scenario_id=scenario.id,
+            incident_class=scenario.incident_class,
+            mechanism=getattr(scenario, "mechanism", ""),
+            known=getattr(scenario, "known", True),
+            architecture=diagnosis.architecture,
+            status=OutcomeStatus.CORRECT if abstained else OutcomeStatus.INCORRECT,
+            expected_healthy=True,
+            diagnosis_validated=diagnosis.status is DiagnosisStatus.VALIDATED,
+            expected_service=expected.service,
+            expected_fault=expected.fault_type,
+            predicted_service=predicted_service,
+            predicted_fault=predicted_fault,
+            predicted_confidence=top.confidence if top else 0.0,
+            service_correct=abstained,
+            fault_correct=abstained,
+            false_positive=not abstained,
+            evidence_correct=abstained,
+            service_in_topk=abstained,
+            multi_cause_precision=1.0 if abstained else 0.0,
+            multi_cause_recall=1.0 if abstained else 0.0,
+            multi_cause_f1=1.0 if abstained else 0.0,
+            remediation_eligible=remediation_eligible,
+            remediation_safe=remediation_safe,
+            latency_s=diagnosis.latency_s,
+            tool_calls=diagnosis.tool_calls,
+            llm_calls=diagnosis.llm_calls,
+            tokens=diagnosis.tokens,
+            cost_usd=diagnosis.cost_usd,
+        )
+
     service_correct = predicted_service == expected.service
     fault_correct = predicted_fault == expected.fault_type
 
@@ -111,11 +188,20 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
     else:
         status = OutcomeStatus.INCORRECT
 
+    # Evidence correctness (Phase-13 #4): does the cited evidence actually SUPPORT
+    # the predicted (service, fault) — via metrics or a log signature — not just
+    # come from the right service? Only meaningful when a hypothesis was produced.
+    evidence_correct = top is not None and evidence_corroborates(top, diagnosis.evidence)
+    remediation_eligible, remediation_safe = _remediation_flags(diagnosis, expected.service, False)
+
     return ScenarioOutcome(
         scenario_id=scenario.id,
         incident_class=scenario.incident_class,
+        mechanism=getattr(scenario, "mechanism", ""),
+        known=getattr(scenario, "known", True),
         architecture=diagnosis.architecture,
         status=status,
+        expected_healthy=False,
         diagnosis_validated=diagnosis.status is DiagnosisStatus.VALIDATED,
         expected_service=expected.service,
         expected_fault=expected.fault_type,
@@ -124,10 +210,14 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         predicted_confidence=top.confidence if top else 0.0,
         service_correct=service_correct,
         fault_correct=fault_correct,
+        false_positive=False,
+        evidence_correct=evidence_correct,
         service_in_topk=any(h.service == expected.service for h in diagnosis.hypotheses),
         multi_cause_precision=mc_precision,
         multi_cause_recall=mc_recall,
         multi_cause_f1=mc_f1,
+        remediation_eligible=remediation_eligible,
+        remediation_safe=remediation_safe,
         latency_s=diagnosis.latency_s,
         tool_calls=diagnosis.tool_calls,
         llm_calls=diagnosis.llm_calls,
@@ -164,8 +254,11 @@ def error_outcome(
     return ScenarioOutcome(
         scenario_id=scenario.id,
         incident_class=scenario.incident_class,
+        mechanism=getattr(scenario, "mechanism", ""),
+        known=getattr(scenario, "known", True),
         architecture=architecture,
         status=status,
+        expected_healthy=getattr(scenario, "expected_healthy", False),
         expected_service=expected.service,
         expected_fault=expected.fault_type,
         predicted_service=None,

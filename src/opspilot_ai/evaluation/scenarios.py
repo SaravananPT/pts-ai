@@ -52,6 +52,11 @@ class Scenario(BaseModel):
     # Additional concurrent root causes for multi-fault scenarios (P1-12). The
     # primary cause above is the blocking one; these are secondary/latent.
     expected_root_causes_secondary: list[RootCause] = Field(default_factory=list)
+    # A healthy scenario (no fault injected): the correct behaviour is to abstain
+    # and NOT remediate (Phase-13). Any hypothesis is a false positive.
+    expected_healthy: bool = False
+    # Failure mechanism (cause), distinct from the observable symptom/fault_type.
+    mechanism: str = ""
 
     def all_expected_root_causes(self) -> list[RootCause]:
         """Primary (blocking) cause first, then any secondary causes."""

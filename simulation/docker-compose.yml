@@ -13,6 +13,11 @@ x-service-base: &service-base
   # CPU cap per container; three services stay within Colima's 2-CPU budget.
   cpus: 0.5
   networks: [opsnet]
+  # Small capped tmpfs for the behavioural `disk` fault — real bytes are written
+  # here and the OS raises ENOSPC at 16 MB. Caps the blast radius: the host disk
+  # is never touched, and RAM use is bounded.
+  tmpfs:
+    - /faultdisk:size=16m
 
 services:
   api-gateway:

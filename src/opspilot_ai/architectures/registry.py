@@ -18,6 +18,7 @@ from opspilot_ai.tools.topology import Topology, default_topology
 ARCHITECTURE_IDS = (
     "v1",
     "v1_log_rules",
+    "llm_single",
     "v2",
     "v3",
     "v4",
@@ -65,6 +66,10 @@ def build_architecture(
         from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
 
         return V1PlusLogRules(telemetry, topology)
+    if name == "llm_single":
+        from opspilot_ai.architectures.llm_single_call import LLMSingleCall
+
+        return LLMSingleCall(chat_model(), telemetry, topology, invoker=invoker())
     if name == "v2":
         from opspilot_ai.architectures.v2_single_agent import V2SingleAgent
 

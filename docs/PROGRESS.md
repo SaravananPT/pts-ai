@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 12 — third-audit hardening (2026-11-29)
-**Last updated:** 2026-11-29
+**Current phase:** Phase 13 — production catalogue & agentic-value benchmark (2026-12-01)
+**Last updated:** 2026-12-01
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,33 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 13 — production catalogue & agentic-value benchmark (2026-12-01)
+
+Answers the central question — *when does agentic AI add value beyond strong
+deterministic automation or a single LLM call?* ADR-0014. **236 tests**, mypy
+strict + Ruff clean, frontend drift green. No new framework; existing archs/tests
+preserved.
+
+- [x] **Behavioural signal model** (`evaluation/failure_model.py`) — telemetry
+      derived from a mechanism (distributions, cascade, noise, telemetry gaps,
+      varied logs), not pasted keywords. Held-out mechanisms are realistic, NOT
+      engineered to dodge signatures.
+- [x] **Production catalogue** (`evaluation/production_catalog.py`, 47 cases,
+      `--suite production`) — full taxonomy incl. known/unseen/healthy, mechanism
+      vs symptom separated. Historical 100-case DevOps suite preserved.
+- [x] **Non-agentic single-call baseline** `llm_single` — one structured call, no
+      tools/loop; the control for "is an agent necessary?".
+- [x] **New metrics** — fault-only accuracy, false-positive rate (healthy),
+      abstention rate, evidence correctness (evidence SUPPORTS the prediction),
+      remediation eligibility + safety, mean tokens, per-mechanism accuracy.
+- [x] **Live-sim behavioural faults** — real bounded-semaphore pool/thread
+      exhaustion + real capped-tmpfs disk-fill (labeled approximations, not real
+      infra) + healthy baseline scenario. 16 MB tmpfs, no new containers.
+- [x] **Measured ($0):** V1 66%, V1+ 79% on production. V1+'s edge is all on
+      KNOWN mechanisms (96%); on UNSEEN both score 47%. Healthy FP 0%; 2 unsafe
+      remediations each on misdiagnoses. **Live LLM comparison GATED** (incl.
+      `llm_single`); ~2.3k calls worst case → split across days, not run.
 
 ### Phase 12 — third-audit hardening (2026-11-29)
 
