@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 13 — production catalogue & agentic-value benchmark (2026-12-01)
-**Last updated:** 2026-12-01
+**Current phase:** Phase 14 — V5 distributed agents over A2A protocol (2026-12-03)
+**Last updated:** 2026-12-03
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,35 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 14 — V5 distributed agents over the A2A protocol (2026-12-03)
+
+New architecture demonstrating production agent interoperability (ADR-0015,
+`docs/V5_A2A.md`). **248 tests** (+12), mypy strict + Ruff clean. Existing
+architectures/tests/results unchanged; V4 untouched.
+
+- [x] **A2A specialists** (`a2a/`) — telemetry + dependency run as independent A2A
+      servers (official `a2a-sdk` 1.4, Protocol 1.0, JSONRPC/HTTP, no gRPC); one
+      image, role via env; Agent Card discovery, task lifecycle, structured
+      artifacts, bearer auth. Reuse V4's exact prompts/schemas.
+- [x] **V5 orchestrator** (`architectures/v5_a2a.py`, `v5`) — V4's graph but the
+      specialist nodes delegate CONCURRENTLY over A2A; RCA/critic local; checkpoint;
+      incident↔thread↔context-id correlation. A comms failure is typed, recorded,
+      and forces the diagnosis out of VALIDATED — never a silent success.
+- [x] **Reliability** — connect/request timeouts, bounded exponential-backoff
+      retry (transport only), typed errors, partial-failure handling, idempotent
+      tasks. Remediation safety gate preserved.
+- [x] **Benchmark** — `v5` in registry + CLI; additive A2A metrics (overhead,
+      remote-failure rate, task completion, retries/timeouts) in Diagnosis/runner/
+      report; resumable.
+- [x] **Deploy** — `Dockerfile.a2a` + `a2a-compose.yml` (2 agents, 127.0.0.1,
+      healthchecks, ~600MB) + `make a2a-up/down/smoke`. Sim unchanged.
+- [x] **Tests** — unit (mock LLM) + integration (REAL localhost A2A: discovery,
+      concurrency, artifacts, auth, invalid/timeout/remote-down, full V5 E2E, and
+      "comms failure is never a VALIDATED success"); cross-container `make a2a-smoke`.
+- [ ] **Live V5-vs-V4 benchmark on `production`** — GATED (approval + Gemini
+      quota). Expected: A2A adds latency/overhead, no accuracy gain (same reasoning
+      as V4); value is interoperability + fault isolation. No numbers claimed yet.
 
 ### Phase 13 — production catalogue & agentic-value benchmark (2026-12-01)
 

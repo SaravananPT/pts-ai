@@ -22,6 +22,7 @@ ARCHITECTURE_IDS = (
     "v2",
     "v3",
     "v4",
+    "v5",
     "router",
     "router4",
     "router_multi",
@@ -99,6 +100,37 @@ def build_architecture(
 
     if name == "v4":
         return build_v4()
+    if name == "v5":
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        from opspilot_ai.a2a.client import A2ASpecialistClient
+        from opspilot_ai.architectures.v5_a2a import V5A2ADistributed
+        from opspilot_ai.config.settings import get_settings as _gs
+
+        ls = _settings()
+        a2a = _gs().a2a
+        key = a2a.api_key.get_secret_value() if a2a.api_key is not None else None
+
+        def _client(url: str) -> A2ASpecialistClient:
+            return A2ASpecialistClient(
+                url,
+                api_key=key,
+                connect_timeout=a2a.connect_timeout_seconds,
+                request_timeout=a2a.request_timeout_seconds,
+                max_retries=a2a.max_retries,
+                retry_base_delay=a2a.retry_base_delay,
+            )
+
+        return V5A2ADistributed(
+            chat_model(),
+            telemetry,
+            topology,
+            telemetry_client=_client(a2a.telemetry_url),
+            dependency_client=_client(a2a.dependency_url),
+            strong_model=chat_model(ls.strong_model),
+            checkpointer=InMemorySaver(),
+            invoker=invoker(),
+        )
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 

@@ -280,7 +280,7 @@ def _report(outcomes: list[ScenarioOutcome], label: str) -> None:
 
 # Fair stratified comparison set: deterministic (V1, V1+log-rules), single agent,
 # sequential, LangGraph, and both routers — all on the SAME subset.
-_ALL = ["v1", "v1_log_rules", "llm_single", "v2", "v3", "v4", "router", "router_multi"]
+_ALL = ["v1", "v1_log_rules", "llm_single", "v2", "v3", "v4", "v5", "router", "router_multi"]
 
 
 def main() -> int:

@@ -57,6 +57,14 @@ class ArchitectureSummary(BaseModel):
     mean_llm_calls: float = 0.0
     # Accuracy broken out by failure mechanism (cause), distinct from symptom.
     per_mechanism_accuracy: dict[str, float] = Field(default_factory=dict)
+    # Distributed-A2A transport metrics (V5 only; computed over cells that made
+    # A2A calls). Overhead is the mean total A2A round-trip time per such cell.
+    a2a_cells: int = 0
+    a2a_overhead_ms: float = 0.0
+    a2a_remote_failures: int = 0
+    a2a_retries: int = 0
+    a2a_timeouts: int = 0
+    a2a_task_completion: float = 1.0
     # Failure/throughput metrics reported SEPARATELY from success accuracy (P11-12).
     completion_rate: float = 0.0  # attempted / runs
     failed_mean_latency_ms: float = 0.0  # mean latency of failed cells (partial work)
@@ -131,6 +139,11 @@ def aggregate(
     eligible = [o for o in attempted if o.remediation_eligible]
     abstained = sum(1 for o in attempted if o.status is OutcomeStatus.ABSTAINED)
 
+    # A2A transport metrics over cells that actually delegated over A2A (V5).
+    a2a = [o for o in attempted if o.a2a_calls > 0]
+    a2a_task_total = sum(o.a2a_calls for o in a2a)
+    a2a_done = sum(o.a2a_tasks_completed for o in a2a)
+
     # Validated subset (P11-6): accuracy among explicitly-validated diagnoses only.
     validated = [o for o in attempted if o.diagnosis_validated]
     # Failure throughput (P11-12): partial work done by cells that did not succeed.
@@ -170,6 +183,12 @@ def aggregate(
         mean_tool_calls=mean(o.tool_calls for o in attempted) if a else 0.0,
         mean_llm_calls=mean(o.llm_calls for o in attempted) if a else 0.0,
         per_mechanism_accuracy={k: mean(v) for k, v in per_mech.items()},
+        a2a_cells=len(a2a),
+        a2a_overhead_ms=mean(o.a2a_overhead_s * 1000 for o in a2a) if a2a else 0.0,
+        a2a_remote_failures=sum(o.a2a_failures for o in a2a),
+        a2a_retries=sum(o.a2a_retries for o in a2a),
+        a2a_timeouts=sum(o.a2a_timeouts for o in a2a),
+        a2a_task_completion=frac(a2a_done, a2a_task_total) if a2a_task_total else 1.0,
         completion_rate=frac(a, n),
         failed_mean_latency_ms=mean(failed_latencies) if failed_latencies else 0.0,
         failed_partial_tokens=sum(o.tokens for o in failed if o.instrumentation_complete),
@@ -215,4 +234,20 @@ def render_markdown(report: BenchmarkReport) -> str:
             f"{s.evidence_correctness:.0%} | {s.remediation_eligible_rate:.0%} | {safe} | "
             f"{s.mean_tokens:.0f} | {s.mean_tool_calls:.1f} | {s.mean_llm_calls:.1f} |"
         )
+    # Third table: A2A transport metrics — only when some architecture (V5) used it.
+    if any(s.a2a_cells for s in report.summaries):
+        lines += [
+            "",
+            "| Architecture | A2A cells | Overhead | Task completion | Remote failures | "
+            "Retries | Timeouts |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for s in report.summaries:
+            if not s.a2a_cells:
+                continue
+            lines.append(
+                f"| {s.architecture} | {s.a2a_cells} | {s.a2a_overhead_ms:.0f} ms | "
+                f"{s.a2a_task_completion:.0%} | {s.a2a_remote_failures} | {s.a2a_retries} | "
+                f"{s.a2a_timeouts} |"
+            )
     return "\n".join(lines)

@@ -91,6 +91,13 @@ class ScenarioOutcome(BaseModel):
     # latency is still observable and is recorded. Consumers must render the
     # unavailable counts as "n/a", never fold a non-measurement into a sum (P12-7).
     instrumentation_complete: bool = True
+    # Distributed-A2A transport telemetry (V5 only; 0 otherwise).
+    a2a_calls: int = 0
+    a2a_failures: int = 0
+    a2a_retries: int = 0
+    a2a_timeouts: int = 0
+    a2a_overhead_s: float = 0.0
+    a2a_tasks_completed: int = 0
 
     @property
     def correct(self) -> bool:
@@ -102,6 +109,18 @@ class ScenarioOutcome(BaseModel):
         """Did the architecture actually produce a scoreable attempt? Infra and
         provider failures are not attempts and are excluded from accuracy."""
         return self.status not in (OutcomeStatus.INFRA_ERROR, OutcomeStatus.PROVIDER_ERROR)
+
+
+def _a2a_fields(diagnosis: Diagnosis) -> dict[str, float]:
+    """Copy the V5 A2A transport telemetry onto the outcome (0 for other archs)."""
+    return {
+        "a2a_calls": diagnosis.a2a_calls,
+        "a2a_failures": diagnosis.a2a_failures,
+        "a2a_retries": diagnosis.a2a_retries,
+        "a2a_timeouts": diagnosis.a2a_timeouts,
+        "a2a_overhead_s": diagnosis.a2a_overhead_s,
+        "a2a_tasks_completed": diagnosis.a2a_tasks_completed,
+    }
 
 
 def _remediation_flags(
@@ -160,6 +179,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
             remediation_eligible=remediation_eligible,
             remediation_safe=remediation_safe,
             latency_s=diagnosis.latency_s,
+            **_a2a_fields(diagnosis),
             tool_calls=diagnosis.tool_calls,
             llm_calls=diagnosis.llm_calls,
             tokens=diagnosis.tokens,
@@ -219,6 +239,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         remediation_eligible=remediation_eligible,
         remediation_safe=remediation_safe,
         latency_s=diagnosis.latency_s,
+        **_a2a_fields(diagnosis),
         tool_calls=diagnosis.tool_calls,
         llm_calls=diagnosis.llm_calls,
         tokens=diagnosis.tokens,

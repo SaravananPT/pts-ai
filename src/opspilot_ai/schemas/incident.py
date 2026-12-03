@@ -121,6 +121,14 @@ class Diagnosis(BaseModel):
     tokens: int = 0
     cost_usd: float = 0.0
     latency_s: float = 0.0
+    # Distributed-A2A transport telemetry (V5 only; 0 for in-process architectures).
+    # Lets the benchmark report A2A communication overhead and reliability.
+    a2a_calls: int = 0
+    a2a_failures: int = 0
+    a2a_retries: int = 0
+    a2a_timeouts: int = 0
+    a2a_overhead_s: float = 0.0
+    a2a_tasks_completed: int = 0
 
     @property
     def top_hypothesis(self) -> Hypothesis | None:

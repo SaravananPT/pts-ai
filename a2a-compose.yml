@@ -1,0 +1,57 @@
+# V5 distributed A2A specialists — two independently-deployed agent containers.
+# The LangGraph orchestrator runs on the host (benchmark/API process) and reaches
+# these over A2A at 127.0.0.1:41241 / :41242. The 3-service simulation
+# (simulation/docker-compose.yml) is UNCHANGED and not required for the offline
+# `production` suite — only these two agents are. Lightweight for an 8 GB M1.
+
+name: opspilot-a2a
+
+x-agent-base: &agent-base
+  build:
+    context: .
+    dockerfile: Dockerfile.a2a
+  image: opspilot-a2a:latest
+  restart: unless-stopped
+  mem_limit: 320m
+  cpus: 0.5
+  # Gemini/LiteLLM config (API key, model) comes from the repo-root .env so the
+  # specialists call the SAME provider the rest of the project uses.
+  env_file: [.env]
+  networks: [a2anet]
+
+services:
+  telemetry-agent:
+    <<: *agent-base
+    container_name: opspilot-telemetry-agent
+    environment:
+      OPSPILOT_A2A__ROLE: telemetry
+      OPSPILOT_A2A__HOST: 0.0.0.0
+      OPSPILOT_A2A__PORT: "41241"
+      OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
+    ports: ["127.0.0.1:41241:41241"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41241/.well-known/agent-card.json').getcode()==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 8s
+
+  dependency-agent:
+    <<: *agent-base
+    container_name: opspilot-dependency-agent
+    environment:
+      OPSPILOT_A2A__ROLE: dependency
+      OPSPILOT_A2A__HOST: 0.0.0.0
+      OPSPILOT_A2A__PORT: "41242"
+      OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
+    ports: ["127.0.0.1:41242:41242"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41242/.well-known/agent-card.json').getcode()==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 8s
+
+networks:
+  a2anet:
+    driver: bridge

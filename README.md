@@ -19,13 +19,19 @@ architectures** against identical, labeled incident scenarios:
 | Version | Architecture | Intent |
 |---------|--------------|--------|
 | **V1** | Deterministic Python automation | Fast, free, exact — the baseline to beat |
+| **`llm_single`** | Non-agentic single LLM call | Control: is an agent even needed? |
 | **V2** | Single LangChain agent + tools | One reasoning loop, many tools |
 | **V3** | Sequential multi-agent | Specialist agents in a fixed pipeline |
 | **V4** | Stateful parallel multi-agent (LangGraph) | Concurrency, routing, reflection |
+| **V5** | Distributed multi-agent over **A2A protocol** | Interoperability, independent deploy, fault isolation |
 
 An **adaptive router** picks the cheapest architecture that can handle a given
 incident, so simple incidents never pay for LLMs or multiple agents they don't
-need.
+need. V5 keeps V4's reasoning but runs the specialists as **independent
+[A2A-protocol](https://a2a-protocol.org/) server containers** the orchestrator
+discovers and delegates to over the wire — see [`docs/V5_A2A.md`](docs/V5_A2A.md).
+Its value is operational (distribution, fault isolation), not accuracy; the
+overhead is measured, not assumed.
 
 > **Status:** V1–V4 + adaptive router implemented and benchmarked live; safe
 > closed-loop auto-remediation (authorize → approve → execute → verify); FastAPI

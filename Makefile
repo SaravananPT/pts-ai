@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-cov check clean \
         sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem \
-        api mcp bench frontend-data resolve
+        api mcp bench frontend-data resolve a2a-up a2a-down a2a-ps a2a-smoke
 
 CODE := src tests simulation/src
 
@@ -73,6 +73,21 @@ bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend
+
+A2A_COMPOSE := docker compose -f a2a-compose.yml
+
+a2a-up: ## Build + start the 2 V5 A2A specialist agent containers
+	$(A2A_COMPOSE) up -d --build
+	$(A2A_COMPOSE) ps
+
+a2a-down: ## Stop and remove the A2A specialist agents
+	$(A2A_COMPOSE) down
+
+a2a-ps: ## Show A2A agent container status
+	$(A2A_COMPOSE) ps
+
+a2a-smoke: ## Prove cross-container A2A (discover + delegate to both agents; 2 LLM calls)
+	uv run python scripts/a2a_smoke.py
 
 resolve: ## Live autonomous resolution demo (SCENARIO=<id>, auto-approve)
 	uv run python -m opspilot_ai.remediation --scenario $(SCENARIO) --auto

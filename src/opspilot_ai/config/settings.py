@@ -70,6 +70,35 @@ class LLMSettings(BaseModel):
         return self.model_strong or self.model
 
 
+class A2ASettings(BaseModel):
+    """Configuration for the V5 distributed A2A specialist agents.
+
+    Endpoints, timeouts, retries and the shared bearer key are env-driven
+    (``OPSPILOT_A2A__*``) so the orchestrator and the containerized agents are
+    configured without code changes. ``role``/``host``/``port`` configure a single
+    agent *server* process (one image, role via env — mirrors the simulation).
+    """
+
+    # Orchestrator (client) side: where to reach each specialist.
+    telemetry_url: str = "http://127.0.0.1:41241"
+    dependency_url: str = "http://127.0.0.1:41242"
+    # Shared bearer token; when unset, auth is disabled (local dev/tests).
+    api_key: SecretStr | None = None
+    # Per-request reliability knobs (client side).
+    connect_timeout_seconds: float = Field(default=5.0, gt=0)
+    request_timeout_seconds: float = Field(default=45.0, gt=0)
+    max_retries: int = Field(default=2, ge=0)
+    retry_base_delay: float = Field(default=0.5, gt=0)
+    # Server side: this process's role and bind address.
+    role: str = "telemetry"  # telemetry | dependency
+    host: str = "127.0.0.1"  # uvicorn BIND address (0.0.0.0 inside a container)
+    port: int = 41241
+    # The host clients should dial — what the Agent Card advertises. In Docker the
+    # bind host is 0.0.0.0 but the card must advertise a reachable address
+    # (127.0.0.1 for a host-side orchestrator reaching a published port).
+    advertise_host: str = "127.0.0.1"
+
+
 class Settings(BaseSettings):
     """Root application settings."""
 
@@ -95,6 +124,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
 
     llm: LLMSettings = Field(default_factory=LLMSettings)
+    a2a: A2ASettings = Field(default_factory=A2ASettings)
 
     @property
     def langfuse_enabled(self) -> bool:

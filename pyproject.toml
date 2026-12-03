@@ -23,6 +23,7 @@ dependencies = [
     "langfuse>=4.7,<5",
     "mcp>=2,<3",
     "langgraph-checkpoint-sqlite>=2.0.0",
+    "a2a-sdk[http-server]>=1.4,<2",
 ]
 
 [project.optional-dependencies]
