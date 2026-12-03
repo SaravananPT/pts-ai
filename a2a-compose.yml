@@ -13,6 +13,7 @@ x-agent-base: &agent-base
   image: opspilot-a2a:latest
   restart: unless-stopped
   mem_limit: 320m
+  init: true
   cpus: 0.5
   # Gemini/LiteLLM config (API key, model) comes from the repo-root .env so the
   # specialists call the SAME provider the rest of the project uses.
@@ -28,6 +29,10 @@ services:
       OPSPILOT_A2A__HOST: 0.0.0.0
       OPSPILOT_A2A__PORT: "41241"
       OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
+      # Specialists don't need tracing; the a2a-sdk + langfuse OTel exporters
+      # otherwise destabilize the container process. Keep it off.
+      OTEL_SDK_DISABLED: "true"
+      OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"
     ports: ["127.0.0.1:41241:41241"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41241/.well-known/agent-card.json').getcode()==200 else 1)"]
@@ -44,6 +49,8 @@ services:
       OPSPILOT_A2A__HOST: 0.0.0.0
       OPSPILOT_A2A__PORT: "41242"
       OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
+      OTEL_SDK_DISABLED: "true"
+      OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"
     ports: ["127.0.0.1:41242:41242"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41242/.well-known/agent-card.json').getcode()==200 else 1)"]

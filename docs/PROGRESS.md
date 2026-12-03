@@ -41,7 +41,11 @@ architectures/tests/results unchanged; V4 untouched.
       remote-failure rate, task completion, retries/timeouts) in Diagnosis/runner/
       report; resumable.
 - [x] **Deploy** — `Dockerfile.a2a` + `a2a-compose.yml` (2 agents, 127.0.0.1,
-      healthchecks, ~600MB) + `make a2a-up/down/smoke`. Sim unchanged.
+      healthchecks, init, ~600MB) + `make a2a-up/down/smoke`. Sim unchanged.
+      Containers build/start/serve cards + accept A2A tasks (cross-container
+      protocol confirmed); KNOWN follow-up: uvicorn-PID-1 self-exit under the slim
+      image cuts the in-container live-LLM completion (not a protocol defect; the
+      real-network integration tests are the authoritative proof).
 - [x] **Tests** — unit (mock LLM) + integration (REAL localhost A2A: discovery,
       concurrency, artifacts, auth, invalid/timeout/remote-down, full V5 E2E, and
       "comms failure is never a VALIDATED success"); cross-container `make a2a-smoke`.

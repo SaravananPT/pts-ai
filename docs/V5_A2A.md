@@ -156,9 +156,30 @@ reliability tests demonstrate, not accuracy.
 - Safety is preserved end-to-end: a dropped A2A call degrades to a non-actionable
   diagnosis; it never silently "succeeds."
 
+## Verification status (honest)
+- **Authoritative:** 12 automated tests (`tests/test_a2a_specialists.py`,
+  `tests/test_a2a_integration.py`) — the integration tests run a **real uvicorn
+  A2A server on 127.0.0.1** and exercise the full client/server + V5 orchestrator
+  over real TCP (card discovery, concurrent tasks, artifacts, auth,
+  invalid/timeout/remote-down, and "a comms failure is never a VALIDATED
+  success"), with a mocked LLM. These pass in `make check`.
+- **Containerized (`make a2a-up`):** the image builds; both agents start, serve
+  their Agent Cards (`GET /.well-known/agent-card.json → 200`) and **accept A2A
+  JSONRPC tasks** (`POST /a2a/jsonrpc → 200`) — cross-container A2A communication
+  is confirmed at the protocol layer. **Known issue:** the uvicorn PID-1 process
+  self-exits (clean exit 0, no traceback) on a ~10 s cycle under the slim image,
+  which currently prevents the *in-container live-Gemini* specialist call from
+  completing (the stream is cut mid-response). `init: true` and disabling OTel
+  reduced but did not eliminate it. Root cause looks like a uvicorn/base-image/
+  a2a-sdk interaction, not an A2A-protocol defect — tracked as follow-up. Until
+  resolved, run V5's live benchmark with the orchestrator and specialists
+  **in-process** (the integration-test path) or debug the container lifecycle.
+
 ## Limitations
 - RCA + critic are local (2 remote specialists, not 4) — a deliberate scope for the
   8 GB M1; the distributed properties are demonstrated on the specialist fan-out.
 - Single snapshot of evidence per delegation; no push notifications/streaming
   partials consumed beyond the final artifact.
 - Bearer auth, not mTLS/OIDC (local dev). Documented above.
+- Containerized live smoke: see "Verification status" — protocol verified; the
+  in-container process lifecycle under the slim image is a known follow-up.

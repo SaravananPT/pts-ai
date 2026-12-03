@@ -60,5 +60,9 @@ diagnoses more accurate (same reasoning); claiming otherwise would be dishonest.
 uvicorn A2A server on 127.0.0.1 and cover card discovery, successful + concurrent
 tasks, structured artifacts, bearer auth, invalid requests, timeouts, remote-down,
 and the full V5 orchestrator — including the explicit test that a remote failure is
-never a VALIDATED success. `make a2a-up && make a2a-smoke` proves cross-container
-A2A. The live V5-vs-V4 benchmark is gated on approval + Gemini quota (resumable).
+never a VALIDATED success. `make a2a-up` builds and starts both containers, which
+serve Agent Cards and accept A2A tasks (cross-container protocol confirmed); a
+known uvicorn-PID-1/base-image lifecycle quirk currently cuts the in-container
+live-Gemini completion (see "Verification status" in docs/V5_A2A.md) — a follow-up,
+not an A2A-protocol defect. The live V5-vs-V4 benchmark is gated on approval +
+Gemini quota (resumable).
