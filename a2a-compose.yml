@@ -23,10 +23,10 @@
 
 name: opspilot-a2a
 
+# Both agents run ONE image. Only telemetry-agent declares `build`: when both did,
+# compose built the identical image twice in parallel (2x disk + CPU on an 8 GB
+# laptop; it filled the host disk during Phase 15 testing).
 x-agent-base: &agent-base
-  build:
-    context: .
-    dockerfile: Dockerfile.a2a
   image: opspilot-a2a:latest
   restart: "no"
   init: true
@@ -55,6 +55,9 @@ services:
   telemetry-agent:
     <<: *agent-base
     container_name: opspilot-telemetry-agent
+    build:
+      context: .
+      dockerfile: Dockerfile.a2a
     environment:
       <<: *agent-env
       OPSPILOT_A2A__ROLE: telemetry
@@ -70,6 +73,9 @@ services:
   dependency-agent:
     <<: *agent-base
     container_name: opspilot-dependency-agent
+    depends_on:
+      telemetry-agent:
+        condition: service_started  # start order, so the shared image is built first
     environment:
       <<: *agent-env
       OPSPILOT_A2A__ROLE: dependency

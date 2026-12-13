@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 14 — V5 distributed agents over A2A protocol (2026-12-03)
-**Last updated:** 2026-12-03
+**Current phase:** Phase 15 — audit + enhancement, Phases A–C done; awaiting approval (2026-12-14)
+**Last updated:** 2026-12-14
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,42 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 15 (A–C) — freeze, evidence gate + splits, V5 container + JWT (2026-12-14)
+
+Branch `phase-15-audit-enhancement` (local commits only, not pushed). Audit:
+`docs/TECHNICAL_AUDIT_P15.md`. Evaluation record: `docs/EVALUATION_P15.md`.
+ADR-0016. **308 tests** (248 at Phase 14 → 286 after A–B → 308 with auth), ruff,
+mypy strict and the `make eval-check` gate. **No live LLM calls.**
+
+- [x] **A: freeze.** The live outcomes are committed after a secrets review
+      (`benchmarks/frozen/`, sha256-tested). The published results table is
+      recomputed in tests. Golden prompt hashes freeze the V3, V4 and llm_single
+      prompts.
+- [x] **B1: evidence gate.**
+      - Root cause of healthy FPs: the RCA schemas required a service.
+      - Added an explicit verdict, ID-tagged evidence, and a deterministic gate.
+      - Shared `investigation_core` for V4 and V5, with byte-identical prompts
+        (tested).
+      - New profiles `v4e`/`v5e`; the historical profiles are unchanged.
+- [x] **B2: splits.** Dev and held-out, 54 cases each, with 6 held-out-only
+      mechanisms. New metrics: coverage, accuracy-when-answered, abstention
+      kinds, grounding, CIs, ECE and Brier. CI gate added.
+      - Replay over frozen outputs: V4 healthy FP 4/4 → 0/4; 13 wrong answers
+        removed, 0 correct answers lost.
+- [x] **C: V5 container.**
+      - Root cause: **OOM kill** (exit 137) at 320 MiB, masked by the restart
+        policy.
+      - Fix: a 512 MiB cap, locked deps, non-root, env allowlist, build once,
+        offline mock mode.
+      - Soak: 240/240 tasks, peak 301 MiB.
+- [x] **C: A2A auth.** Per-call PyJWT tokens (alg, sig, iss, aud, exp, scope,
+      replay checks) and Agent Card origin pinning. 22 negative and positive tests.
+
+**Open:**
+- live `v4e`/`v5e` accuracy (pilot pending approval);
+- the multi-cause "unsafe remediation" scoring limitation;
+- the live in-container run.
 
 ### Phase 14 — V5 distributed agents over the A2A protocol (2026-12-03)
 

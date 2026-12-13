@@ -108,12 +108,14 @@ agent to reach *tools*.
 ## Deployment & execution
 ```bash
 make a2a-up          # build + start telemetry-agent (:41241) & dependency-agent (:41242)
+OPSPILOT_LLM__PROVIDER=mock A2A_AGENT_RPM=0 make a2a-up   # offline: no network, $0
+uv run python scripts/a2a_soak.py --sequential 100 --concurrent 20   # reliability soak
 make a2a-smoke       # discover both cards + delegate a task to each concurrently (2 LLM calls)
 make bench ARCH=v5 SUITE=production --resume   # benchmark V5 (needs agents up); resumable
 make a2a-down
 ```
 The 3-service simulation is **unchanged** and not needed for the offline
-`production` suite — only the 2 agent containers are. ~600 MB total; 8 GB M1-safe.
+`production` suite — only the 2 agent containers are. Measured: ~290 MiB idle per agent (~600 MiB total) with a 512 MiB cap each, which is safe on an 8 GB M1.
 
 ## Failure recovery
 - **Connect/transport error** → bounded exponential-backoff retry (`OPSPILOT_A2A__MAX_RETRIES`).
@@ -127,15 +129,31 @@ The 3-service simulation is **unchanged** and not needed for the offline
   corroboration, so no unsafe action can follow a degraded diagnosis.
 
 ## Security
-- **Auth:** bearer token (`OPSPILOT_A2A__API_KEY`, `SecretStr`, never logged) required
-  on A2A invocation paths; the public Agent Card stays unauthenticated (discovery).
-- **Untrusted outputs:** remote findings are schema-validated into the V4 models;
-  the telemetry/logs they analyze are treated as untrusted (prompt-injection
-  defense inherited from V4), and the deterministic validator downstream is the
-  real safety gate. The LLM never authorizes remediation.
-- **Least exposure:** ports bind 127.0.0.1 only; no gRPC/push-notifications.
-- **Production note:** for real cross-org A2A use mTLS + a real IdP (OAuth/OIDC) and
-  per-skill authorization; the bearer scheme here is a local-dev stand-in.
+- **Service auth (Phase 15, `a2a/auth.py`, PyJWT):** when
+  `OPSPILOT_A2A__JWT_SECRET` is set, the orchestrator mints a **fresh HS256 JWT per
+  call** and each agent verifies it: algorithm allowlist (`HS256` only; `none`,
+  RSA/EC, HS512 rejected), signature, `iss`, `aud` = the agent's identity (a token
+  for the telemetry agent is useless at the dependency agent), `exp`/`nbf`/`iat`
+  with 5 s leeway, a maximum lifetime of 300 s, `scope` = the skill id (403 if
+  not granted), and a `jti` replay cache (bounded, fails closed). Secrets shorter
+  than 32 bytes fail at startup. Error responses carry a reason but never the token.
+- **Legacy bearer** (`OPSPILOT_A2A__API_KEY`) is still supported when no JWT
+  secret is set; the comparison is now constant-time (`hmac.compare_digest`).
+  Once a JWT secret is set, the static key is **not** accepted.
+- **Agent Card trust (origin pinning):** the client fetches the public card
+  **without credentials**, then checks that the card names the expected agent and
+  that its JSONRPC interface has the same scheme, host and port as the configured
+  URL. Only then does a credential leave the process. Before Phase 15, the bearer
+  token went to whatever URL the card advertised, so a spoofed card could
+  harvest it.
+- **Untrusted outputs:** remote findings are schema-validated, and the telemetry and
+  logs they analyze are treated as untrusted. The deterministic evidence gate and
+  validator downstream are the real safety gates; the LLM never authorizes
+  remediation.
+- **Least exposure:** ports bind 127.0.0.1 only; the image runs as non-root uid
+  10001; the containers receive an explicit env allowlist instead of the whole `.env`.
+- **Not built here:** an IdP, asymmetric keys/JWKS, key rotation and mTLS. These
+  are needed across real trust boundaries; the verification rules stay the same.
 
 ## Benchmark
 V5 is in the registry (`ARCH=v5`) and the evaluation CLI; it reports the full
@@ -157,29 +175,46 @@ reliability tests demonstrate, not accuracy.
   diagnosis; it never silently "succeeds."
 
 ## Verification status (honest)
-- **Authoritative:** 12 automated tests (`tests/test_a2a_specialists.py`,
-  `tests/test_a2a_integration.py`) — the integration tests run a **real uvicorn
-  A2A server on 127.0.0.1** and exercise the full client/server + V5 orchestrator
-  over real TCP (card discovery, concurrent tasks, artifacts, auth,
-  invalid/timeout/remote-down, and "a comms failure is never a VALIDATED
-  success"), with a mocked LLM. These pass in `make check`.
-- **Containerized (`make a2a-up`):** the image builds; both agents start, serve
-  their Agent Cards (`GET /.well-known/agent-card.json → 200`) and **accept A2A
-  JSONRPC tasks** (`POST /a2a/jsonrpc → 200`) — cross-container A2A communication
-  is confirmed at the protocol layer. **Known issue:** the uvicorn PID-1 process
-  self-exits (clean exit 0, no traceback) on a ~10 s cycle under the slim image,
-  which currently prevents the *in-container live-Gemini* specialist call from
-  completing (the stream is cut mid-response). `init: true` and disabling OTel
-  reduced but did not eliminate it. Root cause looks like a uvicorn/base-image/
-  a2a-sdk interaction, not an A2A-protocol defect — tracked as follow-up. Until
-  resolved, run V5's live benchmark with the orchestrator and specialists
-  **in-process** (the integration-test path) or debug the container lifecycle.
+- **Automated:** `tests/test_a2a_specialists.py`, `tests/test_a2a_integration.py`
+  and `tests/test_a2a_auth.py` (22 auth tests, including forged tokens over real TCP)
+  run a real uvicorn A2A server on 127.0.0.1 with a mocked LLM. They pass in `make check`.
+- **Container lifecycle: root cause found and fixed (Phase 15).** The earlier
+  "uvicorn self-exits with code 0" diagnosis was wrong. Reproduced under Colima:
+  - At the old `mem_limit: 320m`, the specialist idles at 276–283 MiB, because
+    `import litellm` alone is ~210 MiB RSS (measured in the image).
+  - The first A2A task pushed it over the limit. `docker inspect` showed
+    **`ExitCode 137, OOMKilled=true`**.
+  - `restart: unless-stopped` restarted it at once, and the restarted
+    container's state read `ExitCode 0`. That masked the kill and was misread as a
+    clean exit. Each task attempt killed the container again, cutting the
+    stream mid-response.
+- **Fix:**
+  - `mem_limit: 512m`, set from a measured peak of 290–301 MiB.
+  - `restart: "no"`, so failures stay visible.
+  - Dependencies installed from `uv.lock`. The old `pip install .` image had
+    drifted to litellm 1.113.4, langgraph 1.3.3 and a2a-sdk 1.4.1, while tests ran
+    1.111.0, 1.2.24 and 1.4.0.
+  - Non-root user; no remote LiteLLM cost-map fetch at start; bounded graceful
+    shutdown.
+  - compose now builds the image once, not once per service.
+- **Measured after the fix** (offline mock mode, `docker compose`, both agents):
+  - 240/240 tasks completed (100 sequential + 20 concurrent per agent);
+  - 0 transport failures; p50 ~35 ms, p95 ~0.6 s;
+  - peak 301 MiB / 512 MiB; no OOM, no restarts.
+  - Plus a 30-minute stability watch (`benchmarks/phase15/a2a_soak.json`; see
+    `docs/EVALUATION_P15.md`).
+- **Not yet measured:** a live-Gemini task inside the containers. It is part of
+  the proposed pilot batch and needs approval.
+- **Gap:** the exact extra allocation on the live path that crossed 320 MiB was not
+  isolated. TLS/HTTP client setup measured only ~3 MiB, so the cause is unknown.
+  512 MiB gives about 210 MiB of headroom over the measured peak.
 
 ## Limitations
 - RCA + critic are local (2 remote specialists, not 4) — a deliberate scope for the
   8 GB M1; the distributed properties are demonstrated on the specialist fan-out.
 - Single snapshot of evidence per delegation; no push notifications/streaming
   partials consumed beyond the final artifact.
-- Bearer auth, not mTLS/OIDC (local dev). Documented above.
-- Containerized live smoke: see "Verification status" — protocol verified; the
-  in-container process lifecycle under the slim image is a known follow-up.
+- JWT with a shared HMAC secret, not an IdP, mTLS or key rotation. Documented above.
+- The `jti` replay cache is per process and in memory. Running several replicas of
+  one agent would need a shared store, such as Redis.
+- The live-Gemini in-container path is not yet run (pending approval).

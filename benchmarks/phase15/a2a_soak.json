@@ -1,0 +1,20 @@
+{
+  "http://127.0.0.1:41241": {
+    "completed": 120,
+    "completion_rate": 1.0,
+    "errors": {},
+    "mean_ms": 133.5,
+    "p50_ms": 36.6,
+    "p95_ms": 609.7,
+    "tasks": 120
+  },
+  "http://127.0.0.1:41242": {
+    "completed": 120,
+    "completion_rate": 1.0,
+    "errors": {},
+    "mean_ms": 123.0,
+    "p50_ms": 34.9,
+    "p95_ms": 576.9,
+    "tasks": 120
+  }
+}
