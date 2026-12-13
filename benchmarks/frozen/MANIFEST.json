@@ -1,0 +1,25 @@
+{
+  "description": "Frozen, immutable historical benchmark snapshots. Never edit these files; add a new snapshot instead. Each entry is verified by tests/test_frozen_benchmarks.py (sha256 + recomputed headline table).",
+  "snapshots": [
+    {
+      "file": "production_live_2026-12-01.jsonl",
+      "sha256": "7e5cd6f996632aa72f9f06bc9c989d9f79a90f483adb864887c2f5d6da6eb564",
+      "suite": "production (47 cases, historical ground truth)",
+      "model": "gemini-flash-lite-latest (free tier, via LiteLLM)",
+      "recorded": "2026-12-01",
+      "source_commit": "6f6a388",
+      "repeats": 1,
+      "cells": {
+        "v1_deterministic": 47,
+        "v1_log_rules": 47,
+        "llm_single": 47,
+        "v3_sequential": 47,
+        "v4_langgraph": 47,
+        "v2_single_agent": 29
+      },
+      "status": "historical; v2 partial (29/47, easier prefix only, not comparable); routers and v5 never run",
+      "sensitive_data_review": "2026-12-13: 264 lines, 29 fields, only enumerated ids/labels, numbers and booleans. No free text, rationale, prompts, paths, URLs or credentials. The only credential-pattern hit ('sk-') is the substring of 'disk-full'.",
+      "reports": ["docs/PRODUCTION_RESULTS.md"]
+    }
+  ]
+}
