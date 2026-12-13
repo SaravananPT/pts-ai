@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hmac
 import time
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import Response
 
+from opspilot_ai.api.metrics import ApiMetrics
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.registry import ARCHITECTURE_IDS, build_architecture
 from opspilot_ai.config.settings import Settings, get_settings
@@ -91,6 +93,7 @@ def create_app(
     topology = default_topology()
     authorizer = ActionAuthorizer({"restart_service"}, topology.names())
     app = FastAPI(title="PTS AI — OpsPilot", version="0.1.0")
+    metrics = ApiMetrics()
 
     operator_key = settings.api_key.get_secret_value() if settings.api_key else None
     approver_key = (
@@ -142,16 +145,48 @@ def create_app(
 
     @app.middleware("http")
     async def audit_log(request: Request, call_next: Callable[[Request], object]) -> Response:
+        """Correlation ID + structured access log + Prometheus HTTP metrics.
+
+        The request id comes from ``X-Request-ID`` (if it is a sane token) or a new
+        uuid. It is bound to structlog's contextvars, so EVERY log line written
+        while handling the request carries it, and it is echoed in the response."""
+        import structlog
+
+        incoming = request.headers.get("x-request-id", "")
+        rid = incoming if 0 < len(incoming) <= 64 and incoming.isprintable() else uuid.uuid4().hex
+        structlog.contextvars.bind_contextvars(request_id=rid)
         start = time.perf_counter()
-        response: Response = await call_next(request)  # type: ignore[misc]
+        try:
+            response: Response = await call_next(request)  # type: ignore[misc]
+        finally:
+            structlog.contextvars.unbind_contextvars("request_id")
+        elapsed = time.perf_counter() - start
+        route = getattr(request.scope.get("route"), "path", "unmatched")  # template, not raw path
+        metrics.http_requests.labels(request.method, route, str(response.status_code)).inc()
+        metrics.http_latency.labels(route).observe(elapsed)
+        response.headers["X-Request-ID"] = rid
         logger.info(
             "request",
+            request_id=rid,
             method=request.method,
-            path=request.url.path,
+            path=route,
             status=response.status_code,
-            latency_ms=round((time.perf_counter() - start) * 1000, 2),
+            latency_ms=round(elapsed * 1000, 2),
         )
         return response
+
+    @app.get("/metrics")
+    async def prometheus_metrics() -> Response:
+        return Response(metrics.render(), media_type="text/plain; version=0.0.4")
+
+    @app.get("/ready")
+    async def ready() -> dict[str, str]:
+        """Readiness (vs /health liveness): the workflow store must be usable."""
+        try:
+            get_workflow().find_by_key("__readiness_probe__")
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="remediation store unavailable") from exc
+        return {"status": "ready"}
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -186,7 +221,9 @@ def create_app(
             description=req.description,
             affected_services=req.affected_services,
         )
-        return await arch.investigate(incident)
+        diagnosis = await arch.investigate(incident)
+        metrics.observe_diagnosis(diagnosis)
+        return diagnosis
 
     @app.post("/resolve", dependencies=[Depends(require_api_key)])
     async def resolve(req: DiagnoseRequest) -> dict[str, object]:
@@ -252,6 +289,7 @@ def create_app(
                 affected_services=req.affected_services,
             )
         )
+        metrics.observe_diagnosis(diagnosis)
         plan = plan_remediation(diagnosis)
         if plan.action is None:
             return {"proposal": None, "reason": plan.reason}
@@ -269,6 +307,8 @@ def create_app(
         except WorkflowError as exc:
             raise _wf_error(exc) from exc
         response.status_code = 201 if created else 200
+        if created:
+            metrics.remediation.labels("proposed").inc()
         return {"proposal": proposal.public(), "created": created}
 
     @app.get("/remediation/proposals/{proposal_id}")
@@ -292,6 +332,7 @@ def create_app(
             )
         except WorkflowError as exc:
             raise _wf_error(exc) from exc
+        metrics.remediation.labels(p.state).inc()
         return {"proposal": p.public()}
 
     @app.post("/remediation/proposals/{proposal_id}/execute")
@@ -306,6 +347,7 @@ def create_app(
             p = await get_workflow().execute(proposal_id, actor=role)
         except WorkflowError as exc:
             raise _wf_error(exc) from exc
+        metrics.remediation.labels(p.state).inc()
         return {"proposal": p.public()}
 
     @app.get("/incidents", dependencies=[Depends(require_api_key)])
