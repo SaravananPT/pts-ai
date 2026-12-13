@@ -37,4 +37,6 @@ jobs:
       # Phase 15: offline evaluation regression gate (deterministic, no API keys).
       # Fails if datasets drift or any committed evaluation number changes.
       - name: Offline evaluation gate
-        run: uv run python -m opspilot_ai.evaluation.phase15_eval --check
+        run: |
+          uv run python -m opspilot_ai.evaluation.phase15_eval --check
+          uv run python -m opspilot_ai.evaluation.routing_eval --check

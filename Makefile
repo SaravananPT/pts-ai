@@ -73,9 +73,11 @@ bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|
 
 eval-offline: ## Phase-15 deterministic evaluation ($0): datasets, baselines, gate, replay
 	uv run python -m opspilot_ai.evaluation.phase15_eval
+	uv run python -m opspilot_ai.evaluation.routing_eval
 
 eval-check: ## CI gate: offline evaluation must reproduce the committed results
 	uv run python -m opspilot_ai.evaluation.phase15_eval --check
+	uv run python -m opspilot_ai.evaluation.routing_eval --check
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend

@@ -28,6 +28,8 @@ ARCHITECTURE_IDS = (
     "router",
     "router4",
     "router_multi",
+    "router_e",
+    "router_e5",
 )
 
 
@@ -163,6 +165,31 @@ def build_architecture(
             V1Deterministic(telemetry, topology),
             V3Sequential(chat_model(), telemetry, topology, invoker=invoker()),
             build_v4(),
+        )
+    if name in ("router_e", "router_e5"):
+        # Phase 15 evidence-based router. Probe = V1+ (log rules), mid = one LLM
+        # call, heavy = v4e (router_e) or the distributed v5e (router_e5).
+        from opspilot_ai.architectures.llm_single_call import LLMSingleCall
+        from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
+        from opspilot_ai.routing.evidence_router import EvidenceRouter
+
+        heavy = (
+            build_architecture(
+                "v5e",
+                telemetry=telemetry,
+                topology=topology,
+                llm_settings=llm_settings,
+                shared_invoker=shared_invoker,
+            )
+            if name == "router_e5"
+            else build_v4("evidence")
+        )
+        return EvidenceRouter(
+            telemetry,
+            topology,
+            V1PlusLogRules(telemetry, topology),
+            heavy,
+            mid=LLMSingleCall(chat_model(), telemetry, topology, invoker=invoker()),
         )
     raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
 
