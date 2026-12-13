@@ -65,6 +65,10 @@ class LLMInvoker:
     ) -> None:
         self._rate_limiter = rate_limiter or RateLimiter(0)
         self._max_retries = max_retries
+        # Every request ATTEMPT sent to the provider (successes, failures and
+        # retries), for exact live-budget accounting. Phase 15.
+        self.attempts = 0
+        self.failed_attempts = 0
         self._timeout_s = timeout_s
         self._retry_base_delay = retry_base_delay
         self._retry_max_delay = retry_max_delay
@@ -90,9 +94,14 @@ class LLMInvoker:
         async for attempt in retryer:
             with attempt:
                 await self._rate_limiter.acquire()
-                if self._timeout_s is not None:
-                    return await asyncio.wait_for(model.ainvoke(messages), self._timeout_s)
-                return await model.ainvoke(messages)
+                self.attempts += 1
+                try:
+                    if self._timeout_s is not None:
+                        return await asyncio.wait_for(model.ainvoke(messages), self._timeout_s)
+                    return await model.ainvoke(messages)
+                except BaseException:
+                    self.failed_attempts += 1
+                    raise
         raise RuntimeError("unreachable: AsyncRetrying exhausted")
 
     async def structured_call(
