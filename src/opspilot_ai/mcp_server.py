@@ -10,7 +10,7 @@ Zero LLM cost: these are the same deterministic, read-only tools the agents use
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Protocol
 
 from mcp.server.mcpserver import MCPServer
 
@@ -19,11 +19,19 @@ from opspilot_ai.tools.telemetry import TelemetryTool
 from opspilot_ai.tools.topology import Topology, default_topology
 
 
+class TelemetryBackend(Protocol):
+    """What the MCP server needs: the live TelemetryTool or an offline fixture."""
+
+    async def fetch_metrics(self, service: str) -> Any: ...
+    async def fetch_logs(self, service: str, limit: int = 100) -> list[dict[str, Any]]: ...
+    async def health(self, service: str) -> dict[str, Any]: ...
+
+
 def build_mcp_server(
-    telemetry: TelemetryTool | None = None, topology: Topology | None = None
+    telemetry: TelemetryBackend | None = None, topology: Topology | None = None
 ) -> MCPServer:
     topology = topology or default_topology()
-    telemetry = telemetry or TelemetryTool(topology.endpoints())
+    backend: TelemetryBackend = telemetry or TelemetryTool(topology.endpoints())
     runbooks = default_runbooks()
     server = MCPServer("opspilot")
 
@@ -35,17 +43,18 @@ def build_mcp_server(
     @server.tool()
     async def get_service_metrics(service: str) -> dict[str, Any]:
         """Error rate, latency, and dependency-failure outcomes for a service."""
-        return (await telemetry.fetch_metrics(service)).model_dump()
+        metrics: dict[str, Any] = (await backend.fetch_metrics(service)).model_dump()
+        return metrics
 
     @server.tool()
     async def get_service_health(service: str) -> dict[str, Any]:
         """Health status of a service."""
-        return await telemetry.health(service)
+        return await backend.health(service)
 
     @server.tool()
     async def get_service_logs(service: str, limit: int = 40) -> list[dict[str, Any]]:
         """Recent structured log lines for a service."""
-        return await telemetry.fetch_logs(service, limit)
+        return await backend.fetch_logs(service, limit)
 
     @server.tool()
     async def get_runbook(fault_type: str, query: str = "") -> dict[str, Any]:
@@ -57,7 +66,22 @@ def build_mcp_server(
 
 
 def main() -> None:
-    build_mcp_server().run()
+    """``python -m opspilot_ai.mcp_server`` serves live telemetry over stdio.
+    ``--fixture-case <id>`` serves an offline dataset case instead (no simulation),
+    for demos and for testing the stdio transport."""
+    import argparse
+
+    p = argparse.ArgumentParser()
+    p.add_argument("--fixture-case", default=None)
+    args = p.parse_args()
+    telemetry: Any = None
+    if args.fixture_case:
+        from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry
+        from opspilot_ai.evaluation.split_catalog import SPLITS, build_split
+
+        case = next(c for s in SPLITS for c in build_split(s) if c.id == args.fixture_case)
+        telemetry = FixtureTelemetry(case)
+    build_mcp_server(telemetry=telemetry).run()
 
 
 if __name__ == "__main__":
