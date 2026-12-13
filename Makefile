@@ -84,6 +84,9 @@ frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.jso
 
 A2A_COMPOSE := docker compose -f a2a-compose.yml
 
+api-container-smoke: ## Build + smoke-test the API container (offline, mock LLM)
+	./scripts/api_container_smoke.sh
+
 a2a-up: ## Build + start the 2 V5 A2A specialist agent containers
 	$(A2A_COMPOSE) up -d --build
 	$(A2A_COMPOSE) ps

@@ -1,0 +1,37 @@
+# OpsPilot local stack. Profiles keep the 8 GB laptop light: start only what you need.
+#   docker compose --profile api up -d             # API only (offline-capable)
+#   docker compose --profile api --profile agents up -d   # + V5 A2A agents
+# The simulation stays in simulation/docker-compose.yml.
+name: opspilot
+
+include:
+  - a2a-compose.yml   # telemetry-agent / dependency-agent (no profile: started explicitly)
+
+services:
+  api:
+    profiles: ["api"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: opspilot-api:latest
+    container_name: opspilot-api
+    restart: "no"   # failures stay visible (Phase 15 lesson)
+    init: true
+    mem_limit: 512m
+    cpus: 0.75
+    stop_grace_period: 15s
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      OPSPILOT_LLM__PROVIDER: ${OPSPILOT_LLM__PROVIDER:-gemini}
+      OPSPILOT_LLM__MODEL: ${OPSPILOT_LLM__MODEL:-gemini-flash-lite-latest}
+      OPSPILOT_LLM__API_KEY: ${OPSPILOT_LLM__API_KEY:-}
+      OPSPILOT_API_KEY: ${OPSPILOT_API_KEY:-}
+      OPSPILOT_APPROVER_API_KEY: ${OPSPILOT_APPROVER_API_KEY:-}
+      OPSPILOT_REMEDIATION_EXECUTION_ENABLED: "false"
+      OTEL_SDK_DISABLED: "true"
+    volumes:
+      - api-data:/app/data   # durable remediation workflow state
+    networks: [a2anet]
+
+volumes:
+  api-data:
