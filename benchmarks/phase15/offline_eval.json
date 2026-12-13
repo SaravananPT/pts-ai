@@ -46,8 +46,17 @@
         "unseen": 0.5
       },
       "remediation_eligible_rate": 0.5741,
+      "remediation_premise_errors": 9,
+      "remediation_targets": {
+        "none": 23,
+        "primary": 21,
+        "primary_wrong_fault": 8,
+        "secondary_verified": 1,
+        "secondary_wrong_fault": 1
+      },
       "runs": 54,
       "unsafe_remediations": 2,
+      "unsafe_remediations_v2": 0,
       "unseen_accuracy": 0.5,
       "unseen_cells": 8
     },
@@ -85,8 +94,16 @@
         "unseen": 0.5
       },
       "remediation_eligible_rate": 0.6481,
+      "remediation_premise_errors": 4,
+      "remediation_targets": {
+        "none": 19,
+        "primary": 29,
+        "primary_wrong_fault": 4,
+        "secondary_verified": 2
+      },
       "runs": 54,
       "unsafe_remediations": 2,
+      "unsafe_remediations_v2": 0,
       "unseen_accuracy": 0.5,
       "unseen_cells": 8
     },
@@ -124,8 +141,17 @@
         "unseen": 0.875
       },
       "remediation_eligible_rate": 0.5741,
+      "remediation_premise_errors": 6,
+      "remediation_targets": {
+        "none": 23,
+        "primary": 24,
+        "primary_wrong_fault": 5,
+        "secondary_verified": 1,
+        "secondary_wrong_fault": 1
+      },
       "runs": 54,
       "unsafe_remediations": 2,
+      "unsafe_remediations_v2": 0,
       "unseen_accuracy": 0.875,
       "unseen_cells": 8
     },
@@ -163,8 +189,16 @@
         "unseen": 0.875
       },
       "remediation_eligible_rate": 0.6296,
+      "remediation_premise_errors": 1,
+      "remediation_targets": {
+        "none": 20,
+        "primary": 31,
+        "primary_wrong_fault": 1,
+        "secondary_verified": 2
+      },
       "runs": 54,
       "unsafe_remediations": 2,
+      "unsafe_remediations_v2": 0,
       "unseen_accuracy": 0.875,
       "unseen_cells": 8
     }

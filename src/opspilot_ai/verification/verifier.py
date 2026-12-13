@@ -54,8 +54,16 @@ class RecoveryVerifier:
         so recovery can be judged on genuinely fresh post-remediation traffic."""
         return await self._telemetry.fetch_metrics(service)
 
+    async def capture_baselines(self, services: list[str]) -> dict[str, ServiceMetrics]:
+        """Baselines for every service whose post-remediation state will be checked."""
+        return {s: await self._telemetry.fetch_metrics(s) for s in services}
+
     async def verify(
-        self, service: str, *, baseline: ServiceMetrics | None = None
+        self,
+        service: str,
+        *,
+        baseline: ServiceMetrics | None = None,
+        watch: dict[str, ServiceMetrics] | None = None,
     ) -> VerificationResult:
         """Poll until recovery is confirmed or the bounded window elapses.
 
@@ -65,10 +73,40 @@ class RecoveryVerifier:
         deadline = time.monotonic() + self._window_s
         while True:
             result = await self._check(service, baseline)
+            if result.recovered and watch:
+                result = await self._system_check(result, service, watch)
             remaining = deadline - time.monotonic()
             if result.recovered or remaining <= 0:
                 return result
             await asyncio.sleep(min(self._poll_interval_s, remaining))
+
+    async def _system_check(
+        self, target: VerificationResult, service: str, watch: dict[str, ServiceMetrics]
+    ) -> VerificationResult:
+        """The restarted service recovered. Is the SYSTEM recovered? (Phase 15)
+
+        A watched service counts as still impaired only on positive evidence:
+        unreachable, or fresh traffic over the thresholds. A service with no fresh
+        traffic is unknown, and is not counted either way."""
+        impaired: list[str] = []
+        for other, base in watch.items():
+            if other == service:
+                continue
+            r = await self._check(other, base)
+            if not r.reachable or (
+                r.sample_requests >= self._min_requests and r.outcome == "not_recovered"
+            ):
+                impaired.append(other)
+        if not impaired:
+            return target
+        return target.model_copy(
+            update={
+                "recovered": False,
+                "outcome": "partial",
+                "still_impaired": impaired,
+                "detail": f"{target.detail}; PARTIAL: still impaired: {', '.join(impaired)}",
+            }
+        )
 
     async def _check(self, service: str, baseline: ServiceMetrics | None) -> VerificationResult:
         m = await self._telemetry.fetch_metrics(service)
@@ -107,7 +145,14 @@ class RecoveryVerifier:
                 f"fresh_latency={reported_latency:.2f}s"
             )
 
+        if recovered:
+            outcome = "recovered"
+        elif m.reachable and health_ok and not fresh:
+            outcome = "unverified"
+        else:
+            outcome = "not_recovered"
         return VerificationResult(
+            outcome=outcome,
             recovered=recovered,
             detail=detail,
             reachable=m.reachable,

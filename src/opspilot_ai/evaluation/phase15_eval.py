@@ -131,6 +131,9 @@ _KEYS = (
     "remediation_eligible_rate",
     "per_class_accuracy",
     "abstention_breakdown",
+    "unsafe_remediations_v2",
+    "remediation_premise_errors",
+    "remediation_targets",
 )
 
 

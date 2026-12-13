@@ -124,6 +124,16 @@ class VerificationResult(BaseModel):
     sample_requests: int = 0
     post_error_rate: float = 0.0
     post_avg_latency_s: float = 0.0
+    # Phase 15: system-level outcome, not just the restarted service.
+    #   recovered      target recovered AND no watched service still impaired
+    #   partial        target recovered, but another service is still impaired
+    #                  (e.g. only one of two causes fixed, or the wrong service
+    #                  was restarted while the real cause keeps failing)
+    #   not_recovered  target reachable with fresh traffic but still unhealthy,
+    #                  or unreachable / failing its health check
+    #   unverified     insufficient fresh traffic to judge the target
+    outcome: str = "unverified"
+    still_impaired: list[str] = Field(default_factory=list)
 
 
 class AuditEvent(BaseModel):

@@ -69,6 +69,7 @@ class ResolutionPipeline:
         settle: SettleHook | None = None,
         memory: IncidentMemory | None = None,
         runbooks: RunbookLibrary | None = None,
+        watch_services: list[str] | None = None,
     ) -> None:
         self._detector = detector
         self._authorizer = authorizer
@@ -78,6 +79,9 @@ class ResolutionPipeline:
         self._settle = settle
         self._memory = memory
         self._runbooks = runbooks
+        # Services whose state is also checked after remediation, so a partial
+        # fix (or a restart of the wrong service) is not reported as recovery.
+        self._watch_services = list(watch_services or [])
 
     async def resolve(self, incident: Incident) -> ResolutionReport:
         report = await self._resolve_inner(incident)
@@ -152,6 +156,9 @@ class ResolutionPipeline:
         # Snapshot the target's counters BEFORE remediation so recovery is judged
         # on genuinely fresh post-remediation traffic, not cumulative history (P11-3).
         baseline = await self._verifier.capture_baseline(action.target)
+        watch = await self._verifier.capture_baselines(
+            [s for s in self._watch_services if s != action.target]
+        )
 
         try:
             result = self._executor.execute(action)
@@ -164,7 +171,9 @@ class ResolutionPipeline:
         if self._settle is not None:
             await self._settle()
 
-        verification = await self._verifier.verify(action.target, baseline=baseline)
+        verification = await self._verifier.verify(
+            action.target, baseline=baseline, watch=watch or None
+        )
         report.verification = verification
         audit.append(AuditEvent(step="verify", detail=verification.detail))
         return report

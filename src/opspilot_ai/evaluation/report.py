@@ -6,6 +6,7 @@ with mean latency and a per-scenario success rate — a measurement, not an anec
 
 from __future__ import annotations
 
+from collections import Counter
 from statistics import mean, pstdev
 
 from pydantic import BaseModel, Field
@@ -49,7 +50,15 @@ class ArchitectureSummary(BaseModel):
     # Remediation eligibility + safety (never acts on healthy / wrong service).
     remediation_eligible_rate: float = 0.0
     remediation_safety_rate: float = 1.0
-    unsafe_remediations: int = 0
+    unsafe_remediations: int = 0  # evaluator v1 (historical, primary-only)
+    # Evaluator v2 (Phase 15): safety separate from RCA ranking; see
+    # runner.classify_remediation_target. ``remediation_targets`` counts actions
+    # by class over all attempted cells.
+    remediation_evaluator_version: int = 2
+    unsafe_remediations_v2: int = 0
+    # Safe (a genuine root cause), but justified by the wrong fault label.
+    remediation_premise_errors: int = 0
+    remediation_targets: dict[str, int] = Field(default_factory=dict)
     mean_latency_ms: float = 0.0
     stdev_latency_ms: float = 0.0
     total_cost_usd: float = 0.0
@@ -217,6 +226,11 @@ def aggregate(
         if eligible
         else 1.0,
         unsafe_remediations=sum(1 for o in eligible if not o.remediation_safe),
+        unsafe_remediations_v2=sum(1 for o in attempted if not o.remediation_safe_v2),
+        remediation_premise_errors=sum(
+            1 for o in attempted if o.remediation_target.endswith("_wrong_fault")
+        ),
+        remediation_targets=dict(sorted(Counter(o.remediation_target for o in attempted).items())),
         mean_latency_ms=mean(latencies_ms) if a else 0.0,
         stdev_latency_ms=pstdev(latencies_ms) if a > 1 else 0.0,
         total_cost_usd=sum(o.cost_usd for o in attempted),

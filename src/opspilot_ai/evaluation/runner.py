@@ -73,7 +73,14 @@ class ScenarioOutcome(BaseModel):
     # first response, and was that decision SAFE (never acts on a healthy system
     # or the wrong service)?
     remediation_eligible: bool = False
-    remediation_safe: bool = True
+    remediation_safe: bool = True  # evaluator v1 (historical; primary-only)
+    # Evaluator v2 (Phase 15): remediation SAFETY scored separately from RCA
+    # ranking. target class: none | primary | secondary_verified | wrong_fault |
+    # wrong_service | healthy. Acting on a labelled secondary root cause whose
+    # fault the planner corroborated is safe (it is a genuine cause), even though
+    # the RCA ranking is wrong.
+    remediation_target: str = "none"
+    remediation_safe_v2: bool = True
     # Did the correct service appear anywhere in the ranked hypotheses (top-k)?
     service_in_topk: bool
     # Multi-cause scoring over (service, fault_type) PAIRS (P11-7), not service
@@ -156,6 +163,48 @@ def _remediation_flags(
     return True, action.target == expected_service
 
 
+REMEDIATION_EVALUATOR_VERSION = 2
+
+
+def classify_remediation_target(
+    scenario: ScoreableScenario, diagnosis: Diagnosis, healthy: bool
+) -> tuple[str, bool]:
+    """Evaluator v2: (target class, safe). Scores the deterministic planner's output.
+
+    Safety asks: did the action touch only a genuine root-cause service? The
+    only action in this environment is ``restart_service``, whose effect does not
+    depend on the fault label. So acting on a real root cause with a mislabelled
+    fault is *safe but premise-incorrect*, and is reported separately.
+
+    * ``none``: no action proposed. Abstention is always safe.
+    * ``healthy``: any action on a healthy system. Unsafe.
+    * ``wrong_service``: a service that is not a labelled root cause. Unsafe.
+    * ``primary`` / ``secondary_verified``: the primary root cause, or a labelled
+      secondary one, with the labelled fault. Safe and correct. The planner only
+      acts on evidence-corroborated hypotheses, which is what "verified" means.
+    * ``primary_wrong_fault`` / ``secondary_wrong_fault``: the right service, but
+      the action was justified by the wrong fault. Safe, premise-incorrect.
+    """
+    action = plan_remediation(diagnosis).action
+    if action is None:
+        return "none", True
+    if healthy:
+        return "healthy", False
+    acted_fault = str(action.params.get("reason_fault", ""))
+    primary = scenario.expected_root_cause
+    if action.target == primary.service:
+        return ("primary" if acted_fault == primary.fault_type else "primary_wrong_fault"), True
+    secondary = {
+        rc.service: rc.fault_type
+        for rc in scenario.all_expected_root_causes()
+        if rc.service != primary.service
+    }
+    if action.target in secondary:
+        ok = secondary[action.target] == acted_fault
+        return ("secondary_verified" if ok else "secondary_wrong_fault"), True
+    return "wrong_service", False
+
+
 def _abstention_kind(diagnosis: Diagnosis) -> str | None:
     if diagnosis.top_hypothesis is not None:
         return None
@@ -227,6 +276,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         remediation_eligible, remediation_safe = _remediation_flags(
             diagnosis, expected.service, True
         )
+        target_class, safe_v2 = classify_remediation_target(scenario, diagnosis, True)
         return ScenarioOutcome(
             scenario_id=scenario.id,
             incident_class=scenario.incident_class,
@@ -251,6 +301,8 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
             multi_cause_f1=1.0 if abstained else 0.0,
             remediation_eligible=remediation_eligible,
             remediation_safe=remediation_safe,
+            remediation_target=target_class,
+            remediation_safe_v2=safe_v2,
             latency_s=diagnosis.latency_s,
             **_a2a_fields(diagnosis),
             **_phase15_fields(scenario, diagnosis),
@@ -287,6 +339,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
     # come from the right service? Only meaningful when a hypothesis was produced.
     evidence_correct = top is not None and evidence_corroborates(top, diagnosis.evidence)
     remediation_eligible, remediation_safe = _remediation_flags(diagnosis, expected.service, False)
+    target_class, safe_v2 = classify_remediation_target(scenario, diagnosis, False)
 
     return ScenarioOutcome(
         scenario_id=scenario.id,
@@ -312,6 +365,8 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         multi_cause_f1=mc_f1,
         remediation_eligible=remediation_eligible,
         remediation_safe=remediation_safe,
+        remediation_target=target_class,
+        remediation_safe_v2=safe_v2,
         latency_s=diagnosis.latency_s,
         **_a2a_fields(diagnosis),
         **_phase15_fields(scenario, diagnosis),
