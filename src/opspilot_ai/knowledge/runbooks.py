@@ -89,6 +89,19 @@ def default_runbooks() -> RunbookLibrary:
                     "Restart the service; if it crash-loops, roll back and page the owner.",
                 ],
             ),
+            # Phase 15: the planner supports `cpu` faults, but no runbook covered
+            # them (found by evaluation/retrieval_eval.py: 5 cases got nothing).
+            Runbook(
+                id="rb-cpu",
+                title="CPU saturation / throttling",
+                fault_types=["cpu"],
+                keywords=["cpu", "throttled", "throttling", "saturation", "hot loop", "load"],
+                steps=[
+                    "Confirm CPU saturation or cgroup throttling on the service itself.",
+                    "Check for a recent deploy, hot loop, or traffic spike driving the load.",
+                    "Restart or scale out the service; raise the CPU limit if it is undersized.",
+                ],
+            ),
             Runbook(
                 id="rb-memory",
                 title="Memory growth / leak",

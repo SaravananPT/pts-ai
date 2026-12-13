@@ -113,13 +113,13 @@ class ResolutionPipeline:
                 )
 
         if self._memory is not None and top is not None:
-            prior = self._memory.find_similar(top.service, top.fault_type)
+            prior = self._memory.find_similar(top.service, top.fault_type, resolved_only=True)
             if prior:
                 last = prior[0]
                 audit.append(
                     AuditEvent(
                         step="recall",
-                        detail=f"{len(prior)} similar past incident(s); last "
+                        detail=f"{len(prior)} similar VERIFIED-resolved past incident(s); last "
                         f"{last.incident_id} resolved={last.resolved} via "
                         f"{last.action_type} {last.action_target}",
                     )

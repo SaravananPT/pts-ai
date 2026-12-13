@@ -75,14 +75,24 @@ class IncidentMemory:
         return rec
 
     def find_similar(
-        self, service: str | None, fault: str | None, *, limit: int = 5
+        self,
+        service: str | None,
+        fault: str | None,
+        *,
+        limit: int = 5,
+        resolved_only: bool = False,
     ) -> list[MemoryRecord]:
-        """Past incidents with the same diagnosed service and fault type."""
+        """Past incidents with the same diagnosed service and fault type.
+
+        ``resolved_only`` (Phase 15): only incidents whose remediation was VERIFIED
+        to recover the system. An unverified or failed resolution is not a
+        precedent, and recalling it as one would reinforce a wrong diagnosis."""
+        sql = "SELECT * FROM incidents WHERE diagnosed_service IS ? AND diagnosed_fault IS ?"
+        if resolved_only:
+            sql += " AND resolved = 1"
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM incidents WHERE diagnosed_service IS ? AND diagnosed_fault IS ? "
-                "ORDER BY row_id DESC LIMIT ?",
-                (service, fault, limit),
+                sql + " ORDER BY row_id DESC LIMIT ?", (service, fault, limit)
             ).fetchall()
         return [self._to_record(r) for r in rows]
 
