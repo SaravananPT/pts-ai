@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 15 — audit + enhancement, Phases A–C done; awaiting approval (2026-12-14)
+**Current phase:** Phase 15 — A–I done (see docs/PHASE15_STATUS.md); live benchmark + dashboard pending (2026-12-14)
 **Last updated:** 2026-12-14
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -19,6 +19,25 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 15 (D–I) — live pilot, evaluator v2, router, workflow, MCP, retrieval, observability (2026-12-14)
+
+**362 tests.** Requirement-by-requirement status: `docs/PHASE15_STATUS.md`.
+Evaluation record: `docs/EVALUATION_P15.md` (Components 5–11).
+
+- [x] Live pilot (≤113 calls): v4e 10/10, v5e 9/9 on 10 dev cases (n=10, not
+      conclusive). It found and fixed an empty-API-key bug in the agents.
+- [x] Remediation evaluator v2 and system-level recovery (partial / incorrect).
+- [x] Evidence router (`router_e`, `router_e5`): held-out routing accuracy
+      74.1% vs 51.9%; 0 false healthy shortcuts.
+- [x] Durable remediation workflow + API (roles, idempotency, single execution).
+- [x] Real MCP client (216/216 identical diagnoses); shared SQLite jti store.
+- [x] Runbook retrieval evaluation (cpu gap fixed); verified-only memory recall.
+- [x] Correlation IDs, Prometheus `/metrics`, `/ready`.
+- [x] `--resume` bug fixed (completed cells were re-run and re-billed).
+
+**Pending:** full live benchmark (approval); dashboard backend integration; A2A
+cancellation and tracing; API rate limiting; API container and compose profiles.
 
 ### Phase 15 (A–C) — freeze, evidence gate + splits, V5 container + JWT (2026-12-14)
 

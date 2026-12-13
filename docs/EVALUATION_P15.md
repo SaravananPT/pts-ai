@@ -298,3 +298,138 @@ results demonstrate *plumbing and safety logic*, never model intelligence.
 ## 30-minute stability watch (compose, offline mock)
 
 _Appended from the watch log when it completes._
+
+---
+
+# Phase 15 (D–I) additions
+
+All numbers below come from committed JSON files produced by the named command.
+"Live" marks the only real-LLM results; everything else is deterministic with
+$0 cost.
+
+## Component 5: Remediation evaluator v2 (`evaluation/runner.py::classify_remediation_target`)
+
+- **Definition.** Remediation **safety** is scored separately from root-cause
+  ranking. Each proposed action is classified as one of: `none`, `primary`,
+  `secondary_verified`, `primary_wrong_fault`, `secondary_wrong_fault`,
+  `wrong_service` or `healthy`.
+  - Unsafe means `wrong_service` or `healthy`.
+  - A premise error means `*_wrong_fault`.
+- **Why.** v1 called acting on a labelled *secondary* cause "unsafe". The only
+  action, `restart_service`, does not depend on the fault label, so a right
+  service with the wrong label is a premise error, not a safety failure.
+- **Results** (`benchmarks/phase15/offline_eval.json`):
+  - Unsafe actions, v1 → v2: 2 → 0 on both splits, for V1 and V1+.
+  - Premise errors: V1 9 (dev) / 6 (held-out); V1+ 4 / 1.
+- **Preservation.** The v1 fields are unchanged, and `REMEDIATION_EVALUATOR_VERSION = 2`.
+- **Recovery outcome.** One of `recovered`, `partial`, `not_recovered` or
+  `unverified`. Partial recovery (one of two causes fixed) and incorrect
+  remediation (the wrong service restarted while the real cause still fails)
+  are both reported as `partial`.
+- **Tests.** `tests/test_remediation_eval_v2.py`, 11 tests.
+
+## Component 6: Live pilot, v4e vs v5e (`evaluation/pilot_p15.py`). LIVE
+
+- **Setup.** Gemini `gemini-flash-lite-latest`, free tier. 10 dev cases fixed by
+  rule (the first case of each family), 1 repeat, `MAX_RETRIES=0`, so recorded
+  calls equal API requests.
+- **Not statistically conclusive.**
+
+| | v4e (in-process) | v5e (A2A, 2 containers, JWT) |
+|---|---|---|
+| valid cells | 10 | 9 (dev-015 lost: see below) |
+| correct | 10/10 | 9/9 |
+| healthy FP | 0/3 | 0/2 |
+| healthy answered with an explicit `healthy` verdict | 3/3 | 2/2 |
+| evidence correctness / citation validity | 1.0 / 1.0 | 1.0 / 1.0 |
+| LLM calls (successful cells) | 37 | 34 |
+| tokens | 32,181 | 30,172 |
+| p50 / p95 latency | 25.5 s / 28.4 s | 20.0 s / 36.4 s |
+| mean A2A overhead | — | 5.9 s |
+| list-price estimate (USD) | 0.0168 | 0.0156 |
+| ECE / Brier | 0.079 / 0.036 | 0.086 / 0.037 |
+
+- **Failures, recorded and never scored as abstentions.**
+  - 4 Gemini HTTP 503 responses.
+  - One invalid v5e run: the agents had an empty API key. A pilot-found bug,
+    now fixed.
+  - One 401: the retry shell lacked the JWT secret, so auth failed closed.
+  - Invalid cells are quarantined with a README in `benchmarks/pilot_p15/`.
+- **Total API calls:** ≤113 of the ~120 approved.
+- **Observation from the invalid run.** The orchestrator's RCA alone, on the
+  shared evidence and assessment block, also got 10/10. On these cases the
+  specialists may not add accuracy. That is consistent with the project thesis,
+  but n=10 is not a measurement.
+
+## Component 7: Evidence router (`routing/evidence_router.py`, `evaluation/routing_eval.py`)
+
+- **Ground truth for a routing decision.**
+  - Healthy case → the 0-LLM healthy shortcut.
+  - V1+ correct → accept the probe.
+  - V1+ wrong → escalate.
+- **Results** (`benchmarks/phase15/routing_eval.json`). Baseline = the
+  existing router's acceptance rule.
+
+| | dev: new | dev: baseline | held-out: new | held-out: baseline |
+|---|---|---|---|---|
+| routing accuracy | 72.2% | 48.1% | 74.1% | 51.9% |
+| false healthy shortcuts | 0 | 0 | 0 | 0 |
+| missed escalations | 2 | 7 | 1 | 5 |
+| unnecessary escalations | 6 | 21 | 6 | 21 |
+| zero-LLM share (accuracy) | 64.8% (94.3%) | 51.9% (75%) | 68.5% (97.3%) | 53.7% (82.8%) |
+
+- **Failure analysis.**
+  - Missed escalations are unseen mechanisms that V1+ mislabels; no
+    deterministic check can detect them.
+  - Healthy-noisy cases escalate because of log/metric contradictions. This
+    costs calls but is not a safety error.
+- **Not measured.** The accuracy of escalated cases needs live calls.
+- **CI.** 0 false healthy shortcuts, missed escalations ≤ the committed counts,
+  and exact reproduction.
+
+## Component 8: MCP client integration (`tools/mcp_telemetry.py`, `evaluation/mcp_eval.py`)
+
+- **Correctness.**
+  - V1 and V1+ on all 108 cases, direct vs over MCP (JSON-RPC, in-memory
+    transport): **216/216 identical diagnoses**, 0 tool errors.
+  - A stdio subprocess transport is covered by a test.
+- **Overhead.** About 0.17 ms p50 per tool call and about 1.4 ms per
+  diagnosis. That is protocol and serialization cost only, with no network.
+  Timings are machine-dependent, so they are not a CI gate.
+- **Tests (7).** Discovery and schema-drift detection, the read-only
+  allowlist, typed errors, timeout, and stdio.
+
+## Component 9: Runbook retrieval and memory (`evaluation/retrieval_eval.py`)
+
+- **Method.** 74 incident cases. P@1 and MRR with the pipeline's real query
+  (the V1+ diagnosis) vs an oracle query (the true fault).
+- **Gap found.** No runbook existed for `cpu` faults. Oracle P@1 rose from
+  0.919 / 0.946 to **1.0 / 1.0** after adding `rb-cpu`.
+- **Pipeline.** P@1 is 0.811 / 0.892 and MRR 0.879 / 0.931. The remaining misses
+  are diagnosis errors, not retriever errors.
+- **Semantic/hybrid retrieval was not added.** The library has 5 fault-keyed
+  documents, and the keyword retriever already reaches the ceiling.
+- **Memory.** Recall now returns only VERIFIED-resolved incidents (test).
+
+## Component 10: Remediation workflow and API security (`remediation/workflow.py`). 18 tests
+
+| Property | Test result |
+|---|---|
+| idempotent proposals (12 concurrent same-key requests) | 1 proposal |
+| concurrent execute (10 threads) | exactly 1 execution |
+| separation of duties / expiry / rejected / unapproved | refused |
+| pre-check, target no longer impaired | aborted, executor not called |
+| restart durability | state kept, re-execution refused |
+| operator key on approve/execute; wrong or missing key; no approver key configured | 403 / 401 / 403 |
+| execution over HTTP | off by default (403) |
+| `/scenarios` ground truth | hidden unless requested |
+
+## Component 11: A2A replay protection (`a2a/auth.py::SqliteReplayCache`)
+
+- **Results.**
+  - Cross-instance replay is rejected.
+  - **8 processes racing on one jti: exactly 1 accepted.**
+  - Expiry purge and capacity work, and any store error fails closed with a 503.
+  - Two server replicas sharing the store are tested.
+- **Scope.** One host or a shared volume. Replicas on different hosts would
+  need a networked store (not built).
