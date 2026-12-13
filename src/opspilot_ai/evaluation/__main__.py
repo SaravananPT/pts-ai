@@ -86,12 +86,16 @@ async def run_devops(
     for _rep in range(repeats):
         for case in cases:
             counter += 1
-            if store is not None and store.is_done(architecture, case.id):
-                continue  # already completed on a previous run — do not repeat
             telemetry = FixtureTelemetry(case)
             arch = build_architecture(
                 architecture, telemetry=telemetry, shared_invoker=shared_invoker
             )
+            # Phase 15 fix: the store is keyed by the architecture LABEL
+            # (``arch.name``, e.g. "v1_deterministic"), not the CLI id ("v1").
+            # Checking the CLI id never matched, so --resume repeated (and re-billed)
+            # already-completed cells for every arch whose id != label.
+            if store is not None and store.is_done(arch.name, case.id):
+                continue  # already completed on a previous run — do not repeat
             incident = Incident(
                 incident_id=f"INC-{run_id}-{counter:04d}",
                 description=case.symptom_description(),
