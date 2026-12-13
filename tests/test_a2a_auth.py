@@ -204,3 +204,84 @@ async def test_client_refuses_card_with_unexpected_identity() -> None:
         )
         with pytest.raises(A2AProtocolError, match="identity"):
             await client.send(_req(), context_id="c")
+
+
+# --- shared (cross-replica) replay protection --------------------------------
+def _replay_worker(args: tuple[str, str]) -> bool:
+    """Runs in a separate PROCESS: True if this process's use of the jti was accepted."""
+    from opspilot_ai.a2a import auth
+
+    path, jti = args
+    try:
+        auth.SqliteReplayCache(path).check_and_store(jti, time.time() + 60, time.time())
+        return True
+    except auth.A2AAuthError:
+        return False
+
+
+def test_sqlite_replay_blocks_reuse_across_instances(tmp_path: Any) -> None:
+    from opspilot_ai.a2a.auth import SqliteReplayCache
+
+    db = tmp_path / "jti.db"
+    replica_a, replica_b = SqliteReplayCache(db), SqliteReplayCache(db)
+    replica_a.check_and_store("j-shared", NOW + 60, NOW)
+    with pytest.raises(A2AAuthError, match="replayed"):
+        replica_b.check_and_store("j-shared", NOW + 60, NOW)  # other replica
+
+
+def test_sqlite_replay_is_atomic_under_concurrent_processes(tmp_path: Any) -> None:
+    """8 processes race to use the SAME jti: exactly one may win."""
+    import multiprocessing as mp
+
+    from opspilot_ai.a2a.auth import SqliteReplayCache
+
+    db = str(tmp_path / "jti.db")
+    SqliteReplayCache(db)  # create schema
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(8) as pool:
+        results = pool.map(_replay_worker, [(db, "j-race")] * 8)
+    assert sum(results) == 1
+
+
+def test_sqlite_replay_expiry_and_capacity(tmp_path: Any) -> None:
+    from opspilot_ai.a2a.auth import SqliteReplayCache
+
+    cache = SqliteReplayCache(tmp_path / "jti.db", max_entries=1)
+    cache.check_and_store("a", NOW + 10, NOW)
+    with pytest.raises(A2AAuthError) as exc:
+        cache.check_and_store("b", NOW + 10, NOW)
+    assert exc.value.status == 503  # full: fail closed
+    cache.check_and_store("b", NOW + 100, NOW + 20)  # 'a' expired and purged: room again
+    roomy = SqliteReplayCache(tmp_path / "jti2.db")
+    roomy.check_and_store("a", NOW + 10, NOW)
+    roomy.check_and_store("a", NOW + 100, NOW + 20)  # an expired jti does not block forever
+
+
+def test_sqlite_replay_store_failure_fails_closed(tmp_path: Any) -> None:
+    from opspilot_ai.a2a.auth import SqliteReplayCache
+
+    cache = SqliteReplayCache(tmp_path / "jti.db")
+    (tmp_path / "jti.db").unlink()
+    (tmp_path / "jti.db").mkdir()  # the path is now a directory: store unusable
+    with pytest.raises(A2AAuthError) as exc:
+        cache.check_and_store("x", NOW + 10, NOW)
+    assert exc.value.status == 503
+
+
+def test_server_uses_shared_replay_store(tmp_path: Any, monkeypatch: Any) -> None:
+    """Two server instances (replicas) sharing OPSPILOT_A2A__REPLAY_DB: a token
+    accepted by replica A is rejected by replica B."""
+    from opspilot_ai.config.settings import get_settings
+
+    monkeypatch.setenv("OPSPILOT_A2A__REPLAY_DB", str(tmp_path / "jti.db"))
+    get_settings.cache_clear()
+    try:
+        with (
+            serving(ROLE_TELEMETRY, jwt_secret=SECRET) as a,
+            serving(ROLE_TELEMETRY, jwt_secret=SECRET) as b,
+        ):
+            tok = _forge(_live_claims())
+            assert _post(a, tok).status_code not in (401, 403)
+            assert _post(b, tok).status_code == 401
+    finally:
+        get_settings.cache_clear()

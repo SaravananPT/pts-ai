@@ -90,6 +90,10 @@ class A2ASettings(BaseModel):
     jwt_issuer: str = "opspilot-orchestrator"
     jwt_ttl_seconds: int = Field(default=60, gt=0, le=300)
     jwt_leeway_seconds: int = Field(default=5, ge=0, le=60)
+    # Shared jti replay store (SQLite file). Unset = per-process memory cache.
+    # Point replicas of one agent at the same file (shared volume) to block a
+    # token replayed against another replica.
+    replay_db: str | None = None
     # Per-request reliability knobs (client side).
     connect_timeout_seconds: float = Field(default=5.0, gt=0)
     request_timeout_seconds: float = Field(default=45.0, gt=0)

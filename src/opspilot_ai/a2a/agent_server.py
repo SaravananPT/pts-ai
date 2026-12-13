@@ -40,7 +40,13 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from opspilot_ai.a2a.auth import A2AAuthError, TokenVerifier, audience_for
+from opspilot_ai.a2a.auth import (
+    A2AAuthError,
+    ReplayStore,
+    SqliteReplayCache,
+    TokenVerifier,
+    audience_for,
+)
 from opspilot_ai.a2a.specialists import (
     ROLE_DEPENDENCY,
     ROLE_TELEMETRY,
@@ -253,6 +259,9 @@ def build_app(
     )
     if jwt_secret is None and settings.a2a.jwt_secret is not None:
         jwt_secret = settings.a2a.jwt_secret.get_secret_value()
+    replay: ReplayStore | None = (
+        SqliteReplayCache(settings.a2a.replay_db) if settings.a2a.replay_db else None
+    )
     verifier = (
         TokenVerifier(
             jwt_secret,  # validated (>= 32 bytes) here: a weak secret fails startup
@@ -260,6 +269,7 @@ def build_app(
             audience=audience_for(role),
             required_scope=_SKILLS[role].id,
             leeway_s=settings.a2a.jwt_leeway_seconds,
+            replay_cache=replay,
         )
         if jwt_secret
         else None

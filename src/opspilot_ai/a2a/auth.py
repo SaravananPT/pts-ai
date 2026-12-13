@@ -20,15 +20,19 @@ the token):
 * **Expiry / not-before** with a small leeway for clock skew, and a **maximum
   lifetime** (exp - iat <= 300 s) so a leaked long-lived token is refused.
 * **Per-skill authorization:** ``scope`` must contain this agent's skill id.
-* **Replay protection:** each ``jti`` is accepted once until it expires.
+* **Replay protection:** each ``jti`` is accepted once until it expires. Per
+  process by default; shared across replicas on one host with
+  ``OPSPILOT_A2A__REPLAY_DB`` (:class:`SqliteReplayCache`).
 """
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 import time
 import uuid
-from typing import Any
+from pathlib import Path
+from typing import Any, Protocol
 
 import jwt
 
@@ -91,6 +95,10 @@ def mint_token(
     return jwt.encode(claims, validate_secret(secret), algorithm=ALGORITHM)
 
 
+class ReplayStore(Protocol):
+    def check_and_store(self, jti: str, exp: float, now: float) -> None: ...
+
+
 class ReplayCache:
     """Remembers accepted ``jti`` values until they expire. Bounded: when full of
     unexpired entries it refuses new tokens (fail closed) instead of forgetting."""
@@ -111,6 +119,63 @@ class ReplayCache:
             self._seen[jti] = exp
 
 
+class SqliteReplayCache:
+    """Replay protection SHARED by every process that opens the same file.
+
+    The process-local :class:`ReplayCache` cannot stop a token replayed against
+    a second replica of the same agent. This store makes detection atomic
+    across threads and processes: the ``INSERT`` on the ``jti`` primary key
+    either succeeds (first use) or raises ``IntegrityError`` (replay). There is
+    no check-then-write race. It reuses SQLite, which the project already depends
+    on for incident memory, so no new infrastructure is added.
+
+    Scope: replicas that share a filesystem (one host, or a shared volume).
+    Replicas on different hosts need a networked store; that is documented, not
+    built.
+    """
+
+    def __init__(self, path: Path | str, *, max_entries: int = 100_000) -> None:
+        self._path = str(path)
+        self._max = max_entries
+        with self._connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS a2a_jti (jti TEXT PRIMARY KEY, exp REAL NOT NULL)"
+            )
+            db.execute("CREATE INDEX IF NOT EXISTS a2a_jti_exp ON a2a_jti(exp)")
+
+    def _connect(self) -> sqlite3.Connection:
+        # A connection per call keeps this safe across threads; busy_timeout makes
+        # concurrent writers wait for the lock instead of failing.
+        db = sqlite3.connect(self._path, timeout=5.0, isolation_level=None)
+        db.execute("PRAGMA busy_timeout=5000")
+        return db
+
+    def check_and_store(self, jti: str, exp: float, now: float) -> None:
+        try:
+            db = self._connect()
+        except sqlite3.Error as exc:
+            raise A2AAuthError("replay store unavailable", status=503) from exc
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM a2a_jti WHERE exp <= ?", (now,))
+            (count,) = db.execute("SELECT COUNT(*) FROM a2a_jti").fetchone()
+            if count >= self._max:
+                db.execute("ROLLBACK")
+                raise A2AAuthError("replay cache full; refusing new tokens", status=503)
+            try:
+                db.execute("INSERT INTO a2a_jti (jti, exp) VALUES (?, ?)", (jti, exp))
+            except sqlite3.IntegrityError as exc:
+                db.execute("ROLLBACK")
+                raise A2AAuthError("token replayed (jti already used)") from exc
+            db.execute("COMMIT")
+        except sqlite3.Error as exc:
+            # Lock timeout or disk error: fail CLOSED (deny), never skip the check.
+            raise A2AAuthError("replay store unavailable", status=503) from exc
+        finally:
+            db.close()
+
+
 class TokenVerifier:
     def __init__(
         self,
@@ -120,7 +185,7 @@ class TokenVerifier:
         audience: str,
         required_scope: str,
         leeway_s: int = DEFAULT_LEEWAY_S,
-        replay_cache: ReplayCache | None = None,
+        replay_cache: ReplayStore | None = None,
     ) -> None:
         self._key = validate_secret(secret)
         self._issuer = issuer
