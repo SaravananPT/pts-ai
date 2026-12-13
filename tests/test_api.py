@@ -54,10 +54,13 @@ def test_health() -> None:
     assert _client().get("/health").json()["status"] == "ok"
 
 
-def test_scenarios_lists_ground_truth() -> None:
+def test_scenarios_lists_ground_truth_only_on_request() -> None:
+    # Phase 15: ground truth is no longer returned by default (answer leakage).
     body = _client().get("/scenarios").json()
     ids = {s["id"] for s in body}
     assert {"payment-latency-cascade", "order-error-spike"} <= ids
+    assert all("expected_root_cause" not in s for s in body)
+    body = _client().get("/scenarios?include_ground_truth=true").json()
     assert all("expected_root_cause" in s for s in body)
 
 

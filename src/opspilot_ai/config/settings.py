@@ -128,7 +128,16 @@ class Settings(BaseSettings):
     log_json: bool = False
 
     # API key for the FastAPI backend. If unset, auth is disabled (local dev).
+    # Role: operator (diagnose, propose remediation, read).
     api_key: SecretStr | None = None
+    # Phase 15: a SEPARATE key for the approver role (approve/reject, execute).
+    # Unset = approval endpoints refuse every request (fail closed).
+    approver_api_key: SecretStr | None = None
+    # Durable remediation workflow state (SQLite).
+    remediation_db: str = "data/remediation.db"
+    # Executing a restart over HTTP touches the simulation's containers. Off by
+    # default; even when on, only allowlisted actions on simulated services run.
+    remediation_execution_enabled: bool = False
 
     # Langfuse LLM observability (cloud, opt-in). Tracing is enabled only when
     # both keys are present. Host defaults to Langfuse cloud.

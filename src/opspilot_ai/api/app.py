@@ -11,8 +11,10 @@ stub (no sim, no LLM).
 
 from __future__ import annotations
 
+import hmac
 import time
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -28,6 +30,7 @@ from opspilot_ai.logging import configure_logging, get_logger
 from opspilot_ai.memory.store import IncidentMemory
 from opspilot_ai.observability import configure_observability
 from opspilot_ai.remediation.planner import plan_remediation
+from opspilot_ai.remediation.workflow import RemediationWorkflow, WorkflowError
 from opspilot_ai.schemas.incident import Diagnosis, Incident
 from opspilot_ai.schemas.memory import MemoryRecord
 from opspilot_ai.tools.topology import default_topology
@@ -42,11 +45,25 @@ class DiagnoseRequest(BaseModel):
     architecture: str = "router"
 
 
+class DecisionRequest(BaseModel):
+    approve: bool
+    note: str = Field(default="", max_length=500)
+
+
+ROLE_OPERATOR = "operator"
+ROLE_APPROVER = "approver"
+
+
+def _same(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     architecture_builder: ArchitectureBuilder | None = None,
     memory: IncidentMemory | None = None,
+    workflow: RemediationWorkflow | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.log_json)
@@ -75,12 +92,53 @@ def create_app(
     authorizer = ActionAuthorizer({"restart_service"}, topology.names())
     app = FastAPI(title="PTS AI — OpsPilot", version="0.1.0")
 
-    def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
-        expected = settings.api_key.get_secret_value() if settings.api_key else None
-        if expected is None:
-            return  # auth disabled in local dev
-        if x_api_key != expected:
+    operator_key = settings.api_key.get_secret_value() if settings.api_key else None
+    approver_key = (
+        settings.approver_api_key.get_secret_value() if settings.approver_api_key else None
+    )
+
+    def caller_role(x_api_key: str | None = Header(default=None)) -> str:
+        """Role from the presented key, compared in constant time (Phase 15 fix:
+        was ``!=``). No operator key configured = local dev: anonymous operator."""
+        if x_api_key is not None:
+            if approver_key is not None and _same(x_api_key, approver_key):
+                return ROLE_APPROVER
+            if operator_key is not None and _same(x_api_key, operator_key):
+                return ROLE_OPERATOR
             raise HTTPException(status_code=401, detail="invalid or missing API key")
+        if operator_key is None:
+            return "anonymous"
+        raise HTTPException(status_code=401, detail="invalid or missing API key")
+
+    def require_api_key(role: str = Depends(caller_role)) -> str:
+        return role
+
+    def require_approver(role: str = Depends(caller_role)) -> str:
+        # Fails closed: without a configured approver key nobody can approve.
+        if role != ROLE_APPROVER:
+            raise HTTPException(status_code=403, detail="approver role required")
+        return role
+
+    wf_state: dict[str, RemediationWorkflow] = {}
+
+    def get_workflow() -> RemediationWorkflow:
+        if workflow is not None:
+            return workflow
+        if "wf" not in wf_state:
+            from opspilot_ai.remediation.executor import DockerRestartExecutor
+            from opspilot_ai.remediation.workflow import telemetry_pre_check
+            from opspilot_ai.tools.telemetry import TelemetryTool
+            from opspilot_ai.verification.verifier import RecoveryVerifier
+
+            tel = TelemetryTool(topology.endpoints())
+            wf_state["wf"] = RemediationWorkflow(
+                settings.remediation_db,
+                executor=DockerRestartExecutor(frozenset(topology.names())),
+                verifier=RecoveryVerifier(tel, min_requests=1, window_s=15.0, poll_interval_s=2.0),
+                watch_services=topology.names(),
+                pre_check=telemetry_pre_check(tel),
+            )
+        return wf_state["wf"]
 
     @app.middleware("http")
     async def audit_log(request: Request, call_next: Callable[[Request], object]) -> Response:
@@ -100,16 +158,20 @@ def create_app(
         return {"status": "ok", "environment": settings.environment}
 
     @app.get("/scenarios")
-    async def scenarios() -> list[dict[str, object]]:
-        return [
-            {
-                "id": s.id,
-                "difficulty": s.difficulty,
-                "title": s.title,
-                "expected_root_cause": s.expected_root_cause.model_dump(),
-            }
-            for s in load_scenarios()
-        ]
+    async def scenarios(
+        include_ground_truth: bool = False, role: str = Depends(caller_role)
+    ) -> list[dict[str, object]]:
+        """Scenario catalogue. Ground truth (the expected root cause) is omitted by
+        default (Phase 15): any client of the diagnosis API, including an agent,
+        could otherwise read the answers. Evaluation tooling can ask for it
+        explicitly with ``include_ground_truth=true``."""
+        out: list[dict[str, object]] = []
+        for s in load_scenarios():
+            row: dict[str, object] = {"id": s.id, "difficulty": s.difficulty, "title": s.title}
+            if include_ground_truth:
+                row["expected_root_cause"] = s.expected_root_cause.model_dump()
+            out.append(row)
+        return out
 
     @app.post("/diagnose", dependencies=[Depends(require_api_key)])
     async def diagnose(req: DiagnoseRequest) -> Diagnosis:
@@ -154,6 +216,97 @@ def create_app(
             "note": "dry-run: execution requires human approval via the resolution "
             "pipeline (CLI `make resolve`), not over HTTP",
         }
+
+    # --- Phase 15: durable, approval-gated remediation workflow ---------------
+    def _wf_error(exc: WorkflowError) -> HTTPException:
+        return HTTPException(status_code=exc.status, detail=str(exc))
+
+    @app.post("/remediation/proposals")
+    async def propose(
+        req: DiagnoseRequest,
+        response: Response,
+        role: str = Depends(require_api_key),
+        idempotency_key: str | None = Header(default=None, max_length=128),
+    ) -> dict[str, Any]:
+        """Diagnose, plan (deterministic) and authorize, then store a PROPOSAL.
+        Nothing executes here. Repeating the request with the same
+        ``Idempotency-Key`` returns the original proposal."""
+        if req.architecture not in ARCHITECTURE_IDS:
+            raise HTTPException(
+                status_code=400, detail=f"unknown architecture '{req.architecture}'"
+            )
+        wf = get_workflow()
+        if idempotency_key:
+            # A retried request must not re-run diagnosis (LLM cost) or re-propose.
+            existing = wf.find_by_key(idempotency_key)
+            if existing is not None:
+                if existing.incident_id != req.incident_id:
+                    raise HTTPException(
+                        status_code=422, detail="idempotency key reused for a different incident"
+                    )
+                return {"proposal": existing.public(), "created": False}
+        diagnosis = await builder(req.architecture).investigate(
+            Incident(
+                incident_id=req.incident_id,
+                description=req.description,
+                affected_services=req.affected_services,
+            )
+        )
+        plan = plan_remediation(diagnosis)
+        if plan.action is None:
+            return {"proposal": None, "reason": plan.reason}
+        authz = authorizer.authorize(plan.action)
+        if not authz.allowed:
+            return {"proposal": None, "reason": f"not authorized: {authz.reason}"}
+        try:
+            proposal, created = wf.propose(
+                incident_id=req.incident_id,
+                action=plan.action,
+                diagnosis=diagnosis.model_dump(mode="json"),
+                proposed_by=role,
+                idempotency_key=idempotency_key,
+            )
+        except WorkflowError as exc:
+            raise _wf_error(exc) from exc
+        response.status_code = 201 if created else 200
+        return {"proposal": proposal.public(), "created": created}
+
+    @app.get("/remediation/proposals/{proposal_id}")
+    async def get_proposal(
+        proposal_id: str, role: str = Depends(require_api_key)
+    ) -> dict[str, Any]:
+        wf = get_workflow()
+        try:
+            p = wf.get(proposal_id)
+        except WorkflowError as exc:
+            raise _wf_error(exc) from exc
+        return {"proposal": p.public(), "audit": wf.audit_trail(proposal_id)}
+
+    @app.post("/remediation/proposals/{proposal_id}/decision")
+    async def decide(
+        proposal_id: str, req: DecisionRequest, role: str = Depends(require_approver)
+    ) -> dict[str, Any]:
+        try:
+            p = get_workflow().decide(
+                proposal_id, approve=req.approve, approver=role, note=req.note
+            )
+        except WorkflowError as exc:
+            raise _wf_error(exc) from exc
+        return {"proposal": p.public()}
+
+    @app.post("/remediation/proposals/{proposal_id}/execute")
+    async def execute(proposal_id: str, role: str = Depends(require_approver)) -> dict[str, Any]:
+        if not settings.remediation_execution_enabled:
+            raise HTTPException(
+                status_code=403,
+                detail="remediation execution over HTTP is disabled "
+                "(OPSPILOT_REMEDIATION_EXECUTION_ENABLED)",
+            )
+        try:
+            p = await get_workflow().execute(proposal_id, actor=role)
+        except WorkflowError as exc:
+            raise _wf_error(exc) from exc
+        return {"proposal": p.public()}
 
     @app.get("/incidents", dependencies=[Depends(require_api_key)])
     async def incidents(limit: int = 20) -> list[MemoryRecord]:
