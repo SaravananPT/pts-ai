@@ -84,6 +84,12 @@ class A2ASettings(BaseModel):
     dependency_url: str = "http://127.0.0.1:41242"
     # Shared bearer token; when unset, auth is disabled (local dev/tests).
     api_key: SecretStr | None = None
+    # Phase 15 (G9): short-lived, audience-bound JWTs per call (see a2a/auth.py).
+    # When set, agents REQUIRE a valid JWT and the static api_key is not accepted.
+    jwt_secret: SecretStr | None = None
+    jwt_issuer: str = "opspilot-orchestrator"
+    jwt_ttl_seconds: int = Field(default=60, gt=0, le=300)
+    jwt_leeway_seconds: int = Field(default=5, ge=0, le=60)
     # Per-request reliability knobs (client side).
     connect_timeout_seconds: float = Field(default=5.0, gt=0)
     request_timeout_seconds: float = Field(default=45.0, gt=0)
@@ -108,6 +114,9 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # An empty value means "unset" (compose passes ${VAR:-} as ""), so an empty
+        # secret can never silently become a configured-but-blank credential.
+        env_ignore_empty=True,
     )
 
     environment: str = "local"

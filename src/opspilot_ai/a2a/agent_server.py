@@ -9,6 +9,7 @@ structured artifact. JSONRPC-over-HTTP binding only (no gRPC).
 
 from __future__ import annotations
 
+import hmac
 import logging
 from typing import Any
 
@@ -39,6 +40,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from opspilot_ai.a2a.auth import A2AAuthError, TokenVerifier, audience_for
 from opspilot_ai.a2a.specialists import (
     ROLE_DEPENDENCY,
     ROLE_TELEMETRY,
@@ -75,7 +77,7 @@ def build_agent_card(role: str, host: str, port: int) -> AgentCard:
     """Public Agent Card describing this specialist's identity, skills and endpoint."""
     base = f"http://{host}:{port}"
     return AgentCard(
-        name=f"opspilot-{role}-specialist",
+        name=audience_for(role),
         description=f"OpsPilot {role} specialist (A2A). Analyzes incident evidence and "
         f"returns structured findings.",
         provider=AgentProvider(
@@ -158,20 +160,43 @@ class SpecialistAgentExecutor(AgentExecutor):
         await updater.cancel()
 
 
-class _BearerAuthMiddleware(BaseHTTPMiddleware):
-    """Require ``Authorization: Bearer <key>`` on A2A invocation paths when a key
-    is configured. The public Agent Card stays unauthenticated (discovery)."""
+class _AuthMiddleware(BaseHTTPMiddleware):
+    """Authenticate A2A invocation paths; the public Agent Card stays open.
 
-    def __init__(self, app: Any, api_key: str | None) -> None:
+    Precedence: a configured JWT verifier (short-lived, audience+skill-bound,
+    replay-protected) > legacy static bearer key (constant-time compare) > open
+    (local dev only). Every failure returns 401/403 with a reason and never echoes
+    the presented credential."""
+
+    def __init__(self, app: Any, api_key: str | None, verifier: TokenVerifier | None) -> None:
         super().__init__(app)
         self._key = api_key
+        self._verifier = verifier
 
     async def dispatch(self, request: Request, call_next: Any) -> Any:
-        if self._key and request.url.path.startswith("/a2a"):
+        if request.url.path.startswith("/a2a") and (self._verifier or self._key):
             header = request.headers.get("authorization", "")
-            if header != f"Bearer {self._key}":
-                return JSONResponse({"error": "unauthorized"}, status_code=401)
+            scheme, _, credential = header.partition(" ")
+            if scheme.lower() != "bearer" or not credential:
+                return _deny(401, "missing bearer credential")
+            if self._verifier is not None:
+                try:
+                    self._verifier.verify(credential)
+                except A2AAuthError as exc:
+                    logger.warning("a2a.auth_denied reason=%s", exc.reason)
+                    return _deny(exc.status, exc.reason)
+            elif not hmac.compare_digest(credential.encode(), (self._key or "").encode()):
+                # Constant-time comparison: no timing side channel on the shared key.
+                return _deny(401, "unauthorized")
         return await call_next(request)
+
+
+def _deny(status: int, reason: str) -> JSONResponse:
+    return JSONResponse(
+        {"error": "unauthorized" if status == 401 else "forbidden", "reason": reason},
+        status_code=status,
+        headers={"WWW-Authenticate": "Bearer"} if status == 401 else None,
+    )
 
 
 def build_app(
@@ -180,6 +205,7 @@ def build_app(
     invoker: Any | None = None,
     model: Any | None = None,
     api_key: str | None = None,
+    jwt_secret: str | None = None,
     host: str | None = None,
     port: int | None = None,
 ) -> FastAPI:
@@ -195,8 +221,14 @@ def build_app(
     settings = get_settings()
     if invoker is None or model is None:
         from opspilot_ai.architectures.langchain_model import LLMInvoker, build_chat_model
+        from opspilot_ai.config.settings import LLMProvider
 
         invoker = invoker or LLMInvoker.from_settings(settings.llm)
+        if model is None and settings.llm.provider is LLMProvider.MOCK:
+            # Offline container mode: real LiteLLM pipeline, no network (a2a/mock.py).
+            from opspilot_ai.a2a.mock import build_offline_model
+
+            model = build_offline_model(role)
         # Same model V4 uses for its in-process specialists (fast tier), so V4 vs V5
         # differs only in transport (Phase 15, G8).
         model = model or build_chat_model(settings.llm, model_name=settings.llm.fast_model)
@@ -219,5 +251,18 @@ def build_app(
             request_handler=handler, rpc_url=_JSONRPC_PATH, enable_v0_3_compat=True
         ),
     )
-    app.add_middleware(_BearerAuthMiddleware, api_key=api_key)
+    if jwt_secret is None and settings.a2a.jwt_secret is not None:
+        jwt_secret = settings.a2a.jwt_secret.get_secret_value()
+    verifier = (
+        TokenVerifier(
+            jwt_secret,  # validated (>= 32 bytes) here: a weak secret fails startup
+            issuer=settings.a2a.jwt_issuer,
+            audience=audience_for(role),
+            required_scope=_SKILLS[role].id,
+            leeway_s=settings.a2a.jwt_leeway_seconds,
+        )
+        if jwt_secret
+        else None
+    )
+    app.add_middleware(_AuthMiddleware, api_key=api_key, verifier=verifier)
     return app

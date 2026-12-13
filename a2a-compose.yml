@@ -1,8 +1,25 @@
 # V5 distributed A2A specialists — two independently-deployed agent containers.
 # The LangGraph orchestrator runs on the host (benchmark/API process) and reaches
 # these over A2A at 127.0.0.1:41241 / :41242. The 3-service simulation
-# (simulation/docker-compose.yml) is UNCHANGED and not required for the offline
-# `production` suite — only these two agents are. Lightweight for an 8 GB M1.
+# (simulation/docker-compose.yml) is not required for the offline suites.
+#
+# Phase 15 (G3) — what changed and why (root cause in docs/V5_A2A.md):
+#  * mem_limit 320m -> 512m. Measured: the specialist idles at ~283 MiB (LiteLLM's
+#    import alone is ~210 MiB) and peaked at 290 MiB under a 120-task offline soak;
+#    at 320m the first live task was OOM-KILLED (exit 137, OOMKilled=true).
+#  * restart: "no" (was unless-stopped). The restart policy hid the OOM kill: the
+#    restarted container reported ExitCode 0, which was misread as a "clean exit".
+#    Failures must be visible; add a restart policy in a real deployment only with
+#    alerting on RestartCount/OOMKilled.
+#  * env allowlist (was `env_file: .env`, which injected every secret in .env,
+#    including Langfuse keys, into both agents). Values are interpolated from .env;
+#    empty values are treated as unset (settings env_ignore_empty).
+#  * per-agent LLM request budget: each process rate-limits itself, so two agents
+#    + the orchestrator at 15 RPM each could send 45 RPM against a 15 RPM free tier.
+#    Default 5 RPM per agent; run the orchestrator at 5 for V5 live runs.
+#
+# Offline mode for lifecycle/soak testing (no network, no cost):
+#   OPSPILOT_LLM__PROVIDER=mock A2A_AGENT_RPM=0 make a2a-up
 
 name: opspilot-a2a
 
@@ -11,53 +28,59 @@ x-agent-base: &agent-base
     context: .
     dockerfile: Dockerfile.a2a
   image: opspilot-a2a:latest
-  restart: unless-stopped
-  mem_limit: 320m
+  restart: "no"
   init: true
+  mem_limit: 512m
   cpus: 0.5
-  # Gemini/LiteLLM config (API key, model) comes from the repo-root .env so the
-  # specialists call the SAME provider the rest of the project uses.
-  env_file: [.env]
+  stop_grace_period: 15s
   networks: [a2anet]
+
+x-agent-env: &agent-env
+  OPSPILOT_LLM__PROVIDER: ${OPSPILOT_LLM__PROVIDER:-gemini}
+  OPSPILOT_LLM__MODEL: ${OPSPILOT_LLM__MODEL:-gemini-flash-lite-latest}
+  OPSPILOT_LLM__MODEL_FAST: ${OPSPILOT_LLM__MODEL_FAST:-}
+  OPSPILOT_LLM__API_KEY: ${OPSPILOT_LLM__API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPSPILOT_LLM__REQUESTS_PER_MINUTE: ${A2A_AGENT_RPM:-5}
+  OPSPILOT_A2A__API_KEY: ${OPSPILOT_A2A__API_KEY:-}
+  OPSPILOT_A2A__JWT_SECRET: ${OPSPILOT_A2A__JWT_SECRET:-}
+  OPSPILOT_A2A__JWT_ISSUER: ${OPSPILOT_A2A__JWT_ISSUER:-opspilot-orchestrator}
+  OPSPILOT_A2A__HOST: 0.0.0.0
+  OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
+  # Specialists don't need tracing; keep the SDK's legacy tracer off.
+  OTEL_SDK_DISABLED: "true"
+  OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"
 
 services:
   telemetry-agent:
     <<: *agent-base
     container_name: opspilot-telemetry-agent
     environment:
+      <<: *agent-env
       OPSPILOT_A2A__ROLE: telemetry
-      OPSPILOT_A2A__HOST: 0.0.0.0
       OPSPILOT_A2A__PORT: "41241"
-      OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
-      # Specialists don't need tracing; the a2a-sdk + langfuse OTel exporters
-      # otherwise destabilize the container process. Keep it off.
-      OTEL_SDK_DISABLED: "true"
-      OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"
     ports: ["127.0.0.1:41241:41241"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41241/.well-known/agent-card.json').getcode()==200 else 1)"]
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 8s
+      start_period: 15s
 
   dependency-agent:
     <<: *agent-base
     container_name: opspilot-dependency-agent
     environment:
+      <<: *agent-env
       OPSPILOT_A2A__ROLE: dependency
-      OPSPILOT_A2A__HOST: 0.0.0.0
       OPSPILOT_A2A__PORT: "41242"
-      OPSPILOT_A2A__ADVERTISE_HOST: 127.0.0.1
-      OTEL_SDK_DISABLED: "true"
-      OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"
     ports: ["127.0.0.1:41242:41242"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:41242/.well-known/agent-card.json').getcode()==200 else 1)"]
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 8s
+      start_period: 15s
 
 networks:
   a2anet:

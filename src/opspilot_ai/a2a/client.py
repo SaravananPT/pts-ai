@@ -13,6 +13,8 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
@@ -20,6 +22,7 @@ from a2a.client import A2ACardResolver, ClientConfig, create_client
 from a2a.helpers import get_artifact_text
 from a2a.types import Message, Part, Role, SendMessageRequest, TaskState
 
+from opspilot_ai.a2a.auth import mint_token
 from opspilot_ai.a2a.errors import A2AProtocolError, A2ATimeoutError, A2AUnavailableError
 from opspilot_ai.a2a.specialists import SpecialistRequest, SpecialistResult
 
@@ -50,9 +53,24 @@ class A2ASpecialistClient:
         request_timeout: float = 45.0,
         max_retries: int = 2,
         retry_base_delay: float = 0.5,
+        expected_identity: str | None = None,
+        skill: str | None = None,
+        jwt_secret: str | None = None,
+        jwt_issuer: str = "opspilot-orchestrator",
+        jwt_ttl_seconds: int = 60,
     ) -> None:
         self.url = url.rstrip("/")
         self._api_key = api_key
+        # Phase 15 (G9): who we expect to talk to and what we ask it to do. The card
+        # must name `expected_identity` and advertise THIS origin, or no credential
+        # is ever sent (a spoofed/redirecting card could otherwise harvest it).
+        self._expected_identity = expected_identity
+        self._skill = skill
+        self._jwt_secret = jwt_secret
+        self._jwt_issuer = jwt_issuer
+        self._jwt_ttl = jwt_ttl_seconds
+        if jwt_secret and not (expected_identity and skill):
+            raise ValueError("JWT auth requires expected_identity (audience) and skill")
         self._connect_timeout = connect_timeout
         self._request_timeout = request_timeout
         self._max_retries = max_retries
@@ -67,7 +85,7 @@ class A2ASpecialistClient:
         raises :class:`A2AUnavailableError`/:class:`A2ATimeoutError`/:class:`A2AProtocolError`
         on give-up — never a fabricated result."""
         stats = CallStats()
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         start = loop.time()
         attempt = 0
         last_exc: Exception | None = None
@@ -96,11 +114,55 @@ class A2ASpecialistClient:
         stats.latency_s = loop.time() - start
         raise last_exc or A2AUnavailableError(f"{self.url} failed")
 
+    def _auth_headers(self) -> dict[str, str]:
+        """A fresh credential per attempt: JWT if configured, else the static key."""
+        if self._jwt_secret:
+            assert self._expected_identity is not None and self._skill is not None
+            token = mint_token(
+                self._jwt_secret,
+                issuer=self._jwt_issuer,
+                audience=self._expected_identity,
+                skill=self._skill,
+                ttl_s=self._jwt_ttl,
+            )
+            return {"Authorization": f"Bearer {token}"}
+        if self._api_key:
+            return {"Authorization": f"Bearer {self._api_key}"}
+        return {}
+
+    def _check_card(self, card: Any) -> None:
+        """Trust check BEFORE any credential leaves this process (fail closed).
+
+        A2A clients dial the URL the card advertises, not the discovery URL. If a
+        card advertised another host, the credential would go there. So the
+        JSONRPC interface must share the configured scheme/host/port, and the card
+        must carry the identity we mean to authenticate to."""
+        if self._expected_identity and card.name != self._expected_identity:
+            raise A2AProtocolError(
+                f"{self.url} agent card identity {card.name!r} != expected "
+                f"{self._expected_identity!r}"
+            )
+        want = urlsplit(self.url)
+        jsonrpc = [
+            i.url for i in card.supported_interfaces if i.protocol_binding.upper() == "JSONRPC"
+        ]
+        if not jsonrpc:
+            raise A2AProtocolError(f"{self.url} agent card advertises no JSONRPC interface")
+        for url in jsonrpc:
+            got = urlsplit(url)
+            if (got.scheme, got.hostname, got.port) != (want.scheme, want.hostname, want.port):
+                raise A2AProtocolError(
+                    f"{self.url} agent card advertises untrusted endpoint {url!r}; "
+                    f"refusing to send credentials"
+                )
+
     async def _send_once(self, req: SpecialistRequest, context_id: str) -> SpecialistResult:
-        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         timeout = httpx.Timeout(self._request_timeout, connect=self._connect_timeout)
-        async with httpx.AsyncClient(timeout=timeout, headers=headers) as http:
-            card = await A2ACardResolver(http, self.url).get_agent_card()  # discovery
+        # Discovery is public: fetch the card WITHOUT credentials, then validate it.
+        async with httpx.AsyncClient(timeout=timeout) as anon:
+            card = await A2ACardResolver(anon, self.url).get_agent_card()
+        self._check_card(card)
+        async with httpx.AsyncClient(timeout=timeout, headers=self._auth_headers()) as http:
             client = await create_client(
                 card,
                 ClientConfig(
@@ -138,10 +200,10 @@ class A2ASpecialistClient:
                 raise A2AProtocolError(f"{self.url} returned unparseable artifact: {exc}") from exc
 
     async def discover(self) -> dict[str, object]:
-        """Fetch and summarize the remote Agent Card (capability discovery)."""
-        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
-        async with httpx.AsyncClient(timeout=self._connect_timeout, headers=headers) as http:
+        """Fetch and summarize the remote Agent Card (public; no credentials sent)."""
+        async with httpx.AsyncClient(timeout=self._connect_timeout) as http:
             card = await A2ACardResolver(http, self.url).get_agent_card()
+            self._check_card(card)
             return {
                 "name": card.name,
                 "skills": [s.id for s in card.skills],

@@ -117,10 +117,20 @@ def build_architecture(
         a2a = _gs().a2a
         key = a2a.api_key.get_secret_value() if a2a.api_key is not None else None
 
-        def _client(url: str) -> A2ASpecialistClient:
+        from opspilot_ai.a2a.auth import audience_for
+
+        jwt = a2a.jwt_secret.get_secret_value() if a2a.jwt_secret is not None else None
+        skills = {"telemetry": "analyze_telemetry", "dependency": "analyze_dependencies"}
+
+        def _client(url: str, role: str) -> A2ASpecialistClient:
             return A2ASpecialistClient(
                 url,
                 api_key=key,
+                expected_identity=audience_for(role),
+                skill=skills[role],
+                jwt_secret=jwt,
+                jwt_issuer=a2a.jwt_issuer,
+                jwt_ttl_seconds=a2a.jwt_ttl_seconds,
                 connect_timeout=a2a.connect_timeout_seconds,
                 request_timeout=a2a.request_timeout_seconds,
                 max_retries=a2a.max_retries,
@@ -131,8 +141,8 @@ def build_architecture(
             chat_model(),
             telemetry,
             topology,
-            telemetry_client=_client(a2a.telemetry_url),
-            dependency_client=_client(a2a.dependency_url),
+            telemetry_client=_client(a2a.telemetry_url, "telemetry"),
+            dependency_client=_client(a2a.dependency_url, "dependency"),
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
             invoker=invoker(),
