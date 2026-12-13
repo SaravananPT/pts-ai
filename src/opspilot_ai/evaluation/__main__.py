@@ -390,9 +390,7 @@ def main() -> int:
     # captures every stage's progress regardless of the CLI id used to launch it.
     if store is not None:
         for label in store.architectures():
-            report.summaries.append(
-                aggregate(label, store.for_arch(label), repeats=args.repeats)
-            )
+            report.summaries.append(aggregate(label, store.for_arch(label), repeats=args.repeats))
 
     print("\n" + render_markdown(report))
     # A resumed/live run writes a SEPARATE report so the historical report.json

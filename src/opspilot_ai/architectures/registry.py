@@ -22,7 +22,9 @@ ARCHITECTURE_IDS = (
     "v2",
     "v3",
     "v4",
+    "v4e",
     "v5",
+    "v5e",
     "router",
     "router4",
     "router_multi",
@@ -80,7 +82,7 @@ def build_architecture(
 
         return V3Sequential(chat_model(), telemetry, topology, invoker=invoker())
 
-    def build_v4() -> Architecture:
+    def build_v4(profile: str = "historical") -> Architecture:
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
@@ -96,11 +98,15 @@ def build_architecture(
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
             invoker=invoker(),
+            profile=profile,
         )
 
     if name == "v4":
         return build_v4()
-    if name == "v5":
+    if name == "v4e":
+        # Phase 15 evidence-gated variant; v4 stays byte-identical (historical).
+        return build_v4("evidence")
+    if name in ("v5", "v5e"):
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.a2a.client import A2ASpecialistClient
@@ -130,6 +136,7 @@ def build_architecture(
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
             invoker=invoker(),
+            profile="evidence" if name == "v5e" else "historical",
         )
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter

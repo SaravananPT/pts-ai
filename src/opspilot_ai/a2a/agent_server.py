@@ -197,7 +197,9 @@ def build_app(
         from opspilot_ai.architectures.langchain_model import LLMInvoker, build_chat_model
 
         invoker = invoker or LLMInvoker.from_settings(settings.llm)
-        model = model or build_chat_model(settings.llm)
+        # Same model V4 uses for its in-process specialists (fast tier), so V4 vs V5
+        # differs only in transport (Phase 15, G8).
+        model = model or build_chat_model(settings.llm, model_name=settings.llm.fast_model)
     if api_key is None and settings.a2a.api_key is not None:
         api_key = settings.a2a.api_key.get_secret_value()
 
