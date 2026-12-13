@@ -85,6 +85,11 @@ async def run_pilot(arch: str, budget: int) -> int:
             continue
         consecutive_errors = 0
         spent += o.llm_calls
+        if o.a2a_failures:
+            # A failed delegation means the cell did not test v5e as specified
+            # (it ran on reduced evidence). Stop instead of collecting such cells.
+            print(f"stopping: {case.id} had {o.a2a_failures} A2A failure(s); fix the agents")
+            break
         print(
             f"  {case.id} {case.incident_class:20s} verdict={o.verdict} "
             f"pred={o.predicted_service}/{o.predicted_fault} status={o.status.value} "

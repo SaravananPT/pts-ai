@@ -44,3 +44,26 @@ def test_pilot_cases_follow_fixed_rule() -> None:
         "conflicting-evidence",
         "missing-telemetry",
     } <= families
+
+
+def test_empty_provider_key_env_is_replaced(monkeypatch: object) -> None:
+    """Compose can define GEMINI_API_KEY="" in a container. The configured key must
+    still reach LiteLLM (Phase 15 v5e pilot bug: setdefault kept the empty value)."""
+    import os
+
+    import pytest
+    from pydantic import SecretStr
+
+    from opspilot_ai.architectures.langchain_model import build_chat_model
+    from opspilot_ai.config.settings import LLMProvider, LLMSettings
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setenv("GEMINI_API_KEY", "")
+        build_chat_model(LLMSettings(provider=LLMProvider.GEMINI, api_key=SecretStr("k-test")))
+        assert os.environ["GEMINI_API_KEY"] == "k-test"
+        mp.setenv("GEMINI_API_KEY", "already-set")  # a real existing key is kept
+        build_chat_model(LLMSettings(provider=LLMProvider.GEMINI, api_key=SecretStr("other")))
+        assert os.environ["GEMINI_API_KEY"] == "already-set"
+    finally:
+        mp.undo()

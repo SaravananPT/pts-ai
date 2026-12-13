@@ -141,8 +141,10 @@ def build_chat_model(settings: LLMSettings, *, model_name: str | None = None) ->
     standard env var (how LiteLLM authenticates); it is never logged or hardcoded.
     """
     spec = get_provider_spec(settings.provider)
-    if settings.api_key is not None and spec.api_key_env:
-        os.environ.setdefault(spec.api_key_env, settings.api_key.get_secret_value())
+    if settings.api_key is not None and spec.api_key_env and not os.environ.get(spec.api_key_env):
+        # Not setdefault: a container env can define the variable as "" (compose
+        # ${VAR:-}), and setdefault would keep that empty value (Phase 15 bug).
+        os.environ[spec.api_key_env] = settings.api_key.get_secret_value()
     return ChatLiteLLM(
         model=resolve_model(settings.provider, model_name or settings.model),
         temperature=settings.temperature,
