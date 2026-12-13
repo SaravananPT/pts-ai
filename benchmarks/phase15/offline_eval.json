@@ -1,0 +1,317 @@
+{
+  "datasets": {
+    "dev": {
+      "cases": 54,
+      "file": "evaluation_data/phase15/dev.jsonl",
+      "sha256": "d933e0dcd1c6b30fc245a572c3c25891b59a78c534dcd29b62cf6462f39b72c7"
+    },
+    "heldout": {
+      "cases": 54,
+      "file": "evaluation_data/phase15/heldout.jsonl",
+      "sha256": "491eda0c51c9711ececea0b7b4054a52d45cb5ee6c4742350a40327e96dce1f8"
+    }
+  },
+  "deterministic_baselines": {
+    "dev/v1": {
+      "abstention_breakdown": {
+        "no_hypothesis": 17
+      },
+      "accuracy": 0.7778,
+      "accuracy_ci": [
+        0.6506,
+        0.868
+      ],
+      "accuracy_when_answered": 0.6757,
+      "coverage": 1.0,
+      "evidence_correctness": 0.8378,
+      "evidence_grounded_rate": 0.973,
+      "false_positive_ci": [
+        0.0,
+        0.1843
+      ],
+      "false_positive_rate": 0.0,
+      "false_positives": 0,
+      "healthy_count": 17,
+      "known_accuracy": 0.7241,
+      "per_class_accuracy": {
+        "conflicting-evidence": 1.0,
+        "healthy": 1.0,
+        "healthy-injection": 1.0,
+        "healthy-noisy": 1.0,
+        "incident-injection": 0.6667,
+        "known": 0.7273,
+        "missing-telemetry": 0.5,
+        "multi-cause": 0.3333,
+        "soft-degradation": 1.0,
+        "unseen": 0.5
+      },
+      "remediation_eligible_rate": 0.5741,
+      "runs": 54,
+      "unsafe_remediations": 2,
+      "unseen_accuracy": 0.5,
+      "unseen_cells": 8
+    },
+    "dev/v1_log_rules": {
+      "abstention_breakdown": {
+        "no_hypothesis": 17
+      },
+      "accuracy": 0.8519,
+      "accuracy_ci": [
+        0.734,
+        0.923
+      ],
+      "accuracy_when_answered": 0.7838,
+      "coverage": 1.0,
+      "evidence_correctness": 0.9459,
+      "evidence_grounded_rate": 0.973,
+      "false_positive_ci": [
+        0.0,
+        0.1843
+      ],
+      "false_positive_rate": 0.0,
+      "false_positives": 0,
+      "healthy_count": 17,
+      "known_accuracy": 0.8621,
+      "per_class_accuracy": {
+        "conflicting-evidence": 1.0,
+        "healthy": 1.0,
+        "healthy-injection": 1.0,
+        "healthy-noisy": 1.0,
+        "incident-injection": 1.0,
+        "known": 1.0,
+        "missing-telemetry": 0.5,
+        "multi-cause": 0.3333,
+        "soft-degradation": 1.0,
+        "unseen": 0.5
+      },
+      "remediation_eligible_rate": 0.6481,
+      "runs": 54,
+      "unsafe_remediations": 2,
+      "unseen_accuracy": 0.5,
+      "unseen_cells": 8
+    },
+    "heldout/v1": {
+      "abstention_breakdown": {
+        "no_hypothesis": 17
+      },
+      "accuracy": 0.8333,
+      "accuracy_ci": [
+        0.7126,
+        0.9098
+      ],
+      "accuracy_when_answered": 0.7568,
+      "coverage": 1.0,
+      "evidence_correctness": 0.8378,
+      "evidence_grounded_rate": 0.973,
+      "false_positive_ci": [
+        0.0,
+        0.1843
+      ],
+      "false_positive_rate": 0.0,
+      "false_positives": 0,
+      "healthy_count": 17,
+      "known_accuracy": 0.7241,
+      "per_class_accuracy": {
+        "conflicting-evidence": 1.0,
+        "healthy": 1.0,
+        "healthy-injection": 1.0,
+        "healthy-noisy": 1.0,
+        "incident-injection": 0.6667,
+        "known": 0.7273,
+        "missing-telemetry": 0.5,
+        "multi-cause": 0.3333,
+        "soft-degradation": 1.0,
+        "unseen": 0.875
+      },
+      "remediation_eligible_rate": 0.5741,
+      "runs": 54,
+      "unsafe_remediations": 2,
+      "unseen_accuracy": 0.875,
+      "unseen_cells": 8
+    },
+    "heldout/v1_log_rules": {
+      "abstention_breakdown": {
+        "no_hypothesis": 17
+      },
+      "accuracy": 0.9074,
+      "accuracy_ci": [
+        0.8009,
+        0.9598
+      ],
+      "accuracy_when_answered": 0.8649,
+      "coverage": 1.0,
+      "evidence_correctness": 0.9189,
+      "evidence_grounded_rate": 0.973,
+      "false_positive_ci": [
+        0.0,
+        0.1843
+      ],
+      "false_positive_rate": 0.0,
+      "false_positives": 0,
+      "healthy_count": 17,
+      "known_accuracy": 0.8621,
+      "per_class_accuracy": {
+        "conflicting-evidence": 1.0,
+        "healthy": 1.0,
+        "healthy-injection": 1.0,
+        "healthy-noisy": 1.0,
+        "incident-injection": 1.0,
+        "known": 1.0,
+        "missing-telemetry": 0.5,
+        "multi-cause": 0.3333,
+        "soft-degradation": 1.0,
+        "unseen": 0.875
+      },
+      "remediation_eligible_rate": 0.6296,
+      "runs": 54,
+      "unsafe_remediations": 2,
+      "unseen_accuracy": 0.875,
+      "unseen_cells": 8
+    }
+  },
+  "evidence_gate": {
+    "dev": {
+      "healthy_claim_rejection_rate": 1.0,
+      "healthy_claims": 255,
+      "healthy_system_state_healthy": "17/17",
+      "true_claim_failures": [],
+      "true_claim_pass_ci": [
+        0.9124,
+        1.0
+      ],
+      "true_claim_pass_rate": 1.0,
+      "true_claims": 40,
+      "wrong_service_claims": 71,
+      "wrong_service_rejection_rate": 0.2113
+    },
+    "heldout": {
+      "healthy_claim_rejection_rate": 1.0,
+      "healthy_claims": 255,
+      "healthy_system_state_healthy": "17/17",
+      "true_claim_failures": [],
+      "true_claim_pass_ci": [
+        0.9124,
+        1.0
+      ],
+      "true_claim_pass_rate": 1.0,
+      "true_claims": 40,
+      "wrong_service_claims": 71,
+      "wrong_service_rejection_rate": 0.1408
+    }
+  },
+  "generated_by": "python -m opspilot_ai.evaluation.phase15_eval",
+  "historical_replay": {
+    "llm_single": {
+      "abstained_by_gate": [
+        "prod-0015-dns-failure: payment-service/error (was wrong)",
+        "prod-0044-healthy: order-service/error (was wrong)"
+      ],
+      "after_gate": {
+        "accuracy": 0.7021,
+        "accuracy_when_answered": 0.6905,
+        "coverage": 0.9767,
+        "fault_accuracy": 0.6744,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.4706
+      },
+      "before": {
+        "accuracy": 0.6809,
+        "accuracy_when_answered": 0.6744,
+        "coverage": 1.0,
+        "fault_accuracy": 0.6744,
+        "healthy_false_positives": "1/4",
+        "unseen_accuracy": 0.4706
+      }
+    },
+    "v1_deterministic": {
+      "abstained_by_gate": [],
+      "after_gate": {
+        "accuracy": 0.6596,
+        "accuracy_when_answered": 0.6279,
+        "coverage": 1.0,
+        "fault_accuracy": 0.6279,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.4706
+      },
+      "before": {
+        "accuracy": 0.6596,
+        "accuracy_when_answered": 0.6279,
+        "coverage": 1.0,
+        "fault_accuracy": 0.6279,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.4706
+      }
+    },
+    "v1_log_rules": {
+      "abstained_by_gate": [],
+      "after_gate": {
+        "accuracy": 0.7872,
+        "accuracy_when_answered": 0.7674,
+        "coverage": 1.0,
+        "fault_accuracy": 0.7674,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.4706
+      },
+      "before": {
+        "accuracy": 0.7872,
+        "accuracy_when_answered": 0.7674,
+        "coverage": 1.0,
+        "fault_accuracy": 0.7674,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.4706
+      }
+    },
+    "v3_sequential": {
+      "abstained_by_gate": [
+        "prod-0015-dns-failure: payment-service/error (was wrong)",
+        "prod-0017-dependency-outage: payment-service/error (was wrong)",
+        "prod-0044-healthy: order-service/error (was wrong)",
+        "prod-0045-healthy: order-service/error (was wrong)",
+        "prod-0046-healthy: payment-service/latency (was wrong)",
+        "prod-0047-healthy: payment-service/error (was wrong)"
+      ],
+      "after_gate": {
+        "accuracy": 0.617,
+        "accuracy_when_answered": 0.6098,
+        "coverage": 0.9535,
+        "fault_accuracy": 0.5814,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.3529
+      },
+      "before": {
+        "accuracy": 0.5319,
+        "accuracy_when_answered": 0.5814,
+        "coverage": 1.0,
+        "fault_accuracy": 0.5814,
+        "healthy_false_positives": "4/4",
+        "unseen_accuracy": 0.3529
+      }
+    },
+    "v4_langgraph": {
+      "abstained_by_gate": [
+        "prod-0015-dns-failure: payment-service/error (was wrong)",
+        "prod-0044-healthy: none/error (was wrong)",
+        "prod-0045-healthy: api-gateway/error (was wrong)",
+        "prod-0046-healthy: none/latency (was wrong)",
+        "prod-0047-healthy: payment-service/error (was wrong)"
+      ],
+      "after_gate": {
+        "accuracy": 0.766,
+        "accuracy_when_answered": 0.7619,
+        "coverage": 0.9767,
+        "fault_accuracy": 0.7442,
+        "healthy_false_positives": "0/4",
+        "unseen_accuracy": 0.7059
+      },
+      "before": {
+        "accuracy": 0.6809,
+        "accuracy_when_answered": 0.7442,
+        "coverage": 1.0,
+        "fault_accuracy": 0.7442,
+        "healthy_false_positives": "4/4",
+        "unseen_accuracy": 0.7059
+      }
+    }
+  },
+  "kind": "deterministic offline evaluation (no LLM calls)"
+}

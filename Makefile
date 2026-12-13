@@ -68,8 +68,14 @@ api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
 mcp: ## Run the MCP server (stdio) exposing the investigation tools
 	uv run python -m opspilot_ai.mcp_server
 
-bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|devops|challenge
+bench: ## Benchmark (ARCH=v1|v2|v3|v4|router|router_multi); SUITE=core|held-out|devops|challenge|production|dev|heldout
 	uv run python -m opspilot_ai.evaluation --architecture $(ARCH) --suite $(SUITE)
+
+eval-offline: ## Phase-15 deterministic evaluation ($0): datasets, baselines, gate, replay
+	uv run python -m opspilot_ai.evaluation.phase15_eval
+
+eval-check: ## CI gate: offline evaluation must reproduce the committed results
+	uv run python -m opspilot_ai.evaluation.phase15_eval --check
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend

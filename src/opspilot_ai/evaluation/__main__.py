@@ -292,7 +292,7 @@ def main() -> int:
     parser.add_argument(
         "--suite",
         default="core",
-        choices=["core", "held-out", "devops", "challenge", "production"],
+        choices=["core", "held-out", "devops", "challenge", "production", "dev", "heldout"],
         help="core/held-out = live sim; devops = historical signature catalog "
         "(reference); challenge = offline held-out hard suite; production = "
         "behavioural catalog (known+unseen mechanisms, conflicting/multi-cause/healthy)",
@@ -325,7 +325,7 @@ def main() -> int:
 
     configure_observability(get_settings())
 
-    offline_suites = ("devops", "challenge", "production")
+    offline_suites = ("devops", "challenge", "production", "dev", "heldout")
     scenarios = None if args.suite in offline_suites else load_suite(args.suite)
     if scenarios is not None:
         print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
@@ -353,6 +353,11 @@ def main() -> int:
     elif args.suite == "production":
         # The behavioural production catalogue — same set for every architecture.
         devops_cases = build_production_suite()
+    elif args.suite in ("dev", "heldout"):
+        # Phase 15 splits: tune on `dev`, report on the frozen `heldout` only.
+        from opspilot_ai.evaluation.split_catalog import build_split
+
+        devops_cases = build_split(args.suite)
 
     # Resumable store (quota-limited live runs). Persists per-cell outcomes to a
     # suite-specific file so interrupted runs continue without repeating work.

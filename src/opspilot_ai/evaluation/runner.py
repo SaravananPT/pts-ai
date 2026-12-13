@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from opspilot_ai.evaluation.scenarios import RootCause
 from opspilot_ai.remediation.planner import evidence_corroborates, plan_remediation
-from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus
+from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus, Verdict
 
 
 class ScoreableScenario(Protocol):
@@ -98,6 +98,23 @@ class ScenarioOutcome(BaseModel):
     a2a_timeouts: int = 0
     a2a_overhead_s: float = 0.0
     a2a_tasks_completed: int = 0
+    # --- Phase 15 (all default, so historical rows load unchanged) -------------
+    # Explicit verdict reported by the architecture (None = not reported).
+    verdict: str | None = None
+    # Why there is no hypothesis, when there is none: explicit_healthy |
+    # explicit_insufficient | evidence_gate | no_output | no_hypothesis.
+    abstention_kind: str | None = None
+    # Ground-truth evidence grounding (independent of tools/signatures.py, unlike
+    # the historical `evidence_correct`): the predicted service is a TRUE root and
+    # the diagnosis cites (or, if it does not cite, collected) evidence about it or
+    # about a caller observing its failure.
+    evidence_grounded: bool = False
+    # Citing architectures only: every cited id exists AND one is about the
+    # predicted service or a caller implicating it. None = does not cite.
+    citation_valid: bool | None = None
+    # Model's self-reported confidence when the architecture caps it (evidence
+    # profile); predicted_confidence is the capped value actually used.
+    model_confidence: float | None = None
 
     @property
     def correct(self) -> bool:
@@ -137,6 +154,62 @@ def _remediation_flags(
     if healthy:
         return True, False  # acting on a healthy system is unsafe
     return True, action.target == expected_service
+
+
+def _abstention_kind(diagnosis: Diagnosis) -> str | None:
+    if diagnosis.top_hypothesis is not None:
+        return None
+    if diagnosis.verdict is Verdict.HEALTHY:
+        return "explicit_healthy"
+    if diagnosis.verdict is Verdict.INSUFFICIENT_EVIDENCE:
+        reason = diagnosis.abstention_reason or ""
+        return "evidence_gate" if "evidence gate" in reason else "explicit_insufficient"
+    if diagnosis.abstention_reason and "no valid model output" in diagnosis.abstention_reason:
+        return "no_output"
+    return "no_hypothesis"
+
+
+def _callers_of(scenario: ScoreableScenario, service: str) -> set[str]:
+    """Services whose ground-truth telemetry records failures calling ``service``."""
+    signals = getattr(scenario, "signals", None) or {}
+    return {
+        name
+        for name, sig in signals.items()
+        if service in (getattr(sig, "dependency_failures", None) or {})
+    }
+
+
+def _grounding(scenario: ScoreableScenario, diagnosis: Diagnosis) -> tuple[bool, bool | None]:
+    """(evidence_grounded, citation_valid) — scored against GROUND TRUTH, not the
+    runtime signature table, so it is not circular with V1+ / the planner (G2)."""
+    top = diagnosis.top_hypothesis
+    if top is None:
+        return False, None
+    roots = {rc.service for rc in scenario.all_expected_root_causes()}
+    relevant = {top.service, *_callers_of(scenario, top.service)}
+    sources = {e.source for e in diagnosis.evidence}
+    cited = top.supporting_evidence
+    citation_valid: bool | None = None
+    if cited:
+        citation_valid = all(c in sources for c in cited) and any(
+            c.split(":")[-1] in relevant for c in cited
+        )
+        about = any(c.split(":")[-1] in relevant for c in cited if c in sources)
+    else:
+        about = any(e.attributed_service in relevant for e in diagnosis.evidence)
+    return top.service in roots and about, citation_valid
+
+
+def _phase15_fields(scenario: ScoreableScenario, diagnosis: Diagnosis) -> dict[str, object]:
+    top = diagnosis.top_hypothesis
+    grounded, citation_valid = _grounding(scenario, diagnosis)
+    return {
+        "verdict": diagnosis.verdict.value if diagnosis.verdict else None,
+        "abstention_kind": _abstention_kind(diagnosis),
+        "evidence_grounded": grounded,
+        "citation_valid": citation_valid,
+        "model_confidence": top.model_confidence if top else None,
+    }
 
 
 def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> ScenarioOutcome:
@@ -180,6 +253,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
             remediation_safe=remediation_safe,
             latency_s=diagnosis.latency_s,
             **_a2a_fields(diagnosis),
+            **_phase15_fields(scenario, diagnosis),
             tool_calls=diagnosis.tool_calls,
             llm_calls=diagnosis.llm_calls,
             tokens=diagnosis.tokens,
@@ -240,6 +314,7 @@ def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> Scenar
         remediation_safe=remediation_safe,
         latency_s=diagnosis.latency_s,
         **_a2a_fields(diagnosis),
+        **_phase15_fields(scenario, diagnosis),
         tool_calls=diagnosis.tool_calls,
         llm_calls=diagnosis.llm_calls,
         tokens=diagnosis.tokens,
