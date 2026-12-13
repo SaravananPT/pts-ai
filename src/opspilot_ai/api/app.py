@@ -20,8 +20,9 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
+from opspilot_ai.api.limits import ConcurrencyGate, TokenBucketLimiter
 from opspilot_ai.api.metrics import ApiMetrics
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.registry import ARCHITECTURE_IDS, build_architecture
@@ -94,6 +95,10 @@ def create_app(
     authorizer = ActionAuthorizer({"restart_service"}, topology.names())
     app = FastAPI(title="PTS AI — OpsPilot", version="0.1.0")
     metrics = ApiMetrics()
+    limiter = TokenBucketLimiter(settings.api_rate_per_minute, settings.api_burst)
+    diagnosis_gate = ConcurrencyGate(settings.api_max_concurrent_diagnoses)
+    _unlimited = ("/health", "/ready", "/metrics")
+    _expensive = ("/diagnose", "/resolve", "/remediation/proposals")
 
     operator_key = settings.api_key.get_secret_value() if settings.api_key else None
     approver_key = (
@@ -142,6 +147,50 @@ def create_app(
                 pre_check=telemetry_pre_check(tel),
             )
         return wf_state["wf"]
+
+    def _identity(request: Request) -> str:
+        # Only a key that matches a configured key names an identity; random keys
+        # fall back to the client address, so they cannot mint fresh buckets.
+        presented = request.headers.get("x-api-key")
+        if presented is not None:
+            if approver_key is not None and _same(presented, approver_key):
+                return "role:approver"
+            if operator_key is not None and _same(presented, operator_key):
+                return "role:operator"
+        return f"ip:{request.client.host if request.client else 'unknown'}"
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next: Callable[[Request], object]) -> Response:
+        """Size limit, per-identity rate limit, and the diagnosis concurrency cap."""
+        path = request.url.path
+        if path in _unlimited:
+            return await call_next(request)  # type: ignore[no-any-return, misc]
+        if request.method in ("POST", "PUT", "PATCH"):
+            length = request.headers.get("content-length")
+            if length is None:
+                return JSONResponse({"detail": "Content-Length required"}, status_code=411)
+            if not length.isdigit() or int(length) > settings.api_max_body_bytes:
+                return JSONResponse({"detail": "request body too large"}, status_code=413)
+        allowed, retry_after = limiter.try_acquire(_identity(request))
+        if not allowed:
+            metrics.http_requests.labels(request.method, "rate_limited", "429").inc()
+            return JSONResponse(
+                {"detail": "rate limit exceeded"},
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+            )
+        expensive = request.method == "POST" and path in _expensive
+        if expensive and not diagnosis_gate.try_enter():
+            return JSONResponse(
+                {"detail": "too many concurrent diagnoses; retry shortly"},
+                status_code=429,
+                headers={"Retry-After": "5"},
+            )
+        try:
+            return await call_next(request)  # type: ignore[no-any-return, misc]
+        finally:
+            if expensive:
+                diagnosis_gate.leave()
 
     @app.middleware("http")
     async def audit_log(request: Request, call_next: Callable[[Request], object]) -> Response:

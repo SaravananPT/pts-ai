@@ -138,6 +138,11 @@ class Settings(BaseSettings):
     # Executing a restart over HTTP touches the simulation's containers. Off by
     # default; even when on, only allowlisted actions on simulated services run.
     remediation_execution_enabled: bool = False
+    # Phase 15 API protection (process-local; see api/limits.py).
+    api_rate_per_minute: float = Field(default=60.0, gt=0)
+    api_burst: int = Field(default=20, ge=1)
+    api_max_concurrent_diagnoses: int = Field(default=2, ge=1)
+    api_max_body_bytes: int = Field(default=65_536, ge=1024)
 
     # Langfuse LLM observability (cloud, opt-in). Tracing is enabled only when
     # both keys are present. Host defaults to Langfuse cloud.
