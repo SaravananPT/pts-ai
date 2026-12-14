@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Console from "./Console";
 import {
   benchmarkSets,
   archCards,
@@ -181,6 +182,13 @@ function BenchmarkTable({ set }: { set: BenchmarkSet }) {
 
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+  const [view, setView] = useState<"console" | "report">(
+    location.hash === "#report" ? "report" : "console",
+  );
+  const show = (v: "console" | "report") => {
+    history.replaceState(null, "", v === "report" ? "#report" : "#console");
+    setView(v);
+  };
 
   const toggle = () => {
     const root = document.documentElement;
@@ -216,6 +224,23 @@ export default function App() {
             Platform Troubleshooting &amp; Stability · Detect · Investigate · Resolve
           </span>
           <span className="flex-1" />
+          <nav className="flex gap-1" aria-label="views">
+            {(["console", "report"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => show(v)}
+                aria-current={view === v ? "page" : undefined}
+                className="mono text-[12px] px-3 py-1.5 rounded-full border cursor-pointer"
+                style={{
+                  background: view === v ? C.accent : C.surface2,
+                  color: view === v ? "var(--surface)" : C.ink,
+                  borderColor: C.border,
+                }}
+              >
+                {v === "console" ? "console (live API)" : "historical report"}
+              </button>
+            ))}
+          </nav>
           <span className="mono text-[12px] flex items-center gap-2" style={{ color: C.muted }}>
             <span
               className="pulse w-2 h-2 rounded-full"
@@ -233,7 +258,19 @@ export default function App() {
         </div>
       </header>
 
+      {view === "console" ? (
+        <main className="max-w-[1080px] mx-auto px-5">
+          <Console />
+        </main>
+      ) : (
       <main className="max-w-[1080px] mx-auto px-5">
+        <p
+          className="mono text-[12px] mt-5 rounded-md border px-3 py-2"
+          style={{ color: C.warn, borderColor: C.warn }}
+        >
+          Historical report (earlier phases, small n). Current Phase 15 results, including
+          the live dev-split benchmark, are in the console's benchmark panel.
+        </p>
         {/* verdict */}
         <section className="py-10 border-b" style={{ borderColor: C.border }}>
           <p
@@ -477,6 +514,7 @@ export default function App() {
           </a>
         </footer>
       </main>
+      )}
     </div>
   );
 }

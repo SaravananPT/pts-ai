@@ -18,6 +18,7 @@ COPY --from=build --chown=opspilot:opspilot /app/.venv /app/.venv
 # dev/held-out split files (only the dev split is ever served, in replay mode).
 COPY --chown=opspilot:opspilot benchmarks/phase15 /app/benchmarks/phase15
 COPY --chown=opspilot:opspilot benchmarks/pilot_p15/report.json /app/benchmarks/pilot_p15/report.json
+COPY --chown=opspilot:opspilot benchmarks/dev_live/report.json /app/benchmarks/dev_live/report.json
 COPY --chown=opspilot:opspilot evaluation_data /app/evaluation_data
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

@@ -116,6 +116,23 @@ def create_app(
             shared_invoker=shared_invoker(),
         )
 
+    async def investigate(arch: Architecture, incident: Incident) -> Diagnosis:
+        """Run an architecture; a failure (provider outage, quota, misconfigured
+        model) becomes a typed 502 instead of an unhandled 500, so clients (and
+        browsers, through CORS) can read it. No internals are returned."""
+        try:
+            return await arch.investigate(incident)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.error("diagnosis.failed", error_type=type(exc).__name__, error=str(exc)[:300])
+            metrics.http_requests.labels("POST", "diagnosis_failed", "502").inc()
+            raise HTTPException(
+                status_code=502,
+                detail=f"diagnosis failed: {type(exc).__name__} (provider or architecture error; "
+                "see server logs by request id)",
+            ) from exc
+
     def _record(d: Diagnosis, req: DiagnoseRequest) -> None:
         import structlog
 
@@ -307,7 +324,7 @@ def create_app(
             description=req.description,
             affected_services=req.affected_services,
         )
-        diagnosis = await arch.investigate(incident)
+        diagnosis = await investigate(arch, incident)
         metrics.observe_diagnosis(diagnosis)
         _record(diagnosis, req)
         return diagnosis
@@ -327,7 +344,7 @@ def create_app(
             description=req.description,
             affected_services=req.affected_services,
         )
-        diagnosis = await arch.investigate(incident)
+        diagnosis = await investigate(arch, incident)
         plan = plan_remediation(diagnosis)
         action = plan.action
         authz = authorizer.authorize(action) if action else None
@@ -369,12 +386,13 @@ def create_app(
                         status_code=422, detail="idempotency key reused for a different incident"
                     )
                 return {"proposal": existing.public(), "created": False}
-        diagnosis = await build_for(req).investigate(
+        diagnosis = await investigate(
+            build_for(req),
             Incident(
                 incident_id=req.incident_id,
                 description=req.description,
                 affected_services=req.affected_services,
-            )
+            ),
         )
         metrics.observe_diagnosis(diagnosis)
         _record(diagnosis, req)

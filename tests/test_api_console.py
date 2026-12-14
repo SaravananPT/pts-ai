@@ -101,3 +101,22 @@ def test_rate_limited_responses_are_readable_cross_origin(tmp_path: Path) -> Non
     r = c.post("/diagnose", json=BODY, headers=OP | origin)
     assert r.status_code == 429
     assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_architecture_failure_is_typed_502_readable_cross_origin(tmp_path: Path) -> None:
+    from opspilot_ai.schemas.incident import Diagnosis, Incident
+
+    class _Broken:
+        name = "broken"
+
+        async def investigate(self, incident: Incident) -> Diagnosis:
+            raise RuntimeError("provider exploded with secret detail")
+
+    settings = Settings(api_key=SecretStr("op-key"), remediation_db=str(tmp_path / "c.db"))
+    c = TestClient(
+        create_app(settings, architecture_builder=lambda _n: _Broken(), workflow=_wf(tmp_path))
+    )
+    r = c.post("/diagnose", json=BODY, headers=OP | {"Origin": "http://localhost:5173"})
+    assert r.status_code == 502 and "RuntimeError" in r.json()["detail"]
+    assert "secret detail" not in r.text  # internals are logged, not returned
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"

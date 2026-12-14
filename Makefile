@@ -84,6 +84,9 @@ frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.jso
 
 A2A_COMPOSE := docker compose -f a2a-compose.yml
 
+console: ## Console UI (Vite, :5173) for an API on API_PORT (default 8000): make api in another shell
+	cd frontend && VITE_API_BASE=http://127.0.0.1:$${API_PORT:-8000} npx vite --port 5173
+
 api-container-smoke: ## Build + smoke-test the API container (offline, mock LLM)
 	./scripts/api_container_smoke.sh
 
