@@ -146,6 +146,11 @@ def create_app(
                 watch_services=topology.names(),
                 pre_check=telemetry_pre_check(tel),
             )
+            # Crash recovery on first use: executions interrupted by a previous
+            # process are resolved (never silently re-run).
+            recovered = wf_state["wf"].recover_interrupted()
+            if any(recovered.values()):
+                logger.warning("remediation.recovered_interrupted", **recovered)
         return wf_state["wf"]
 
     def _identity(request: Request) -> str:

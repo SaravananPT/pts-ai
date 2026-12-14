@@ -63,6 +63,9 @@ class _Clock:
     def __call__(self) -> datetime:
         return self.now
 
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
 
 ACTION = RemediationAction(action_type="restart_service", target="payment-service")
 
@@ -165,8 +168,8 @@ def test_execute_once_then_duplicate_refused(tmp_path: Path) -> None:
     p = asyncio.run(wf.execute(pid, actor="approver"))
     assert p.state == "executed"
     assert p.result is not None and p.result["verification"]["outcome"] == "recovered"
-    with pytest.raises(WorkflowError):
-        asyncio.run(wf.execute(pid, actor="approver"))
+    again = asyncio.run(wf.execute(pid, actor="approver"))  # e.g. lost response, retried
+    assert again.replayed and again.state == "executed" and again.result == p.result
     assert ex.calls == [ACTION.action_id]  # the STORED action, exactly once
 
 
@@ -180,8 +183,8 @@ def test_concurrent_execute_runs_exactly_once(tmp_path: Path) -> None:
 
     def worker() -> None:
         try:
-            asyncio.run(wf.execute(pid, actor="approver"))
-            r = "ok"
+            res = asyncio.run(wf.execute(pid, actor="approver"))
+            r = "replayed" if res.replayed else "ok"
         except WorkflowError:
             r = "conflict"
         with lock:
@@ -231,8 +234,8 @@ def test_executor_failure_recorded_not_retried(tmp_path: Path) -> None:
     wf.decide(pid, approve=True, approver="approver")
     p = asyncio.run(wf.execute(pid, actor="approver"))
     assert p.state == "failed" and p.result == {"error": "RuntimeError"}
-    with pytest.raises(WorkflowError):
-        asyncio.run(wf.execute(pid, actor="approver"))
+    again = asyncio.run(wf.execute(pid, actor="approver"))  # NOT retried: stored outcome
+    assert again.replayed and again.state == "failed"
     assert len(ex.calls) == 1
 
 
@@ -244,11 +247,17 @@ def test_state_survives_restart(tmp_path: Path) -> None:
     asyncio.run(wf.execute(pid, actor="approver"))
     restarted = _wf(tmp_path, executor=ex)  # new process, same database file
     assert restarted.get(pid).state == "executed"
-    with pytest.raises(WorkflowError):
-        asyncio.run(restarted.execute(pid, actor="approver"))
+    assert asyncio.run(restarted.execute(pid, actor="approver")).replayed
     assert len(ex.calls) == 1
     events = [e["event"] for e in restarted.audit_trail(pid)]
-    assert events == ["proposed", "approved", "executing", "executed"]
+    assert events == [
+        "proposed",
+        "approved",
+        "executing",
+        "dispatched",
+        "executed",
+        "execute_replayed",
+    ]
 
 
 async def test_telemetry_pre_check() -> None:
@@ -342,10 +351,18 @@ def test_api_full_flow_with_roles(tmp_path: Path) -> None:
     )
     r3 = c.post(f"/remediation/proposals/{pid}/execute", headers=APPROVER)
     assert r3.status_code == 200 and r3.json()["proposal"]["state"] == "executed"
-    assert c.post(f"/remediation/proposals/{pid}/execute", headers=APPROVER).status_code == 409
+    again = c.post(f"/remediation/proposals/{pid}/execute", headers=APPROVER)
+    assert again.status_code == 200 and again.json()["proposal"]["replayed"] is True
     assert len(ex.calls) == 1
     audit = c.get(f"/remediation/proposals/{pid}", headers=OP).json()["audit"]
-    assert [e["event"] for e in audit] == ["proposed", "approved", "executing", "executed"]
+    assert [e["event"] for e in audit] == [
+        "proposed",
+        "approved",
+        "executing",
+        "dispatched",
+        "executed",
+        "execute_replayed",
+    ]
 
 
 def test_api_execution_disabled_by_default(tmp_path: Path) -> None:
@@ -381,3 +398,118 @@ def test_scenarios_hide_ground_truth_by_default(tmp_path: Path) -> None:
     assert rows and all("expected_root_cause" not in s for s in rows)
     rows = c.get("/scenarios?include_ground_truth=true", headers=OP).json()
     assert all("expected_root_cause" in s for s in rows)
+
+
+# --- Phase 15-J5: failure-mode tests ------------------------------------------
+
+
+class _ProcessKilledError(BaseException):
+    """Simulates the process dying. BaseException (like SystemExit), so the
+    workflow's own `except Exception` handlers do not catch it, as with a real
+    kill."""
+
+
+def test_duplicate_approval_is_idempotent_but_conflicting_one_is_refused(tmp_path: Path) -> None:
+    wf = _wf(tmp_path)
+    pid = _propose(wf)
+    first = wf.decide(pid, approve=True, approver="approver")
+    again = wf.decide(pid, approve=True, approver="approver")  # retried request
+    assert again.state == first.state == "approved"
+    assert first.approval_expires_at == again.approval_expires_at  # not extended
+    with pytest.raises(WorkflowError):
+        wf.decide(pid, approve=False, approver="approver")  # contradicting decision
+    with pytest.raises(WorkflowError):
+        wf.decide(pid, approve=True, approver="other-approver")
+    events = [a["event"] for a in wf.audit_trail(pid)]
+    assert events.count("approved") == 1
+
+
+def _crash_between(tmp_path: Path, where: str) -> tuple[RemediationWorkflow, str, _Exec, _Clock]:
+    """Run execute() until a simulated crash at `where`, leaving durable state as a
+    dead process would (no _finish)."""
+    clock = _Clock()
+    ex = _Exec()
+    wf = _wf(tmp_path, executor=ex, clock=clock)
+    pid = _propose(wf)
+    wf.decide(pid, approve=True, approver="approver")
+
+    if where == "before_dispatch":
+
+        async def boom(_s: str) -> Any:
+            raise _ProcessKilledError
+
+        wf._verifier.capture_baseline = boom  # type: ignore[attr-defined, method-assign]
+    else:  # after dispatch: the executor ran, then the process died
+
+        def ran_then_crash(action: RemediationAction) -> str:
+            ex.calls.append(action.action_id)
+            raise _ProcessKilledError
+
+        wf._executor.execute = ran_then_crash  # type: ignore[attr-defined, method-assign]
+        # A real crash never reaches _finish; emulate that.
+        wf._finish = lambda *a, **k: (_ for _ in ()).throw(_ProcessKilledError())  # type: ignore[method-assign]
+    with pytest.raises(_ProcessKilledError):
+        asyncio.run(wf.execute(pid, actor="approver"))
+    return wf, pid, ex, clock
+
+
+def _restart(tmp_path: Path, clock: _Clock, ex: _Exec) -> RemediationWorkflow:
+    return _wf(tmp_path, executor=ex, clock=clock)  # same DB file, new process
+
+
+def test_crash_before_dispatch_recovers_to_failed_never_ran(tmp_path: Path) -> None:
+    wf, pid, ex, clock = _crash_between(tmp_path, "before_dispatch")
+    assert wf.get(pid).state == "executing"
+    wf2 = _restart(tmp_path, clock, ex)
+    assert wf2.recover_interrupted() == {"failed": [], "outcome_unknown": []}  # within lease
+    clock.advance(minutes=6)
+    assert wf2.recover_interrupted() == {"failed": [pid], "outcome_unknown": []}
+    p = wf2.get(pid)
+    assert p.state == "failed" and "never ran" in str(p.result)
+    assert ex.calls == []
+
+
+def test_crash_after_dispatch_is_outcome_unknown_and_never_rerun(tmp_path: Path) -> None:
+    _, pid, ex, clock = _crash_between(tmp_path, "after_dispatch")
+    assert ex.calls == [ACTION.action_id]
+    clock.advance(minutes=6)
+    wf2 = _restart(tmp_path, clock, ex)
+    assert wf2.recover_interrupted()["outcome_unknown"] == [pid]
+    p = asyncio.run(wf2.execute(pid, actor="approver"))  # retry after restart
+    assert p.state == "outcome_unknown" and p.replayed
+    assert ex.calls == [ACTION.action_id]  # at-most-once held across the crash
+    assert wf2.recover_interrupted() == {"failed": [], "outcome_unknown": []}  # idempotent
+
+
+def test_partial_recovery_is_recorded(tmp_path: Path) -> None:
+    class _Partial(_Verifier):
+        async def verify(self, service: str, *, baseline: Any = None, watch: Any = None) -> Any:
+            r = await super().verify(service, baseline=baseline, watch=watch)
+            return r.model_copy(update={"outcome": "partial", "still_impaired": ["db"]})
+
+    wf = _wf(tmp_path)
+    wf._verifier = _Partial()  # type: ignore[attr-defined]
+    pid = _propose(wf)
+    wf.decide(pid, approve=True, approver="approver")
+    p = asyncio.run(wf.execute(pid, actor="approver"))
+    assert p.state == "executed"
+    assert p.result is not None and p.result["verification"]["outcome"] == "partial"
+    assert p.result["verification"]["still_impaired"] == ["db"]
+
+
+def test_schema_migration_on_existing_db(tmp_path: Path) -> None:
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute(
+        "CREATE TABLE proposals (proposal_id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, "
+        "incident_id TEXT NOT NULL, action_json TEXT NOT NULL, action_id TEXT NOT NULL, "
+        "diagnosis_json TEXT NOT NULL, state TEXT NOT NULL, proposed_by TEXT NOT NULL, "
+        "approved_by TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, "
+        "approval_expires_at TEXT, result_json TEXT)"
+    )
+    con.commit()
+    con.close()
+    wf = RemediationWorkflow(db, executor=_Exec(), verifier=_Verifier(), watch_services=[])
+    assert wf.recover_interrupted() == {"failed": [], "outcome_unknown": []}

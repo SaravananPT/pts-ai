@@ -6,9 +6,9 @@ concurrent requests, so every step here is a **compare-and-set state
 transition** in SQLite (already a project dependency):
 
     proposed ──approve──▶ approved ──execute──▶ executing ──▶ executed | failed
-        │                    │
-        ├──reject──▶ rejected │
-        └──(TTL)───▶ expired ◀┘ (approval TTL)
+        │                    │                     │ (crash, lease expired)
+        ├──reject──▶ rejected │                     ├─ not dispatched ─▶ failed
+        └──(TTL)───▶ expired ◀┘ (approval TTL)      └─ dispatched ─────▶ outcome_unknown
 
 Guarantees, each covered by a test:
 
@@ -27,6 +27,17 @@ Guarantees, each covered by a test:
 * **Post-execution verification:** system-level (``VerificationResult.outcome``);
   partial recovery is recorded as such.
 * **Audit:** every transition is appended to an audit table.
+* **Crash recovery (at-most-once, NOT exactly-once):** ``dispatched_at`` is
+  committed immediately BEFORE the executor is called. A row left in
+  ``executing`` past ``EXECUTION_LEASE`` is recovered by ``recover_interrupted``:
+  not dispatched means provably never ran (``failed``); dispatched without a
+  recorded result means the action MAY have run (``outcome_unknown``). That
+  state needs a human to check the system, and it is never auto re-executed.
+  Exactly-once would need an idempotent executor that can be queried by
+  action id; the simulated executor is not, so it is not claimed.
+* **Lost responses:** ``execute`` on a finished proposal returns the stored
+  outcome (``replayed=True``) and never runs the action again; ``decide``
+  repeated by the same approver with the same decision is a no-op.
 
 The LLM never reaches this module: the action comes from the deterministic
 planner, and only allowlisted actions on simulated services are executed.
@@ -48,6 +59,10 @@ from opspilot_ai.schemas.remediation import RemediationAction, VerificationResul
 
 PROPOSAL_TTL = timedelta(minutes=15)
 APPROVAL_TTL = timedelta(minutes=10)
+# A healthy execution finishes well within this (restart + verification);
+# only rows stuck longer are treated as interrupted by a crash.
+EXECUTION_LEASE = timedelta(minutes=5)
+_MIGRATIONS = {"executing_since": "TEXT", "dispatched_at": "TEXT"}
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS proposals (
@@ -113,6 +128,7 @@ class Proposal:
     approval_expires_at: datetime | None
     diagnosis: dict[str, Any]
     result: dict[str, Any] | None
+    replayed: bool = False  # True when execute() returned a stored outcome
 
     def public(self) -> dict[str, Any]:
         return {
@@ -128,6 +144,7 @@ class Proposal:
                 self.approval_expires_at.isoformat() if self.approval_expires_at else None
             ),
             "result": self.result,
+            "replayed": self.replayed,
         }
 
 
@@ -156,6 +173,10 @@ class RemediationWorkflow:
         self._clock = clock
         with self._db() as db:
             db.executescript(_SCHEMA)
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(proposals)")}
+            for col, typ in _MIGRATIONS.items():  # additive, for existing DBs
+                if col not in cols:
+                    db.execute(f"ALTER TABLE proposals ADD COLUMN {col} {typ}")
 
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
@@ -299,6 +320,9 @@ class RemediationWorkflow:
 
     def decide(self, proposal_id: str, *, approve: bool, approver: str, note: str = "") -> Proposal:
         p = self.get(proposal_id)
+        decided = "approved" if approve else "rejected"
+        if p.state == decided and p.approved_by == approver:
+            return p  # duplicate (e.g. a retried request whose response was lost)
         if p.state != "proposed":
             raise WorkflowError(f"cannot decide a proposal in state '{p.state}'")
         if approver == p.proposed_by:
@@ -318,14 +342,21 @@ class RemediationWorkflow:
 
     async def execute(self, proposal_id: str, *, actor: str) -> Proposal:
         p = self.get(proposal_id)
+        if p.state in ("executed", "failed", "outcome_unknown"):
+            # Lost-response retry: return the recorded outcome, never re-run.
+            with self._db() as db:
+                self._audit(db, proposal_id, actor, "execute_replayed", p.state)
+            p.replayed = True
+            return p
         if p.state != "approved":
             raise WorkflowError(f"cannot execute a proposal in state '{p.state}'")
         with self._db() as db:
             # The single-execution guarantee: exactly one caller moves it out of
             # 'approved'. Every other concurrent caller gets rowcount 0.
             cur = db.execute(
-                "UPDATE proposals SET state='executing' WHERE proposal_id=? AND state='approved'",
-                (proposal_id,),
+                "UPDATE proposals SET state='executing', executing_since=? "
+                "WHERE proposal_id=? AND state='approved'",
+                (self._clock().isoformat(), proposal_id),
             )
             if cur.rowcount != 1:
                 raise WorkflowError("already executing or executed (duplicate request)")
@@ -341,6 +372,14 @@ class RemediationWorkflow:
             watch = await self._verifier.capture_baselines(
                 [s for s in self._watch if s != action.target]
             )
+            # Durable intent marker, committed BEFORE the side effect, so crash
+            # recovery can tell "never ran" from "may have run".
+            with self._db() as db:
+                db.execute(
+                    "UPDATE proposals SET dispatched_at=? WHERE proposal_id=?",
+                    (self._clock().isoformat(), proposal_id),
+                )
+                self._audit(db, proposal_id, actor, "dispatched", action.action_id)
             output = self._executor.execute(action)
         except Exception as exc:  # recorded and surfaced, never silently retried
             return self._finish(proposal_id, actor, "failed", {"error": type(exc).__name__})
@@ -354,6 +393,39 @@ class RemediationWorkflow:
             state,
             {"output": output, "verification": verification.model_dump()},
         )
+
+    def recover_interrupted(self, *, actor: str = "system:recovery") -> dict[str, list[str]]:
+        """Resolve executions interrupted by a crash (rows in ``executing`` past
+        the lease). Safe to run concurrently and repeatedly: each transition is
+        a compare-and-set on ``state='executing'``. Run it at startup."""
+        cutoff = (self._clock() - EXECUTION_LEASE).isoformat()
+        out: dict[str, list[str]] = {"failed": [], "outcome_unknown": []}
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT proposal_id, dispatched_at FROM proposals "
+                "WHERE state='executing' AND (executing_since IS NULL OR executing_since < ?)",
+                (cutoff,),
+            ).fetchall()
+            for r in rows:
+                if r["dispatched_at"] is None:
+                    state = "failed"
+                    detail = {"aborted": "interrupted before dispatch; the action never ran"}
+                else:
+                    state = "outcome_unknown"
+                    detail = {
+                        "interrupted": "crashed after dispatch, before the result was recorded; "
+                        "the action MAY have run. Check the service, then resolve manually. "
+                        "It will not be re-executed automatically."
+                    }
+                cur = db.execute(
+                    "UPDATE proposals SET state=?, result_json=? "
+                    "WHERE proposal_id=? AND state='executing'",
+                    (state, json.dumps(detail), r["proposal_id"]),
+                )
+                if cur.rowcount == 1:
+                    self._audit(db, r["proposal_id"], actor, state, json.dumps(detail))
+                    out[state].append(r["proposal_id"])
+        return out
 
     def _finish(self, pid: str, actor: str, state: str, result: dict[str, Any]) -> Proposal:
         with self._db() as db:
