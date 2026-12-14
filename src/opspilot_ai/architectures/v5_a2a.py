@@ -16,11 +16,19 @@ never be VALIDATED, and the deterministic remediation gate still applies.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from opspilot_ai.a2a.client import A2ASpecialistClient
+import structlog
+
+from opspilot_ai.a2a.client import A2ASpecialistClient, CallStats
 from opspilot_ai.a2a.errors import A2AError, A2ATimeoutError
-from opspilot_ai.a2a.specialists import ROLE_DEPENDENCY, ROLE_TELEMETRY, SpecialistRequest
+from opspilot_ai.a2a.specialists import (
+    ROLE_DEPENDENCY,
+    ROLE_TELEMETRY,
+    SpecialistRequest,
+    SpecialistResult,
+)
 from opspilot_ai.architectures.base import TelemetrySource
 from opspilot_ai.architectures.investigation_core import (
     PROFILE_EVIDENCE,
@@ -33,6 +41,57 @@ from opspilot_ai.tools.topology import Topology
 
 # Backward-compatible alias.
 _State = InvestigationState
+
+
+def _trace_id(incident_id: str) -> str:
+    """One correlation id per investigation: the API request id if one is bound
+    (so API log lines, orchestrator spans and agent logs join), else the incident."""
+    rid = structlog.contextvars.get_contextvars().get("request_id")
+    return str(rid) if rid else f"inc-{incident_id}"
+
+
+def _spans(
+    role: str,
+    trace_id: str,
+    started: float,
+    stats: CallStats,
+    result: SpecialistResult | None,
+    error: str | None,
+) -> list[dict[str, Any]]:
+    """Spans for one delegation. ``start`` is a perf_counter timestamp, used only
+    to compute wall time across parallel delegations."""
+
+    def span(name: str, dur: float, **extra: Any) -> dict[str, Any]:
+        return {
+            "trace_id": trace_id,
+            "agent": role,
+            "name": name,
+            "start": started,
+            "duration_s": round(dur, 6),
+            **extra,
+        }
+
+    out = [
+        span(
+            "a2a.round_trip",
+            stats.latency_s,
+            retries=stats.retries,
+            timeouts=stats.timeouts,
+            error=error,
+            cancel_sent=stats.cancel_sent,
+        ),
+        span("a2a.discovery", stats.discovery_s),
+        span("a2a.client_setup", stats.setup_s),
+        span("a2a.rpc", stats.rpc_s),
+    ]
+    if result is not None:
+        out += [
+            span("agent.execute", result.server_s),
+            span("agent.llm", result.inference_s, model=result.model),
+            span("agent.rate_wait", result.rate_wait_s),
+            span("a2a.transport", max(0.0, stats.last_rpc_s - result.server_s)),
+        ]
+    return out
 
 
 class V5A2ADistributed(InvestigationGraph):
@@ -86,13 +145,17 @@ class V5A2ADistributed(InvestigationGraph):
             topology_str=state["topology_str"],
             profile=self.profile.name,
             assessment_block=state.get("assessment_block", ""),
+            trace_id=_trace_id(incident.incident_id),
         )
         # Correlate incident_id ↔ LangGraph thread_id ↔ A2A context_id.
         context_id = f"a2a-{incident.incident_id}"
+        started = time.perf_counter()
         try:
             result, stats = await client.send(req, context_id=context_id)
         except A2AError as exc:
+            err_stats = exc.stats if isinstance(exc.stats, CallStats) else CallStats()
             return {
+                "spans": _spans(role, req.trace_id, started, err_stats, None, type(exc).__name__),
                 "findings": [
                     f"[{role}] UNAVAILABLE ({type(exc).__name__}): remote specialist did not "
                     f"return findings; proceeding with reduced evidence."
@@ -112,4 +175,5 @@ class V5A2ADistributed(InvestigationGraph):
             "a2a_retries": stats.retries,
             "a2a_timeouts": stats.timeouts,
             "a2a_overhead_s": stats.latency_s,
+            "spans": _spans(role, req.trace_id, started, stats, result, None),
         }

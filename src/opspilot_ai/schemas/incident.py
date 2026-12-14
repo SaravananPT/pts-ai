@@ -8,6 +8,7 @@ what makes the four-architecture benchmark a fair comparison.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -156,6 +157,11 @@ class Diagnosis(BaseModel):
     a2a_timeouts: int = 0
     a2a_overhead_s: float = 0.0
     a2a_tasks_completed: int = 0
+    # Phase 15 distributed trace + latency attribution (V5 only; empty for V4).
+    # NOTE: a2a_overhead_s (above) is the legacy SUM of round trips INCLUDING
+    # remote inference; kept unchanged for comparability with stored results.
+    spans: list[dict[str, Any]] = Field(default_factory=list)
+    a2a_timing: dict[str, float] = Field(default_factory=dict)
 
     @property
     def top_hypothesis(self) -> Hypothesis | None:

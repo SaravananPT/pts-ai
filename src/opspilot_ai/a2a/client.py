@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -20,10 +21,18 @@ from uuid import uuid4
 import httpx
 from a2a.client import A2ACardResolver, ClientConfig, create_client
 from a2a.helpers import get_artifact_text
-from a2a.types import Message, Part, Role, SendMessageRequest, TaskState
+from a2a.types import (
+    CancelTaskRequest,
+    ListTasksRequest,
+    Message,
+    Part,
+    Role,
+    SendMessageRequest,
+    TaskState,
+)
 
 from opspilot_ai.a2a.auth import mint_token
-from opspilot_ai.a2a.errors import A2AProtocolError, A2ATimeoutError, A2AUnavailableError
+from opspilot_ai.a2a.errors import A2AError, A2AProtocolError, A2ATimeoutError, A2AUnavailableError
 from opspilot_ai.a2a.specialists import SpecialistRequest, SpecialistResult
 
 logger = logging.getLogger("opspilot_ai.a2a.client")
@@ -36,9 +45,15 @@ _RETRYABLE = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadError, A2ATime
 class CallStats:
     """Per-delegation A2A metrics (summed by the orchestrator)."""
 
-    latency_s: float = 0.0
+    latency_s: float = 0.0  # full round trip incl. remote inference and retries
     retries: int = 0
     timeouts: int = 0
+    # Phase 15 attribution (client side, summed over attempts except last_rpc_s).
+    discovery_s: float = 0.0  # Agent Card fetch (new connection each attempt)
+    setup_s: float = 0.0  # A2A client construction
+    rpc_s: float = 0.0  # message/send stream, all attempts
+    last_rpc_s: float = 0.0  # the attempt that produced the result
+    cancel_sent: bool = False  # tasks/cancel delivered to the agent
 
 
 class A2ASpecialistClient:
@@ -88,11 +103,11 @@ class A2ASpecialistClient:
         loop = asyncio.get_running_loop()
         start = loop.time()
         attempt = 0
-        last_exc: Exception | None = None
+        last_exc: A2AError | None = None
         while attempt <= self._max_retries:
             try:
                 result = await asyncio.wait_for(
-                    self._send_once(req, context_id), timeout=self._request_timeout
+                    self._send_once(req, context_id, stats), timeout=self._request_timeout
                 )
                 stats.latency_s = loop.time() - start
                 return result, stats
@@ -105,14 +120,18 @@ class A2ASpecialistClient:
                 raise  # a malformed/failed task is deterministic — do not retry
             except Exception as exc:  # SDK/HTTP error (e.g. 401) — typed, not retried
                 stats.latency_s = loop.time() - start
-                raise A2AUnavailableError(f"{self.url} request failed: {exc!r}") from exc
+                err = A2AUnavailableError(f"{self.url} request failed: {exc!r}")
+                err.stats = stats
+                raise err from exc
             attempt += 1
             if attempt <= self._max_retries:
                 stats.retries += 1
                 await asyncio.sleep(self._retry_base_delay * (2 ** (attempt - 1)))
                 logger.warning("a2a.retry url=%s attempt=%s", self.url, attempt)
         stats.latency_s = loop.time() - start
-        raise last_exc or A2AUnavailableError(f"{self.url} failed")
+        final = last_exc or A2AUnavailableError(f"{self.url} failed")
+        final.stats = stats
+        raise final
 
     def _auth_headers(self) -> dict[str, str]:
         """A fresh credential per attempt: JWT if configured, else the static key."""
@@ -156,19 +175,72 @@ class A2ASpecialistClient:
                     f"refusing to send credentials"
                 )
 
-    async def _send_once(self, req: SpecialistRequest, context_id: str) -> SpecialistResult:
+    async def _find_task_id(
+        self, client: Any, http: httpx.AsyncClient, context_id: str, message_id: str
+    ) -> str:
+        for _ in range(3):  # the task may still be registering on the agent
+            http.headers.update(self._auth_headers())  # fresh jti per request
+            page = await client.list_tasks(
+                ListTasksRequest(context_id=context_id, history_length=1)
+            )
+            for task in page.tasks:
+                if any(m.message_id == message_id for m in task.history):
+                    return str(task.id)
+            await asyncio.sleep(0.2)
+        return ""
+
+    async def _cancel_remote(
+        self,
+        client: Any,
+        http: httpx.AsyncClient,
+        task_id: str,
+        context_id: str = "",
+        message_id: str = "",
+    ) -> bool:
+        """Best-effort ``tasks/cancel`` so an abandoned task stops spending model
+        quota on the agent. A FRESH credential is required: the original JWT's jti
+        is already consumed, and replay protection would reject it."""
+        try:
+            if not task_id:
+                # Cancelled before the first stream event arrived: we never learned
+                # the task id. Find OUR task by its message id (not just the shared
+                # context id, which a concurrent delegation could also use).
+                task_id = await asyncio.wait_for(
+                    self._find_task_id(client, http, context_id, message_id), 1.5
+                )
+                if not task_id:
+                    return False
+            http.headers.update(self._auth_headers())
+            await asyncio.wait_for(client.cancel_task(CancelTaskRequest(id=task_id)), 2.0)
+        except BaseException as exc:  # never mask the original cancellation
+            logger.warning("a2a.cancel_failed url=%s task=%s err=%r", self.url, task_id, exc)
+            return False
+        logger.info("a2a.cancel_sent url=%s task=%s", self.url, task_id)
+        return True
+
+    async def _send_once(
+        self, req: SpecialistRequest, context_id: str, stats: CallStats | None = None
+    ) -> SpecialistResult:
+        stats = stats if stats is not None else CallStats()
         timeout = httpx.Timeout(self._request_timeout, connect=self._connect_timeout)
         # Discovery is public: fetch the card WITHOUT credentials, then validate it.
+        t0 = time.perf_counter()
         async with httpx.AsyncClient(timeout=timeout) as anon:
             card = await A2ACardResolver(anon, self.url).get_agent_card()
         self._check_card(card)
-        async with httpx.AsyncClient(timeout=timeout, headers=self._auth_headers()) as http:
+        stats.discovery_s += time.perf_counter() - t0
+        trace_headers = {"X-Request-ID": req.trace_id} if req.trace_id else {}
+        async with httpx.AsyncClient(
+            timeout=timeout, headers={**self._auth_headers(), **trace_headers}
+        ) as http:
+            t1 = time.perf_counter()
             client = await create_client(
                 card,
                 ClientConfig(
                     httpx_client=http, streaming=True, supported_protocol_bindings=["JSONRPC"]
                 ),
             )
+            stats.setup_s += time.perf_counter() - t1
             message = Message(
                 role=Role.ROLE_USER,
                 message_id=uuid4().hex,
@@ -177,19 +249,34 @@ class A2ASpecialistClient:
             )
             artifact_text: str | None = None
             failed = False
-            async for event in client.send_message(SendMessageRequest(message=message)):
-                if event.HasField("artifact_update"):
-                    artifact_text = get_artifact_text(event.artifact_update.artifact)
-                elif event.HasField("task"):
-                    for art in event.task.artifacts:
-                        artifact_text = get_artifact_text(art)
-                    if event.task.status.state == TaskState.TASK_STATE_FAILED:
-                        failed = True
-                elif (
-                    event.HasField("status_update")
-                    and event.status_update.status.state == TaskState.TASK_STATE_FAILED
-                ):
-                    failed = True
+            task_id = ""
+            t2 = time.perf_counter()
+            try:
+                async for event in client.send_message(SendMessageRequest(message=message)):
+                    if event.HasField("artifact_update"):
+                        task_id = task_id or event.artifact_update.task_id
+                        artifact_text = get_artifact_text(event.artifact_update.artifact)
+                    elif event.HasField("task"):
+                        task_id = task_id or event.task.id
+                        for art in event.task.artifacts:
+                            artifact_text = get_artifact_text(art)
+                        if event.task.status.state == TaskState.TASK_STATE_FAILED:
+                            failed = True
+                    elif event.HasField("status_update"):
+                        task_id = task_id or event.status_update.task_id
+                        if event.status_update.status.state == TaskState.TASK_STATE_FAILED:
+                            failed = True
+            except asyncio.CancelledError:
+                # Our timeout fired or the investigation was cancelled upstream:
+                # propagate the cancellation to the agent, then re-raise.
+                stats.cancel_sent = await self._cancel_remote(
+                    client, http, task_id, context_id, message.message_id
+                )
+                raise
+            finally:
+                elapsed = time.perf_counter() - t2
+                stats.rpc_s += elapsed
+                stats.last_rpc_s = elapsed
             if failed:
                 raise A2AProtocolError(f"{self.url} reported task failure")
             if not artifact_text:

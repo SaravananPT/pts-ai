@@ -9,8 +9,10 @@ structured artifact. JSONRPC-over-HTTP binding only (no gRPC).
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
+import time
 from typing import Any
 
 from a2a.server.agent_execution.agent_executor import AgentExecutor
@@ -53,6 +55,7 @@ from opspilot_ai.a2a.specialists import (
     SpecialistRequest,
     run_specialist,
 )
+from opspilot_ai.architectures.langchain_model import LLM_RATE_WAIT
 from opspilot_ai.config.settings import get_settings
 
 logger = logging.getLogger("opspilot_ai.a2a.server")
@@ -115,6 +118,7 @@ class SpecialistAgentExecutor(AgentExecutor):
         self._model = model
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
+        exec_start = time.perf_counter()
         task_id = context.task_id or ""
         context_id = context.context_id or ""
         updater = TaskUpdater(event_queue, task_id, context_id)
@@ -141,18 +145,43 @@ class SpecialistAgentExecutor(AgentExecutor):
             return
 
         logger.info(
-            "a2a.task role=%s task_id=%s context_id=%s incident=%s",
+            "a2a.task role=%s task_id=%s context_id=%s incident=%s trace_id=%s",
             self._role,
             task_id,
             context_id,
             req.incident_id,
+            req.trace_id,
         )
+        wait = [0.0]
+        token = LLM_RATE_WAIT.set(wait)
+        infer_start = time.perf_counter()
         try:
             result = await run_specialist(self._role, req, self._invoker, self._model)
+        except asyncio.CancelledError:
+            # tasks/cancel from the orchestrator (timeout or upstream cancellation):
+            # the SDK cancels this coroutine, so the in-flight model call stops here.
+            logger.info(
+                "a2a.task_cancelled role=%s task_id=%s trace_id=%s",
+                self._role,
+                task_id,
+                req.trace_id,
+            )
+            raise
         except Exception as exc:  # analysis/LLM failure -> explicit failure
             logger.error("a2a.specialist_error role=%s err=%s", self._role, exc)
             await updater.failed(updater.new_agent_message(parts=[Part(text=f"error: {exc}")]))
             return
+        finally:
+            LLM_RATE_WAIT.reset(token)
+        now = time.perf_counter()
+        result = result.model_copy(
+            update={
+                "trace_id": req.trace_id,
+                "rate_wait_s": round(wait[0], 6),
+                "inference_s": round(max(0.0, now - infer_start - wait[0]), 6),
+                "server_s": round(now - exec_start, 6),
+            }
+        )
 
         await updater.add_artifact(
             parts=[Part(text=result.model_dump_json())],

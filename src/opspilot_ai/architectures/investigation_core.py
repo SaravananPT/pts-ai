@@ -418,11 +418,47 @@ class InvestigationState(TypedDict):
     a2a_timeouts: Annotated[int, operator.add]
     a2a_overhead_s: Annotated[float, operator.add]
     a2a_tasks_completed: Annotated[int, operator.add]
+    # Phase 15: one span per A2A delegation phase (client + agent side).
+    spans: Annotated[list[dict[str, Any]], operator.add]
     hypothesis: dict[str, Any] | None
     critique: dict[str, Any] | None
     validation: str
     iterations: int
     no_progress: bool
+
+
+def a2a_timing_summary(spans: list[dict[str, Any]]) -> dict[str, float]:
+    """Attribute A2A latency (Phase 15). Sums are per-phase totals across the
+    delegations; ``wall_s`` is the elapsed time from the first delegation start
+    to the last end, which is what parallel delegations actually cost.
+
+    ``transport_s`` = rpc - agent server time (network + JSON-RPC/SSE
+    serialization + agent HTTP stack + auth check); ``setup_s`` = card discovery
+    + client construction; ``retry_s`` = round trip not covered by the phases
+    above (backoff, failed attempts)."""
+    rts = [s for s in spans if s.get("name") == "a2a.round_trip"]
+    if not rts:
+        return {}
+
+    def total(name: str) -> float:
+        return round(sum(float(s["duration_s"]) for s in spans if s.get("name") == name), 6)
+
+    out = {
+        "round_trip_s": total("a2a.round_trip"),
+        "discovery_s": total("a2a.discovery"),
+        "client_setup_s": total("a2a.client_setup"),
+        "rpc_s": total("a2a.rpc"),
+        "agent_server_s": total("agent.execute"),
+        "agent_inference_s": total("agent.llm"),
+        "agent_rate_wait_s": total("agent.rate_wait"),
+        "transport_s": total("a2a.transport"),
+        "wall_s": round(
+            max(s["start"] + s["duration_s"] for s in rts) - min(s["start"] for s in rts), 6
+        ),
+    }
+    covered = out["discovery_s"] + out["client_setup_s"] + out["rpc_s"]
+    out["retry_s"] = round(max(0.0, out["round_trip_s"] - covered), 6)
+    return out
 
 
 def _zero_state(incident: Incident) -> InvestigationState:
@@ -446,6 +482,7 @@ def _zero_state(incident: Incident) -> InvestigationState:
         "a2a_timeouts": 0,
         "a2a_overhead_s": 0.0,
         "a2a_tasks_completed": 0,
+        "spans": [],
         "hypothesis": None,
         "critique": None,
         "validation": "",
@@ -781,6 +818,8 @@ class InvestigationGraph(Architecture):
             a2a_timeouts=final.get("a2a_timeouts", 0),
             a2a_overhead_s=final.get("a2a_overhead_s", 0.0),
             a2a_tasks_completed=final.get("a2a_tasks_completed", 0),
+            spans=final.get("spans", []),
+            a2a_timing=a2a_timing_summary(final.get("spans", [])),
         )
 
     @staticmethod

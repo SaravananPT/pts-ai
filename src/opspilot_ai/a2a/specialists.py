@@ -42,6 +42,9 @@ class SpecialistRequest(BaseModel):
     # as V4's in-process node for this profile, or V4-vs-V5 is not a fair A/B.
     profile: str = PROFILE_HISTORICAL
     assessment_block: str = ""
+    # Phase 15 tracing: correlation id for the whole investigation. Logged and
+    # echoed only; never part of any prompt, so V4/V5 reasoning stays identical.
+    trace_id: str = ""
 
 
 class SpecialistResult(BaseModel):
@@ -54,6 +57,11 @@ class SpecialistResult(BaseModel):
     in_tokens: int = 0
     out_tokens: int = 0
     model: str = ""
+    # Phase 15 latency attribution, measured on the AGENT side.
+    trace_id: str = ""
+    server_s: float = 0.0  # executor start -> result ready
+    inference_s: float = 0.0  # model calls, excluding rate-limit waiting
+    rate_wait_s: float = 0.0  # agent-side client rate limiter
 
 
 async def run_specialist(

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
+from contextvars import ContextVar
 from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -33,6 +35,11 @@ from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt,
 from opspilot_ai.config.settings import LLMSettings
 from opspilot_ai.llm.provider import get_provider_spec, resolve_model
 from opspilot_ai.llm.rate_limiter import RateLimiter
+
+# Seconds spent waiting on the client-side rate limiter, accumulated per task
+# context (an A2A agent sets a fresh cell per request), so latency attribution
+# can separate quota waiting from model inference. Phase 15.
+LLM_RATE_WAIT: ContextVar[list[float] | None] = ContextVar("llm_rate_wait", default=None)
 
 # Only transient, retryable conditions. Auth/validation/bad-request errors must
 # fail fast — retrying them wastes the rate-limit budget and hides real bugs.
@@ -93,7 +100,11 @@ class LLMInvoker:
         )
         async for attempt in retryer:
             with attempt:
+                waited = time.perf_counter()
                 await self._rate_limiter.acquire()
+                cell = LLM_RATE_WAIT.get()
+                if cell is not None:
+                    cell[0] += time.perf_counter() - waited
                 self.attempts += 1
                 try:
                     if self._timeout_s is not None:
