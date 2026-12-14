@@ -39,6 +39,8 @@ benchmarks/*.json
 benchmarks/*.log
 # Resumable live-benchmark stores (per-cell outcomes; reproducible).
 benchmarks/*_live/
+# Phase 15: the dev-split live batch IS versioned (reproducible reporting; no secrets).
+!benchmarks/dev_live/
 
 # Frozen historical benchmark snapshots ARE committed (Phase 15) — never edit.
 !benchmarks/frozen/
