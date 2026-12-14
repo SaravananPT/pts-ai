@@ -1,11 +1,13 @@
 # Phase 15: requirement tracker and completion report
 
-Branch `phase-15-audit-enhancement`, local commits only: nothing pushed, merged
-or deployed. **Tests: 400 passed, 1 skipped** (the live smoke test, opt-in).
-ruff, ruff format and mypy strict (88 source files) are clean. `make
-eval-check` runs 4 evaluation gates and `make security-check` runs the security
-tests plus a secret scan; all pass. The frontend type-checks, builds and lints
-(0 errors).
+Branch `phase-15-audit-enhancement`, pushed to GitHub as a stable snapshot on
+2026-12-14 (not merged, not deployed). **Tests: 426 passed, 1 skipped** (the
+live smoke test, opt-in). ruff, ruff format and mypy strict (99 source files)
+are clean. `make eval-check` runs 4 evaluation gates and `make security-check`
+runs the security tests plus a secret scan; all pass locally. The live benchmark
+campaign (item 4) is in progress: see `benchmarks/live/PROGRESS.md`. Component
+map: [`EVALUATION_INDEX.md`](EVALUATION_INDEX.md). The tables below were written
+at 400 tests and are kept as recorded.
 
 Status key: ✅ done and tested · 🟡 partial (gap stated) · ⏳ pending, needs
 approval or live calls · ⏸ deferred (with reason).
@@ -17,7 +19,7 @@ approval or live calls · ⏸ deferred (with reason).
 | 1 | Preserve historical work and results | ✅ | frozen JSONL + SHA-256; golden prompt hashes; v4/v5 untouched beside v4e/v5e | `test_frozen_benchmarks`, `test_architecture_version_freeze` |
 | 2 | Live pilot v4e vs v5e (≤120 calls) | ✅ | `evaluation/pilot_p15.py` | v4e 10/10, v5e 9/9 (**n=10, not conclusive**) |
 | 3 | Live dev benchmark, v4e + router_e (≤300 calls) | ✅ | `evaluation/live_batch.py`: ledger, worst-case reservation, resume, failures kept | **271/300 attempts**; see "Live dev batch" below |
-| 4 | Full live benchmark incl. v5e, router_e5, held-out, repeats | ⏳ | the runner supports them | **needs approval** (more live calls) |
+| 4 | Full live benchmark incl. v5e, router_e5, held-out, repeats | ⏳ | `evaluation/campaign.py` + quota gate + launchd | **approved, running** (pending results) |
 | 5 | Remediation evaluator v2 | ✅ | `runner.classify_remediation_target` | `test_remediation_eval_v2` (11) |
 | 6 | Adaptive evidence routing | ✅ | `routing/evidence_router.py`, `router_e`, `router_e5` | routing CI gate; live dev router_e 88.9% at 1.09 calls/case |
 | 7 | A2A parity, lifecycle, isolation | ✅ | byte-identical prompts; typed errors; degraded findings | `test_a2a_*`, soak 240/240 |
