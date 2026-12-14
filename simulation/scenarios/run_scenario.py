@@ -114,7 +114,7 @@ def run_smoke() -> int:
     return 0 if ok else 1
 
 
-def run_scenario(scenario_id: str) -> int:
+def run_scenario(scenario_id: str, *, keep_fault: bool = False) -> int:
     path = SCENARIOS_DIR / f"{scenario_id}.yaml"
     if not path.exists():
         print(f"!! no scenario file: {path}", file=sys.stderr)
@@ -140,8 +140,11 @@ def run_scenario(scenario_id: str) -> int:
     results = drive(drive_spec["target"], drive_spec["path"], drive_spec["requests"])
     _summarize(results)
 
-    print("\n-- clearing fault(s) --")
-    clear_all()
+    if keep_fault:
+        print("\n-- fault(s) LEFT ACTIVE (--keep-fault): a remediation must clear them --")
+    else:
+        print("\n-- clearing fault(s) --")
+        clear_all()
 
     rc = spec["expected_root_cause"]
     print("\n== ground-truth root cause (answer key) ==")
@@ -172,7 +175,9 @@ def main() -> int:
     try:
         if args.traffic is not None:
             return run_traffic(args.traffic)
-        return run_smoke() if args.smoke else run_scenario(args.scenario)
+        return (
+            run_smoke() if args.smoke else run_scenario(args.scenario, keep_fault=args.keep_fault)
+        )
     finally:
         if args.scenario and not args.keep_fault:
             clear_all()  # never leave an injected fault behind
