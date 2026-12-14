@@ -67,3 +67,21 @@ def test_empty_provider_key_env_is_replaced(monkeypatch: object) -> None:
         assert os.environ["GEMINI_API_KEY"] == "already-set"
     finally:
         mp.undo()
+
+
+def test_router_outcomes_keyed_on_router_name_so_resume_skips_them(tmp_path: Path) -> None:
+    """A router's diagnosis carries a per-case tier label; storing that label
+    made --resume (which checks arch.name) re-run and re-bill completed cells."""
+    from opspilot_ai.evaluation.live_store import LiveResultStore
+    from opspilot_ai.evaluation.runner import OutcomeStatus, error_outcome, label_outcome
+    from opspilot_ai.evaluation.split_catalog import build_split
+
+    case = build_split("dev")[0]
+    raw = error_outcome(case, "evidence_router->llm_single", OutcomeStatus.CORRECT)
+    out = label_outcome(raw, "evidence_router")
+    assert out.architecture == "evidence_router" and out.route == "evidence_router->llm_single"
+    store = LiveResultStore(tmp_path / "o.jsonl")
+    store.append(out)
+    assert LiveResultStore(tmp_path / "o.jsonl").is_done("evidence_router", case.id)
+    same = error_outcome(case, "v4e", OutcomeStatus.CORRECT)
+    assert label_outcome(same, "v4e") is same

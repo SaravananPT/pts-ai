@@ -145,6 +145,12 @@ class Settings(BaseSettings):
     api_max_body_bytes: int = Field(default=65_536, ge=1024)
     # Bind address. 127.0.0.1 locally; 0.0.0.0 inside the API container.
     api_host: str = "127.0.0.1"
+    # Read-only directory of committed benchmark results served to the console.
+    benchmarks_dir: str = "benchmarks"
+    # Browser origins allowed to call the API (the Vite dev server by default).
+    api_cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
+    )
     api_port: int = 8000
 
     # Langfuse LLM observability (cloud, opt-in). Tracing is enabled only when

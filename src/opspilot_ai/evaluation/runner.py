@@ -51,6 +51,10 @@ class ScenarioOutcome(BaseModel):
     mechanism: str = ""  # failure cause (taxonomy), distinct from the symptom/fault
     known: bool = True  # known/seen mechanism vs held-out/unseen (known-vs-unseen split)
     architecture: str
+    # Phase 15: for routers, the tier path this case took (e.g.
+    # "evidence_router->llm_single"). ``architecture`` is then the router's own
+    # name, so per-architecture aggregation and --resume key on ONE label.
+    route: str = ""
     status: OutcomeStatus
     expected_healthy: bool = False
     # Whether the DIAGNOSIS passed explicit validation (DiagnosisStatus.VALIDATED),
@@ -259,6 +263,16 @@ def _phase15_fields(scenario: ScoreableScenario, diagnosis: Diagnosis) -> dict[s
         "citation_valid": citation_valid,
         "model_confidence": top.model_confidence if top else None,
     }
+
+
+def label_outcome(outcome: ScenarioOutcome, arch_name: str) -> ScenarioOutcome:
+    """Key an outcome on the architecture that was RUN (Phase 15 fix). Routers
+    report a per-case tier label in the diagnosis; storing that as the
+    architecture split one router into several rows and made the resume check
+    (which uses ``arch.name``) miss completed cells, so they were re-run."""
+    if outcome.architecture == arch_name:
+        return outcome
+    return outcome.model_copy(update={"architecture": arch_name, "route": outcome.architecture})
 
 
 def score_diagnosis(scenario: ScoreableScenario, diagnosis: Diagnosis) -> ScenarioOutcome:

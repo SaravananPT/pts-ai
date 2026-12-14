@@ -225,6 +225,14 @@ class RemediationWorkflow:
             ).fetchone()
         return self._expire_if_needed(self._row(row)) if row is not None else None
 
+    def list_recent(self, limit: int = 50) -> list[Proposal]:
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT * FROM proposals ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(limit, 200)),),
+            ).fetchall()
+        return [self._expire_if_needed(self._row(r)) for r in rows]
+
     def _row(self, r: sqlite3.Row) -> Proposal:
         return Proposal(
             proposal_id=r["proposal_id"],

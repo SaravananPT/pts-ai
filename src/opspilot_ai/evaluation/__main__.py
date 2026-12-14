@@ -27,6 +27,7 @@ from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
     ScenarioOutcome,
     error_outcome,
+    label_outcome,
     score_diagnosis,
 )
 from opspilot_ai.evaluation.scenarios import (
@@ -124,7 +125,7 @@ async def run_devops(
                     return outcomes
                 continue
             consecutive_errors = 0
-            outcome = score_diagnosis(case, diagnosis)
+            outcome = label_outcome(score_diagnosis(case, diagnosis), arch.name)
             outcomes.append(outcome)
             if store is not None:
                 store.append(outcome)  # persist immediately so progress survives

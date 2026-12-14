@@ -36,7 +36,7 @@ from typing import Any
 
 from opspilot_ai.evaluation.live_store import LiveResultStore
 from opspilot_ai.evaluation.report import aggregate
-from opspilot_ai.evaluation.runner import score_diagnosis
+from opspilot_ai.evaluation.runner import label_outcome, score_diagnosis
 from opspilot_ai.evaluation.split_catalog import build_split
 from opspilot_ai.schemas.incident import Incident
 
@@ -110,7 +110,7 @@ async def run_batch(archs: list[str], budget: int) -> int:
             attempts, failed = invoker.attempts - a0, invoker.failed_attempts - f0
             ledger.add(attempts, failed)
             if error is None:
-                outcome = score_diagnosis(case, diag)
+                outcome = label_outcome(score_diagnosis(case, diag), arch.name)
                 store.append(outcome)
                 consecutive = 0
                 print(
