@@ -139,6 +139,25 @@ def create_app(
         rid = structlog.contextvars.get_contextvars().get("request_id")
         mode = f"replay:{req.fixture_case}" if req.fixture_case else "live"
         history.record(d, request_id=str(rid) if rid else None, mode=mode)
+        top = d.top_hypothesis
+        # Local, cloud-independent trace record of every diagnosis (request_id is
+        # bound by the middleware); Langfuse, when enabled, adds per-LLM-call traces.
+        logger.info(
+            "diagnosis.completed",
+            mode=mode,
+            architecture=d.architecture,
+            verdict=d.verdict.value if d.verdict else None,
+            root_cause=f"{top.service}/{top.fault_type}" if top else None,
+            confidence=top.confidence if top else None,
+            status=d.status.value,
+            llm_calls=d.llm_calls,
+            tool_calls=d.tool_calls,
+            tokens=d.tokens,
+            cost_usd=round(d.cost_usd, 6),
+            latency_s=round(d.latency_s, 3),
+            a2a_calls=d.a2a_calls,
+            a2a_failures=d.a2a_failures,
+        )
 
     topology = default_topology()
     authorizer = ActionAuthorizer({"restart_service"}, topology.names())

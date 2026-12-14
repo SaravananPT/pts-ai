@@ -47,6 +47,12 @@ class ApiMetrics:
             ["architecture"],
             registry=self.registry,
         )
+        self.a2a_phase = Histogram(
+            "opspilot_a2a_phase_seconds",
+            "A2A latency attribution per investigation (V5 only)",
+            ["phase"],
+            registry=self.registry,
+        )
         self.remediation = Counter(
             "opspilot_remediation_transitions_total",
             "Remediation workflow transitions",
@@ -62,6 +68,9 @@ class ApiMetrics:
         self.tokens.labels(arch).inc(d.tokens)
         self.cost.labels(arch).inc(d.cost_usd)
         self.diagnosis_latency.labels(arch).observe(d.latency_s)
+        for phase in ("wall_s", "transport_s", "agent_inference_s", "discovery_s", "retry_s"):
+            if phase in d.a2a_timing:
+                self.a2a_phase.labels(phase.removesuffix("_s")).observe(d.a2a_timing[phase])
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

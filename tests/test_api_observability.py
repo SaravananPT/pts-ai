@@ -45,3 +45,20 @@ def test_prometheus_metrics_cover_http_diagnosis_and_remediation(tmp_path: Path)
 
 def test_readiness(tmp_path: Path) -> None:
     assert _client(tmp_path).get("/ready").json() == {"status": "ready"}
+
+
+def test_a2a_phase_histogram_from_diagnosis() -> None:
+    from opspilot_ai.api.metrics import ApiMetrics
+    from opspilot_ai.schemas.incident import Diagnosis
+
+    m = ApiMetrics()
+    m.observe_diagnosis(
+        Diagnosis(
+            incident_id="i",
+            architecture="v5e",
+            a2a_timing={"wall_s": 0.08, "transport_s": 0.016, "agent_inference_s": 1.2},
+        )
+    )
+    text = m.render().decode()
+    assert 'opspilot_a2a_phase_seconds_count{phase="transport"} 1.0' in text
+    assert 'opspilot_a2a_phase_seconds_count{phase="wall"} 1.0' in text
