@@ -45,3 +45,27 @@ def test_recall_only_verified_resolutions(tmp_path: Path) -> None:
     verified = mem.find_similar("payment-service", "latency", resolved_only=True)
     assert {r.incident_id for r in every} == {"INC-failed", "INC-ok"}
     assert [r.incident_id for r in verified] == ["INC-ok"]
+
+
+def test_no_memory_leakage_into_diagnosis_or_evaluation() -> None:
+    """Incident memory is POST-diagnosis operator context only. If an architecture
+    or an evaluator ever read it, stored (labelled) resolutions could leak into a
+    benchmark. Guard that structurally: no such module may import it."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src" / "opspilot_ai"
+    offenders = []
+    for pkg in ("architectures", "evaluation", "routing", "guardrails"):
+        for f in (root / pkg).rglob("*.py"):
+            for node in ast.walk(ast.parse(f.read_text())):
+                mods = (
+                    [node.module or ""]
+                    if isinstance(node, ast.ImportFrom)
+                    else [a.name for a in node.names]
+                    if isinstance(node, ast.Import)
+                    else []
+                )
+                if any(m.startswith("opspilot_ai.memory") for m in mods):
+                    offenders.append(str(f.relative_to(root)))
+    assert offenders == []
