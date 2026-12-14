@@ -1,7 +1,9 @@
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-cov check clean \
         sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem \
-        api mcp bench frontend-data resolve a2a-up a2a-down a2a-ps a2a-smoke
+        api mcp bench frontend-data resolve a2a-up a2a-down a2a-ps a2a-smoke \
+        campaign-status campaign-logs campaign-run campaign-stop campaign-pause \
+        campaign-resume campaign-install campaign-uninstall
 
 CODE := src tests simulation/src
 
@@ -117,3 +119,22 @@ resolve: ## Live autonomous resolution demo (SCENARIO=<id>, auto-approve)
 sim-mem: ## Show per-container memory usage
 	docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" \
 		opspilot-api-gateway opspilot-order-service opspilot-payment-service
+
+# --- Live benchmark campaign (free tier, global quota gate, launchd) ----------
+CAMPAIGN := uv run python -m opspilot_ai.evaluation.campaign
+campaign-status: ## Campaign progress, today's quota use, LaunchAgent state
+	@$(CAMPAIGN) status
+campaign-logs: ## Tail today's campaign log (Pacific day)
+	@tail -n 60 $$(ls -t benchmarks/live/logs/*-PT.log | head -1)
+campaign-run: ## Safe manual run now (same lock, caps and checks as the schedule)
+	$(CAMPAIGN) tick
+campaign-stop: ## Ask the active run to stop after its current case
+	@$(CAMPAIGN) stop
+campaign-pause: ## Pause scheduled runs (ticks exit without calling the provider)
+	@$(CAMPAIGN) pause
+campaign-resume: ## Resume scheduled runs
+	@$(CAMPAIGN) resume
+campaign-install: ## Install + load the user LaunchAgent (hourly tick at :45)
+	@$(CAMPAIGN) install --uv "$$(command -v uv)"
+campaign-uninstall: ## Unload and remove the LaunchAgent
+	@$(CAMPAIGN) uninstall

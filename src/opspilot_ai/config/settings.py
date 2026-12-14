@@ -60,6 +60,15 @@ class LLMSettings(BaseModel):
     retry_max_delay: float = Field(default=30.0, gt=0)
     # Client-side rate limit to respect free-tier quotas; 0 disables it.
     requests_per_minute: int = Field(default=15, ge=0)
+    # Global cross-process quota gate (Phase 15 live campaign). When set, every
+    # provider attempt from every OpsPilot process using this file is reserved in
+    # one SQLite ledger: min interval, RPM, input TPM and a per-Pacific-day cap.
+    quota_db: str | None = None
+    quota_min_interval_s: float = Field(default=5.0, ge=0)
+    quota_rpm: int = Field(default=12, gt=0)
+    quota_input_tpm: int = Field(default=200_000, gt=0)
+    quota_daily_cap: int = Field(default=480, gt=0)
+    quota_source: str = "orchestrator"
 
     @property
     def fast_model(self) -> str:

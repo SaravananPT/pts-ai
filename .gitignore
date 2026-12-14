@@ -44,3 +44,11 @@ benchmarks/*_live/
 
 # Frozen historical benchmark snapshots ARE committed (Phase 15) — never edit.
 !benchmarks/frozen/
+
+# Live campaign runtime state (results under benchmarks/live/ ARE versioned)
+benchmarks/live/quota.db*
+benchmarks/live/replay.db*
+benchmarks/live/campaign.lock
+benchmarks/live/STOP
+benchmarks/live/PAUSED
+benchmarks/live/logs/

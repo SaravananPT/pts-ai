@@ -72,6 +72,22 @@ _SECRETISH = re.compile(r"(key|token|secret|authorization)[=:]\S+", re.IGNORECAS
 _QUOTA = re.compile(r"\b429\b|RESOURCE_EXHAUSTED|RateLimitError|quota", re.IGNORECASE)
 
 
+# A case that has failed this many times is abandoned (it stays an operational
+# failure in end-to-end success) so a deterministic failure cannot loop daily.
+MAX_CASE_FAILURES = 3
+
+
+def failure_counts(out: Path) -> dict[tuple[str, str], int]:
+    counts: dict[tuple[str, str], int] = {}
+    path = out / "failures.jsonl"
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if line.strip():
+                f = json.loads(line)
+                counts[(f["arch"], f["case"])] = counts.get((f["arch"], f["case"]), 0) + 1
+    return counts
+
+
 def out_dir(split: str, run: int) -> Path:
     if split == "dev" and run == 1:
         return ROOT / "benchmarks" / "dev_live"
@@ -132,6 +148,35 @@ def _sanitize(msg: str) -> str:
     return _SECRETISH.sub(r"\1=<redacted>", msg)[:240]
 
 
+def _case_log(
+    out: Path,
+    arch: str,
+    case_id: str,
+    attempts: int,
+    failed: int,
+    elapsed: float,
+    diag: Any,
+    error: str | None,
+) -> None:
+    """Per-case accounting (retries stay visible even when a case succeeds) and
+    the raw diagnosis (hypotheses, rationale, evidence, spans) for audit."""
+    rec = {
+        "arch": arch,
+        "case": case_id,
+        "attempts": attempts,
+        "failed_attempts": failed,
+        "latency_s": round(elapsed, 3),
+        "error": error,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    with (out / "case_log.jsonl").open("a") as fh:
+        fh.write(json.dumps(rec) + "\n")
+    if diag is not None and hasattr(diag, "model_dump_json"):
+        raw = out / "raw" / arch
+        raw.mkdir(parents=True, exist_ok=True)
+        (raw / f"{case_id}.json").write_text(diag.model_dump_json(indent=1))
+
+
 def remote_attempts(diag: Any) -> tuple[int, int]:
     """LLM attempts made by remote A2A agents for this diagnosis (0 for local archs)."""
     spans = getattr(diag, "spans", None) or []
@@ -150,6 +195,7 @@ async def run_batch(
     run: int = 1,
     session_cap: int = 10_000,
     daily_cap: int | None = None,
+    stop_file: Path | None = None,
 ) -> int:
     from opspilot_ai.architectures.langchain_model import LLMInvoker
     from opspilot_ai.architectures.registry import build_architecture
@@ -157,8 +203,13 @@ async def run_batch(
     from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry
 
     settings = get_settings()
-    if settings.llm.max_retries != 0:
-        print("refusing: set OPSPILOT_LLM__MAX_RETRIES=0 (one attempt per logical call)")
+    # Retries are allowed only under the global quota gate, which reserves (and so
+    # counts) every attempt; without it, one attempt per logical call.
+    if settings.llm.max_retries != 0 and not settings.llm.quota_db:
+        print("refusing: set OPSPILOT_LLM__MAX_RETRIES=0, or enable OPSPILOT_LLM__QUOTA_DB")
+        return 2
+    if settings.llm.max_retries > 2:
+        print("refusing: OPSPILOT_LLM__MAX_RETRIES must be <= 2 (bounded backoff)")
         return 2
     unknown = [a for a in archs if a not in WORST_CASE]
     if unknown:
@@ -182,12 +233,18 @@ async def run_batch(
     invoker = LLMInvoker.from_settings(settings.llm)
     used_now = 0
     consecutive = 0
+    fail_counts = failure_counts(out)
     for case in build_split(split):  # case-major: interleave the architectures
         for arch_id in archs:
+            if stop_file is not None and stop_file.exists():
+                print("STOP requested: exiting after the last completed case", flush=True)
+                return 0
             telemetry = FixtureTelemetry(case)
             arch = build_architecture(arch_id, telemetry=telemetry, shared_invoker=invoker)
             if store.is_done(arch.name, case.id):
                 continue
+            if fail_counts.get((arch.name, case.id), 0) >= MAX_CASE_FAILURES:
+                continue  # abandoned: reported as an operational failure, not retried
             worst = WORST_CASE[arch_id]
             if ledger.data["attempts"] + worst > budget:
                 print(
@@ -218,6 +275,7 @@ async def run_batch(
             ledger.add(attempts, failed)
             campaign.add(run_key, attempts, failed)
             used_now += attempts
+            _case_log(out, arch.name, case.id, attempts, failed, elapsed, diag, error)
             if error is None:
                 outcome = label_outcome(score_diagnosis(case, diag), arch.name)
                 store.append(outcome)
@@ -247,6 +305,7 @@ async def run_batch(
                     + "\n"
                 )
             consecutive += 1
+            fail_counts[(arch.name, case.id)] = fail_counts.get((arch.name, case.id), 0) + 1
             print(f"  ! {arch_id} {case.id} FAILED {error[:140]} attempts={attempts}", flush=True)
             if _QUOTA.search(error):
                 print("STOP: provider quota/rate limit reached; resume after the reset")
