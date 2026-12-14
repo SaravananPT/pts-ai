@@ -154,6 +154,9 @@ class Settings(BaseSettings):
     api_max_body_bytes: int = Field(default=65_536, ge=1024)
     # Bind address. 127.0.0.1 locally; 0.0.0.0 inside the API container.
     api_host: str = "127.0.0.1"
+    # Host-port offset of the simulation (8080+offset ... 8082+offset), for hosts
+    # where 8080-8082 are taken by something else. Must match the compose env.
+    sim_port_offset: int = Field(default=0, ge=0, le=50_000)
     # Read-only directory of committed benchmark results served to the console.
     benchmarks_dir: str = "benchmarks"
     # Browser origins allowed to call the API (the Vite dev server by default).

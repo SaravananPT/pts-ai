@@ -52,3 +52,6 @@ benchmarks/live/campaign.lock
 benchmarks/live/STOP
 benchmarks/live/PAUSED
 benchmarks/live/logs/
+
+# Playwright MCP session artefacts (browser demo)
+.playwright-mcp/

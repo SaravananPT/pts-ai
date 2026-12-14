@@ -22,7 +22,8 @@ import httpx
 import yaml
 
 SCENARIOS_DIR = Path(__file__).parent
-SERVICE_PORTS = {"api-gateway": 8080, "order-service": 8081, "payment-service": 8082}
+_BASE_PORTS = {"api-gateway": 8080, "order-service": 8081, "payment-service": 8082}
+SERVICE_PORTS = dict(_BASE_PORTS)  # shifted by --port-offset (Makefile: SIM_PORT_OFFSET)
 
 
 def base_url(service: str) -> str:
@@ -88,6 +89,20 @@ def _summarize(results: list[tuple[int, float]]) -> None:
     print(f"  latency: p50={p50:.0f}ms max={latencies[-1]:.0f}ms")
 
 
+def run_traffic(seconds: float, rps: float = 1.0) -> int:
+    """Steady background checkouts, standing in for organic user traffic so a
+    post-remediation recovery check has FRESH requests to judge (it refuses to
+    claim recovery without them). Faults are left untouched."""
+    deadline = time.time() + seconds
+    codes: dict[str, int] = {}
+    while time.time() < deadline:
+        code, _ = _one_request("api-gateway", "/checkout")
+        codes[str(code)] = codes.get(str(code), 0) + 1
+        time.sleep(max(0.0, 1.0 / rps))
+    print(f"traffic: {codes}")
+    return 0
+
+
 def run_smoke() -> int:
     if not wait_healthy():
         return 1
@@ -134,7 +149,7 @@ def run_scenario(scenario_id: str) -> int:
     print(f"   {rc['explanation'].strip()}")
     print("\nInspect the telemetry the agents will use:")
     print("   docker compose -f simulation/docker-compose.yml logs --tail=40")
-    print("   curl -s localhost:8082/metrics | grep sim_")
+    print(f"   curl -s localhost:{SERVICE_PORTS['payment-service']}/metrics | grep sim_")
     return 0
 
 
@@ -143,11 +158,23 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--smoke", action="store_true", help="healthy end-to-end check")
     group.add_argument("--scenario", metavar="ID", help="scenario id (file stem in scenarios/)")
+    group.add_argument(
+        "--traffic", type=float, metavar="SECONDS", help="1 req/s background checkout traffic"
+    )
+    parser.add_argument("--port-offset", type=int, default=0, help="host-port offset (default 0)")
+    parser.add_argument(
+        "--keep-fault",
+        action="store_true",
+        help="leave the injected fault active (remediation demo: a restart clears it)",
+    )
     args = parser.parse_args()
+    SERVICE_PORTS.update({k: v + args.port_offset for k, v in _BASE_PORTS.items()})
     try:
+        if args.traffic is not None:
+            return run_traffic(args.traffic)
         return run_smoke() if args.smoke else run_scenario(args.scenario)
     finally:
-        if not args.smoke:
+        if args.scenario and not args.keep_fault:
             clear_all()  # never leave an injected fault behind
 
 

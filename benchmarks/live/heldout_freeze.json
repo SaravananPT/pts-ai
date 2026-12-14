@@ -37,9 +37,9 @@
     "src/opspilot_ai/schemas/memory.py": "cdf18e05eb06410194cc96479ad3cbbecf6313c0efbaf09b833e6f66f4b45905",
     "src/opspilot_ai/schemas/remediation.py": "dad6598c1c2745ff4428e01214395b592bc62420076aa77dea14bee29e9f198e",
     "src/opspilot_ai/tools/signatures.py": "eaee7a90c87f7dc086362362f7b7be30419606895310b4939ad5bd838ed65587",
-    "src/opspilot_ai/tools/topology.py": "55b4969afbf0081a3ebedf4392b0fe2607e2040fcb01621f7e322d7107d9c08f"
+    "src/opspilot_ai/tools/topology.py": "436e74dab29b20777b20dd6680a037db99be7f097d702b57c8133d88bc62ca67"
   },
-  "frozen_at": "2026-12-14T06:46:36.705420+00:00",
+  "frozen_at": "2026-12-14T07:04:53.476713+00:00",
   "model": {
     "max_tokens": null,
     "model": "gemini-flash-lite-latest",

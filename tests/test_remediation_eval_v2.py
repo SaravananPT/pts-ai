@@ -26,6 +26,7 @@ from opspilot_ai.guardrails.authorization import ActionAuthorizer
 from opspilot_ai.remediation.executor import DockerRestartExecutor
 from opspilot_ai.remediation.pipeline import AutoApprove, ResolutionPipeline
 from opspilot_ai.schemas.incident import Diagnosis, Incident
+from opspilot_ai.schemas.remediation import VerificationResult
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.verification.verifier import RecoveryVerifier
 from test_remediation import ALLOWED, _corroborating_evidence, _eligible_diag
@@ -246,3 +247,55 @@ async def test_target_outcomes_unverified_and_not_recovered() -> None:
 
     assert await outcome(PRE) == "unverified"  # no fresh traffic
     assert await outcome({"payment-service": _m("payment-service", 150, 130)}) == "not_recovered"
+
+
+class _Timeline:
+    """Per-service metrics that advance one step per fetch (last value repeats)."""
+
+    def __init__(self, series: dict[str, list[ServiceMetrics]]) -> None:
+        self._series = series
+        self._i: dict[str, int] = {}
+
+    async def fetch_metrics(self, service: str) -> ServiceMetrics:
+        i = self._i.get(service, 0)
+        self._i[service] = i + 1
+        seq = self._series[service]
+        return seq[min(i, len(seq) - 1)]
+
+
+async def _verify_with_upstream(upstream: list[ServiceMetrics]) -> VerificationResult:
+    """payment-service restarted and healthy (counters reset, clean traffic);
+    order-service upstream follows ``upstream`` (first item = pre-remediation)."""
+    pay = [_m("payment-service", 100, 80)] + [_m("payment-service", 10 + i, 0) for i in range(20)]
+    v = RecoveryVerifier(
+        _Timeline({"payment-service": pay, "order-service": upstream}),
+        window_s=0.5,
+        poll_interval_s=0.01,
+    )
+    base = await v.capture_baseline("payment-service")
+    watch = await v.capture_baselines(["order-service"])
+    return await v.verify("payment-service", baseline=base, watch=watch)
+
+
+async def test_restart_time_upstream_errors_cleared_by_clean_fresh_traffic() -> None:
+    # Live-demo regression: upstream errors DURING the restart (100->110, +8 err)
+    # then clean traffic. Recovered, not "partial".
+    up = [_m("order-service", 100, 60), _m("order-service", 110, 68)]
+    up += [_m("order-service", 110 + 2 * i, 68) for i in range(1, 30)]
+    r = await _verify_with_upstream(up)
+    assert r.outcome == "recovered" and r.recovered
+    assert "transient restart-time errors" in r.detail
+
+
+async def test_upstream_still_failing_on_later_traffic_is_partial() -> None:
+    up = [_m("order-service", 100, 60)] + [
+        _m("order-service", 100 + 2 * i, 60 + 2 * i) for i in range(1, 60)
+    ]
+    r = await _verify_with_upstream(up)
+    assert r.outcome == "partial" and r.still_impaired == ["order-service"]
+
+
+async def test_upstream_silence_after_flag_does_not_clear_it() -> None:
+    up = [_m("order-service", 100, 60), _m("order-service", 110, 68)]  # then no traffic
+    r = await _verify_with_upstream(up)
+    assert r.outcome == "partial" and r.still_impaired == ["order-service"]

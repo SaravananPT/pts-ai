@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-cov check clean \
         sim-build sim-up sim-down sim-logs sim-ps sim-smoke sim-scenario sim-mem \
-        api mcp bench frontend-data resolve a2a-up a2a-down a2a-ps a2a-smoke \
+        api mcp bench frontend-data resolve a2a-up a2a-down a2a-ps a2a-smoke sim-traffic \
         campaign-status campaign-logs campaign-run campaign-stop campaign-pause \
         campaign-resume campaign-install campaign-uninstall
 
@@ -37,7 +37,13 @@ clean: ## Remove caches and build artifacts
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
 # --- Simulation (Phase 2) --------------------------------------------------
-COMPOSE := docker compose -f simulation/docker-compose.yml
+# SIM_PORT_OFFSET shifts the simulation's host ports (8080-8082 -> 8080+N ...)
+# when they are taken; set OPSPILOT_SIM_PORT_OFFSET=N for the API/agents too.
+SIM_PORT_OFFSET ?= 0
+COMPOSE := OPSPILOT_SIM_GATEWAY_PORT=$$((8080+$(SIM_PORT_OFFSET))) \
+           OPSPILOT_SIM_ORDER_PORT=$$((8081+$(SIM_PORT_OFFSET))) \
+           OPSPILOT_SIM_PAYMENT_PORT=$$((8082+$(SIM_PORT_OFFSET))) \
+           docker compose -f simulation/docker-compose.yml
 ARCH ?= router
 SCENARIO ?= payment-latency-cascade
 SUITE ?= core
@@ -59,10 +65,13 @@ sim-logs: ## Tail simulation logs
 	$(COMPOSE) logs -f --tail=50
 
 sim-smoke: ## Drive a healthy checkout through the chain
-	uv run python simulation/scenarios/run_scenario.py --smoke
+	uv run python simulation/scenarios/run_scenario.py --smoke --port-offset $(SIM_PORT_OFFSET)
 
 sim-scenario: ## Run a labeled incident scenario (SCENARIO=<id>)
-	uv run python simulation/scenarios/run_scenario.py --scenario $(SCENARIO)
+	uv run python simulation/scenarios/run_scenario.py --scenario $(SCENARIO) --port-offset $(SIM_PORT_OFFSET)
+
+sim-traffic: ## Background checkout traffic, 1 req/s (SECONDS=600)
+	uv run python simulation/scenarios/run_scenario.py --traffic $(or $(SECONDS),600) --port-offset $(SIM_PORT_OFFSET)
 
 api: ## Run the FastAPI backend (http://127.0.0.1:8000, /docs for Swagger)
 	uv run python -m opspilot_ai.api

@@ -71,14 +71,68 @@ class RecoveryVerifier:
         a **delta** from that pre-remediation snapshot (P11-3) — cumulative
         counters from before the fix cannot stand in for fresh traffic."""
         deadline = time.monotonic() + self._window_s
+        # Dependants: first judged on the delta from BEFORE the remediation. That
+        # delta also holds requests that failed DURING the restart (in flight, or
+        # sent while it was down) - the remediation's own disruption - so a
+        # dependant flagged that way is re-judged on a sliding window from then on
+        # and cleared ONLY by positive evidence: fresh, clean traffic. Silence
+        # never clears it. (Found in the live browser demo: a recovered system
+        # reported "partial" because restart-time errors were counted forever.)
+        windows: dict[str, ServiceMetrics] | None = None
+        partial: VerificationResult | None = None
         while True:
             result = await self._check(service, baseline)
             if result.recovered and watch:
-                result = await self._system_check(result, service, watch)
+                if partial is None:
+                    checked = await self._system_check(result, service, watch)
+                else:
+                    checked = await self._recheck(result, partial, windows or {})
+                if checked.recovered:
+                    return checked
+                if partial is None or windows is None:
+                    windows = await self.capture_baselines(checked.still_impaired)
+                else:  # slide only the windows that showed fresh, still-bad traffic
+                    for s in checked.still_impaired:
+                        r = await self._check(s, windows[s])
+                        if r.sample_requests >= self._min_requests or not r.reachable:
+                            windows[s] = await self._telemetry.fetch_metrics(s)
+                partial = checked
+                result = checked
             remaining = deadline - time.monotonic()
             if result.recovered or remaining <= 0:
                 return result
             await asyncio.sleep(min(self._poll_interval_s, remaining))
+
+    async def _recheck(
+        self,
+        target: VerificationResult,
+        partial: VerificationResult,
+        windows: dict[str, ServiceMetrics],
+    ) -> VerificationResult:
+        """Re-judge dependants flagged impaired: cleared only by fresh, clean
+        traffic since their window started; otherwise still impaired."""
+        impaired: list[str] = []
+        for other in partial.still_impaired:
+            base = windows.get(other)
+            r = await self._check(other, base)
+            clean = r.reachable and r.sample_requests >= self._min_requests and r.recovered
+            if not clean:
+                impaired.append(other)
+        if not impaired:
+            return target.model_copy(
+                update={
+                    "detail": f"{target.detail}; dependants recovered on fresh traffic "
+                    "after transient restart-time errors"
+                }
+            )
+        return target.model_copy(
+            update={
+                "recovered": False,
+                "outcome": "partial",
+                "still_impaired": impaired,
+                "detail": f"{target.detail}; PARTIAL: still impaired: {', '.join(impaired)}",
+            }
+        )
 
     async def _system_check(
         self, target: VerificationResult, service: str, watch: dict[str, ServiceMetrics]
