@@ -203,11 +203,37 @@ reliability tests demonstrate, not accuracy.
   - peak 301 MiB / 512 MiB; no OOM, no restarts.
   - Plus a 30-minute stability watch (`benchmarks/phase15/a2a_soak.json`; see
     `docs/EVALUATION_P15.md`).
-- **Not yet measured:** a live-Gemini task inside the containers. It is part of
-  the proposed pilot batch and needs approval.
+- **Live-Gemini inside the containers:** run in the Phase 15-D4 pilot (10 dev
+  cases, 9/9 valid v5e cells, 0 transport failures). In-container memory under
+  live Gemini was not separately sampled.
 - **Gap:** the exact extra allocation on the live path that crossed 320 MiB was not
   isolated. TLS/HTTP client setup measured only ~3 MiB, so the cause is unknown.
   512 MiB gives about 210 MiB of headroom over the measured peak.
+
+## Phase 15-J: cancellation, tracing, and the "5.9 s overhead" (measured)
+
+- **Cancellation.** A client timeout or an upstream `CancelledError` sends
+  `tasks/cancel` with a fresh JWT (the original jti is spent). If the task id
+  isn't known yet, it is found with `tasks/list` (context id + own message_id).
+  The agent cancels the in-flight LLM task. Tested with and without JWT
+  (`tests/test_a2a_cancel_trace.py`).
+- **Tracing.**
+  - The API's X-Request-ID becomes `SpecialistRequest.trace_id` and the
+    `X-Request-ID` header on A2A calls.
+  - The agent returns `server_s`, `inference_s` and `rate_wait_s`.
+  - The diagnosis carries `spans` and `a2a_timing` (discovery, setup, rpc,
+    agent server, inference, rate wait, transport, wall).
+  - Prometheus: `opspilot_a2a_phase_seconds{phase}`.
+- **Overhead, attributed** (offline mock, real containers + JWT, 20 cases,
+  `benchmarks/phase15/a2a_latency_breakdown.json`):
+  - A2A adds **75 ms p50 / 131 ms p95** per investigation.
+  - Per delegation: discovery ~27 ms, transport ~16 ms, setup <0.1 ms.
+- **Correction.** The pilot's "~5.9 s A2A overhead" was the legacy
+  `a2a_overhead_s`: the **sum** of two **parallel** round trips **including
+  remote Gemini inference**, not transport. The legacy field is kept, unchanged,
+  for comparability. How the pilot's seconds split between inference and the
+  agents' rate limiter (`A2A_AGENT_RPM=5`) was not recorded then. It is now, but
+  that split is not claimed until a live re-run.
 
 ## Limitations
 - RCA + critic are local (2 remote specialists, not 4) — a deliberate scope for the
@@ -215,6 +241,8 @@ reliability tests demonstrate, not accuracy.
 - Single snapshot of evidence per delegation; no push notifications/streaming
   partials consumed beyond the final artifact.
 - JWT with a shared HMAC secret, not an IdP, mTLS or key rotation. Documented above.
-- The `jti` replay cache is per process and in memory. Running several replicas of
-  one agent would need a shared store, such as Redis.
-- The live-Gemini in-container path is not yet run (pending approval).
+- The `jti` replay store is shared across replicas **on one host** (or a shared
+  volume) via `SqliteReplayCache` (`OPSPILOT_A2A__REPLAY_DB`). Replicas on
+  different hosts would need a networked store.
+- A full live v5e run on the dev split has not been done (the pilot is n=10;
+  needs approval).

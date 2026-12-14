@@ -1,90 +1,141 @@
 # Phase 15: requirement tracker and completion report
 
 Branch `phase-15-audit-enhancement`, local commits only: nothing pushed, merged
-or deployed. **Tests: 362 passed, 1 skipped** (the live smoke test, opt-in).
-ruff, ruff format and mypy strict (85 source files) are clean, and three
-evaluation CI gates pass.
+or deployed. **Tests: 400 passed, 1 skipped** (the live smoke test, opt-in).
+ruff, ruff format and mypy strict (88 source files) are clean. `make
+eval-check` runs 4 evaluation gates and `make security-check` runs the security
+tests plus a secret scan; all pass. The frontend type-checks, builds and lints
+(0 errors).
 
-Status key: ✅ done and tested · 🟡 partial · ⏳ pending, needs approval or live
-calls · ⏸ deferred (with reason).
+Status key: ✅ done and tested · 🟡 partial (gap stated) · ⏳ pending, needs
+approval or live calls · ⏸ deferred (with reason).
 
 ## Requirement tracker
 
 | # | Requirement | Status | Implementation | Tests / evaluation |
 |---|---|---|---|---|
-| 1 | Preserve A–C work and historical results | ✅ | frozen JSONL + SHA-256; golden prompt hashes | `test_frozen_benchmarks`, `test_architecture_version_freeze` |
-| 2 | Live pilot v4e vs v5e (≤120 calls) | ✅ | `evaluation/pilot_p15.py` | `benchmarks/pilot_p15/report.json`: v4e 10/10, v5e 9/9; ≤113 calls |
-| 3 | Remediation evaluator fix (primary/secondary, safety vs ranking, partial recovery, incorrect remediation, versioned) | ✅ | `runner.classify_remediation_target`, `VerificationResult.outcome` | `test_remediation_eval_v2` (11) |
-| 4 | Adaptive routing on evidence | ✅ offline / ⏳ live | `routing/evidence_router.py`, `router_e`, `router_e5` | `routing_eval.json` + CI gate; `test_evidence_router` (5) |
-| 5 | Full architecture benchmark on equivalent conditions | ⏳ | the runner supports every architecture on dev/held-out; `--resume` bug fixed | needs a live batch (approval) |
-| 6 | V5/V5e parity, A2A features | 🟡 | parity tested (byte-identical prompts); lifecycle, timeouts, failure isolation and partial results done | **not done:** A2A cancellation and distributed tracing |
-| 7 | JWT + distributed replay protection | ✅ | `a2a/auth.py` (PyJWT), `SqliteReplayCache` | `test_a2a_auth` (27) incl. an 8-process race |
-| 8 | MCP client integration | ✅ | `tools/mcp_telemetry.py`; stdio fixture server | `mcp_eval.json` 216/216 identical; `test_mcp_client` (7) |
-| 9 | Memory and runbook retrieval | 🟡 | verified-only recall; `rb-cpu` gap fixed; retrieval evaluated | `retrieval_eval.json`, `test_retrieval_memory` (3). **Not done:** similarity scoring beyond exact service+fault (not justified at this corpus size) |
-| 10 | Secure remediation workflow | ✅ | `remediation/workflow.py` + 4 API endpoints | `test_remediation_workflow` (18) |
-| 11 | Backend observability | 🟡 | correlation IDs, Prometheus, readiness, structured logs; Langfuse already present | `test_api_observability` (3). **Not done:** API rate limiting, OTel spans across A2A |
-| 12 | Evaluation discipline | ✅ for built components | `EVALUATION_P15.md` (definition, formula, data, command, results, failures, thresholds, limitations) | 3 CI gates (`make eval-check`) |
-| 13 | Dashboard backend integration | ⏳ | the dashboard is static (generated benchmark data) | not started |
-| 14 | CI/CD, compose, locking | 🟡 | CI runs lint, types, tests and evaluation gates; A2A compose hardened; uv.lock in the image | **not done:** API container image, compose profiles for API + sim + agents |
-| 15 | Autonomous execution | ✅ | 9 small commits (D1 to I), regression after each | — |
-| 16 | Interview docs per component | 🟡 | per-component Q&A in `EVALUATION_P15.md` (Components 1–4); D–I have results and failure analysis | **not done:** full raw-input → output walkthroughs for D–I |
-| 17 | Final report | ✅ | this file | — |
+| 1 | Preserve historical work and results | ✅ | frozen JSONL + SHA-256; golden prompt hashes; v4/v5 untouched beside v4e/v5e | `test_frozen_benchmarks`, `test_architecture_version_freeze` |
+| 2 | Live pilot v4e vs v5e (≤120 calls) | ✅ | `evaluation/pilot_p15.py` | v4e 10/10, v5e 9/9 (**n=10, not conclusive**) |
+| 3 | Live dev benchmark, v4e + router_e (≤300 calls) | ✅ | `evaluation/live_batch.py`: ledger, worst-case reservation, resume, failures kept | **271/300 attempts**; see "Live dev batch" below |
+| 4 | Full live benchmark incl. v5e, router_e5, held-out, repeats | ⏳ | the runner supports them | **needs approval** (more live calls) |
+| 5 | Remediation evaluator v2 | ✅ | `runner.classify_remediation_target` | `test_remediation_eval_v2` (11) |
+| 6 | Adaptive evidence routing | ✅ | `routing/evidence_router.py`, `router_e`, `router_e5` | routing CI gate; live dev router_e 88.9% at 1.09 calls/case |
+| 7 | A2A parity, lifecycle, isolation | ✅ | byte-identical prompts; typed errors; degraded findings | `test_a2a_*`, soak 240/240 |
+| 8 | A2A cancellation + propagation | ✅ | `tasks/cancel` with a fresh JWT; `tasks/list` lookup for the early-cancel race | `test_a2a_cancel_trace` (4) |
+| 9 | Distributed tracing / correlation IDs | 🟡 | X-Request-ID → trace_id → agent; spans with agent-side timing; Prometheus | tests above. **Gap:** no OTel exporter/collector (proposed) |
+| 10 | Investigate the ~6 s v5e overhead | ✅ offline / ⏳ live split | `scripts/a2a_latency_breakdown.py` | A2A adds **75 ms p50**; the 5.9 s was summed parallel round trips including inference. The pilot's inference vs rate-wait split needs a live re-run |
+| 11 | JWT + shared replay protection | ✅ | `a2a/auth.py`, `SqliteReplayCache` | `test_a2a_auth` (16), incl. an 8-process race |
+| 12 | MCP client integration | ✅ | `tools/mcp_telemetry.py` | 216/216 identical; MCP CI gate; `test_mcp_client` (7) |
+| 13 | Memory and retrieval | ✅ | verified-only recall; `rb-cpu`; AST leakage guard | retrieval CI gate; `test_retrieval_memory` (4). Semantic/hybrid retrieval ⏸: P@1 is already 1.0 with the true fault, over 5 documents |
+| 14 | Secure remediation workflow | ✅ | `remediation/workflow.py` + API | `test_remediation_workflow` (22) |
+| 15 | Remediation reliability (duplicates, concurrency, restart, crash before/after, lost response, partial recovery, expiry, unauthorized) | ✅ | intent marker, lease, `recover_interrupted`, replay | 22 tests; **at-most-once dispatch, not exactly-once** |
+| 16 | API rate limiting / backpressure | ✅ (process-local) | `api/limits.py` + middleware: 429 + Retry-After, 413, 411 | `test_api_limits` (6) |
+| 17 | API container | ✅ | `Dockerfile.api`, `compose.yml` profile `api` | `make api-container-smoke`: 262.8 MiB of 512, clean SIGTERM |
+| 18 | Dashboard on the real backend | ✅ | `frontend/src/Console.tsx`, `api.ts`; console endpoints | `test_api_console` (8); Playwright run, 6 bugs fixed. **Gap:** live execute + recovery not shown in the browser |
+| 19 | Observability + CI | ✅ | metrics (HTTP, LLM, tokens, cost, A2A phases, remediation), structured logs, `/ready` | CI: lint, types, tests, 4 eval gates, security gate, frontend job, API-container job. LLM prompt tracing (Langfuse) is optional and off by default |
+| 20 | Evaluation records per component | ✅ | `EVALUATION_P15.md`: Components 1–11 plus the J sections | deterministic / retrospective / live kept separate |
+| 21 | Interview walkthroughs (15 components) | ✅ | `docs/interview/` with real examples (`examples.json`) | `test_interview_examples` (6) |
+| 22 | Final report | ✅ | this file | — |
+
+## Live dev batch (Gemini `gemini-flash-lite-latest`, free tier, 1 run, dev split)
+
+| | router_e | v4e |
+|---|---|---|
+| Correct / attempted | 48/54 | 43/54 |
+| Accuracy among completed [95% Wilson] | **88.9%** [77.8, 94.8] | **79.6%** [67.1, 88.2] |
+| End-to-end success (all attempted) | 88.9% | 79.6% |
+| First-attempt end-to-end | 88.9% | **75.9%** (4 cases needed a retry) |
+| Operational failures / runs | 0 / 54 | 6 / 60 (503 and connection reset) |
+| Healthy false positives | 0 / 17 | 0 / 17 |
+| Unsafe remediations | 0 | 0 |
+| LLM calls / case | 1.09 | 3.69 |
+| Tokens | 48,905 | 165,192 |
+| List-price cost (free tier, $0 billed) | $0.028 | $0.086 |
+| p50 / p95 latency | 0.0 s / 25.2 s | 23.3 s / 36.5 s |
+
+- **The CIs overlap: no accuracy difference is claimed.** The supportable
+  statement is "router_e was at least as accurate at about 30% of the LLM calls,
+  on dev, in one run".
+- The two architectures ran in different time windows, so provider load
+  confounds the failure rates.
+- **Budget:** 271 of 300 approved attempts, 8 failed. Retries were disabled so
+  every attempt was counted. No completed case was re-billed on resume.
 
 ## Historical vs enhanced (same conditions only)
 
 | Comparison | Before | After | Source |
 |---|---|---|---|
 | V4 healthy FPs (frozen live outputs, gate replayed post hoc) | 4/4 | 0/4 | `offline_eval.json` (retrospective, not a new live run) |
-| V4 overall accuracy (same replay) | 68.1% | 76.6% | as above |
 | Unsafe remediations, V1/V1+, dev and held-out (evaluator v1 → v2) | 2 | 0 | `offline_eval.json` |
 | Routing accuracy, held-out (old rule → evidence router) | 51.9% | 74.1% | `routing_eval.json` |
 | Runbook retriever ceiling P@1, held-out | 94.6% | 100% | `retrieval_eval.json` |
-| V5 container under its own limit | OOM-killed on the 1st task | 240/240 tasks, 30 min stable, peak 311 MiB | `a2a_soak.json`, watch log |
-| **Live** v4e / v5e pilot (new) | — | 10/10 / 9/9 on 10 dev cases | `pilot_p15/report.json`: **n=10, not conclusive** |
+| V5 container under its own limit | OOM-killed on the 1st task | 240/240 tasks, 30 min stable, peak 311 MiB | `a2a_soak.json`, `EVALUATION_P15.md` |
+| A2A overhead per investigation | "5.9 s" (misattributed) | 75 ms p50 / 131 ms p95, measured | `a2a_latency_breakdown.json` |
 
 The historical 47-case production benchmark and the new 54+54 splits are kept
 separate. No number from one is compared to the other.
 
+## Architecture (current)
+
+```
+ Browser console (React/TS, :5173) ──HTTP + X-Request-ID──▶ FastAPI (:8000, container profile "api")
+                                                             │  protect: size → rate (per identity) → concurrency cap
+                                                             │  /diagnose /resolve /remediation/* /history /benchmarks /metrics /ready
+                         ┌───────────────────────────────────┼─────────────────────────────────────┐
+                         ▼                                   ▼                                     ▼
+              router_e / router_e5                  RemediationWorkflow (SQLite)           DiagnosisHistory (SQLite)
+   healthy ─▶ V1+ probe ─▶ llm_single ─▶ heavy      propose → approve (≠ proposer) → execute (CAS,
+                                          │         intent marker) → verify; crash recovery
+                         ┌────────────────┴──────────┐
+                         ▼                           ▼
+              v4e (in-process LangGraph)    v5e ──A2A JSON-RPC/SSE + JWT (jti)──▶ telemetry / dependency agents
+                         │                                      (containers, 512 MiB, SqliteReplayCache)
+                         ▼
+       evidence gate (deterministic) ─▶ planner (≥0.6) ─▶ allow-list authorizer
+                         │
+           telemetry: direct  |  MCP client ──▶ MCP server (5 read-only tools)
+                         │
+                 LiteLLM ─▶ Gemini (free tier, RPM limiter) | mock (offline/CI)
+```
+
 ## Local resource use (8 GB M1, Colima 2 CPU / 3 GB)
 
-- **A2A agents:** about 290 MiB idle and 311 MiB peak each, with a 512 MiB cap
-  per agent; about 600 MiB for both.
-- **Offline test suite:** about 19 s; the evaluations take about 5–15 s each.
-- **Disk:** a parallel double build filled the host disk once; compose now
-  builds the image once.
+- **A2A agents:** about 290 MiB idle and 311 MiB peak each (512 MiB cap).
+- **API container:** 262.8 MiB of 512 MiB.
+- **Offline test suite:** about 25 s. Each evaluation takes about 5–15 s.
 
-## Security limitations (known)
+## Known limitations
 
-- **A2A authentication.** It uses a shared HMAC secret: no IdP, key rotation or
-  mTLS. Agent Cards are unsigned, which origin pinning mitigates.
-- **Replay store.** It is shared only across replicas on one host or a shared
-  volume.
-- **API keys.** There are two static keys, operator and approver; there is no
-  user identity or SSO.
-- **API rate limiting.** None.
-- **HTTP remediation.** Execution is off by default. When on, it restarts only
-  allowlisted simulated services.
+- **Live evidence:** one run, on dev only. No held-out live run, no repeats, no
+  live v5e/router_e5 on the full split.
+- **A2A auth:** a shared HMAC secret, with no IdP, key rotation or mTLS. Agent
+  Cards are unsigned (origin pinning mitigates this).
+- **Replay store and rate limiter:** single-host / process-local.
+- **API identity:** two static role keys, with no per-user identity or SSO.
+- **Remediation:** simulated environment only, and HTTP execution is off by
+  default. Dispatch is at-most-once; a crash mid-action yields `outcome_unknown`
+  for a human to resolve.
+- **Tracing:** in-process spans plus Prometheus. No OTel collector and no
+  cross-process span export.
+- **Calibration:** caps, not a fitted recalibration (too few answered cases).
 
-## Remaining live-model requirements (need approval)
+## Remaining live-model work (needs approval)
 
-1. A live benchmark of v4e, v5e, router_e and the historical architectures on the
-   **dev** split (54 cases). Worst case is about 6 calls per case per LLM
-   architecture.
-2. One final run on **held-out**, reported once and never used for tuning.
-3. Repeats (≥3) to measure nondeterminism.
-
-The free tier allows about 500 requests per day per model, so this is a
-multi-day, resumable run (`--resume`, now fixed).
+1. Live v5e and router_e5 on dev (54 cases each; worst case 6 and 7 calls per case).
+2. One final held-out run, reported once.
+3. Repeats (≥3) on dev to measure nondeterminism.
 
 ## Commands
 
 ```bash
-make check                     # ruff + mypy strict + pytest (offline, $0)
-make eval-check                # offline evaluation + routing CI gates
-uv run python -m opspilot_ai.evaluation.mcp_eval        # MCP vs direct
-uv run python -m opspilot_ai.evaluation.retrieval_eval  # runbook retrieval
-OPSPILOT_LLM__PROVIDER=mock A2A_AGENT_RPM=0 make a2a-up # agents offline
-uv run python scripts/a2a_soak.py --sequential 100 --concurrent 20
-make api                       # FastAPI: /diagnose, /remediation/*, /metrics, /ready
-python -m opspilot_ai.mcp_server --fixture-case p15-dev-018   # MCP over stdio
+make check                      # ruff + mypy strict + pytest (offline, $0)
+make eval-check                 # 4 deterministic evaluation gates
+make security-check             # security tests + secret scan
+make api                        # FastAPI on 127.0.0.1:8000
+make console                    # Vite dev server for the console (:5173)
+make api-container-smoke        # build + run the API container, probe, SIGTERM
+OPSPILOT_LLM__PROVIDER=mock A2A_AGENT_RPM=0 make a2a-up   # agents offline
+uv run python scripts/a2a_latency_breakdown.py            # A2A phase attribution (needs agents up)
+uv run python scripts/interview_examples.py               # regenerate walkthrough examples
+uv run python -m opspilot_ai.evaluation.live_batch --report   # rebuild the live report (no calls)
 ```

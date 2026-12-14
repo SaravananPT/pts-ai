@@ -420,7 +420,7 @@ $0 cost.
   documents, and the keyword retriever already reaches the ceiling.
 - **Memory.** Recall now returns only VERIFIED-resolved incidents (test).
 
-## Component 10: Remediation workflow and API security (`remediation/workflow.py`). 18 tests
+## Component 10: Remediation workflow and API security (`remediation/workflow.py`). 18 tests at the time (22 after J5; see Component 16)
 
 | Property | Test result |
 |---|---|
@@ -442,3 +442,172 @@ $0 cost.
   - Two server replicas sharing the store are tested.
 - **Scope.** One host or a shared volume. Replicas on different hosts would
   need a networked store (not built).
+
+---
+
+# Phase 15-J additions
+
+Same rules as above: every number comes from a committed file or a named test.
+Tracks are labelled **deterministic**, **offline-mock** (real code path, mock
+model: says nothing about answer quality) or **LIVE**.
+
+## Component 12: Live dev batch, router_e vs v4e (`evaluation/live_batch.py`). LIVE
+
+1. **Objective.** Measure accuracy, reliability and cost of the evidence router
+   against always-heavy v4e on equal conditions, within an approved budget of
+   300 provider attempts.
+2. **Ground truth.** The `expected_root_cause` (service, fault) or `healthy`
+   label from `split_catalog`, fixed before the run.
+3. **Dataset.** The dev split, 54 cases (9 families). Held-out was **not** used.
+4. **Metrics and formulas.**
+   - accuracy among completed = correct / finished, with a Wilson 95% CI;
+   - end-to-end = correct / attempted;
+   - first-attempt end-to-end = correct on cases with no operational failure
+     / attempted;
+   - operational failure rate = failed runs / all runs;
+   - healthy FPs, ECE, Brier, unsafe remediations (v2), calls, tokens,
+     list-price cost, p50/p95.
+5. **Evaluator.** Deterministic structured comparison; no LLM judge.
+6. **Command.** `OPSPILOT_LLM__MAX_RETRIES=0 uv run python -m
+   opspilot_ai.evaluation.live_batch --archs v4e router_e --budget 300`, then
+   `--report`.
+7. **Budget controls.**
+   - It refuses to run with retries > 0, so each provider attempt is visible.
+   - It reserves the worst case per case (v4e 6, router_e 7) before starting it.
+   - A persistent ledger; resume skips completed cells.
+   - It stops after 2 consecutive provider errors.
+8. **Results** (`benchmarks/dev_live/report.json`):
+
+   | | router_e | v4e |
+   |---|---|---|
+   | accuracy among completed | 48/54 = 88.9% [77.8, 94.8] | 43/54 = 79.6% [67.1, 88.2] |
+   | end-to-end / first-attempt e2e | 88.9% / 88.9% | 79.6% / 75.9% |
+   | operational failures | 0/54 runs | 6/60 runs (503, connection reset); 4 cases retried within budget |
+   | healthy FP / unsafe remediation | 0/17 / 0 | 0/17 / 0 |
+   | ECE / Brier | 0.067 / 0.121 | 0.136 / 0.146 |
+   | calls per case / tokens / list cost | 1.09 / 48,905 / $0.028 | 3.69 / 165,192 / $0.086 |
+   | known / unseen accuracy | 0.931 / 0.5 | 0.759 / 0.5 |
+
+   Ledger: 271/300 attempts, 8 failed attempts, 114 case starts.
+9. **Failure analysis** (from `outcomes.jsonl`).
+   - **v4e, 11 not correct:** 6 incorrect (4 unseen, 1 missing-telemetry,
+     1 multi-cause) and 5 abstained (soft-degradation, conflicting-evidence,
+     multi-cause, incident-injection, known). The abstentions are conservative
+     non-answers, not wrong actions.
+   - **router_e, 6 not correct:**
+     - 4 are unseen mechanisms: 2 accepted from the V1+ probe (the known
+       missed-escalation class), 1 from mid, and 1 escalated mid→v4e that
+       abstained;
+     - 1 missing-telemetry (mid→v4e, incorrect);
+     - 1 multi-cause (v4e, incorrect).
+   - Both architectures: 0.5 accuracy on unseen mechanisms. It is the shared weak spot.
+10. **Thresholds.** None gated: a single live run is not a regression baseline.
+11. **Limitations.**
+    - One run. The CIs overlap, so **no significant difference is claimed**.
+    - The two architectures ran in different time windows (a provider-load
+      confound).
+    - Free-tier list prices are shown for scale; $0 was billed.
+12. **A bug found and fixed during the run.** Router outcomes were stored under
+    tier labels, so `--resume` would have re-billed completed cells.
+    `label_outcome` now stores `architecture = arch.name` and puts the tier in
+    `route`. The existing rows were relabelled, with a status-identical assertion
+    and a backup kept.
+
+## Component 13: A2A latency attribution and cancellation (`scripts/a2a_latency_breakdown.py`, `a2a/client.py`). Offline-mock
+
+- **Question.** Where did the pilot's "5.9 s A2A overhead" go?
+- **Method.**
+  - Same 20 dev cases. The same `run_specialist` runs in-process vs over A2A
+    (real containers, JWT, Docker network), with the mock model in both paths.
+  - Agent-side timers (server, inference, rate wait) are returned in the result.
+  - transport = last RPC − agent server time.
+- **Results** (`benchmarks/phase15/a2a_latency_breakdown.json`):
+  - A2A extra per investigation: **75 ms p50, 131 ms p95**.
+  - Per delegation (p50): discovery 26.6 ms, transport 16.0 ms, setup 0.06 ms.
+  - Payload: p50 1,028 bytes.
+  - 0 failures in 40 delegations.
+- **Attribution.** The legacy `a2a_overhead_s` **sums** the round trips of 2
+  parallel delegations, *including* remote Gemini inference. Transport is about
+  0.1 s, not seconds. The pilot did not record agent rate-wait (agents ran at
+  `A2A_AGENT_RPM=5`), so its inference vs rate-wait split is **not claimed**. It
+  needs a live re-run, which now records `agent_rate_wait_s`.
+- **Cancellation** (`tests/test_a2a_cancel_trace.py`, 4 tests).
+  - A timeout or upstream cancel → `tasks/cancel` with a **fresh** JWT. The task
+    id comes from stream events, or from `tasks/list` matched by message_id.
+  - The agent's in-flight LLM task is cancelled and never finishes.
+  - Bounded: timeout + ≤2 s.
+  - Overhead: one extra RPC, only when cancelling.
+- **Limitations.** Mock inference. In-process spans, not OTel.
+  `retry_s` is a residual (it includes client bookkeeping).
+
+## Component 14: API rate limiting and request limits (`api/limits.py`). Deterministic, 6 tests
+
+- Per-identity token bucket (60/min, burst 20) → 429 + `Retry-After`.
+- Concurrency cap of 2 on diagnosis-type POSTs → 429, `Retry-After: 5`.
+- Body over 64 KiB → 413. Body without Content-Length → 411.
+- `/health`, `/ready`, `/metrics` are exempt.
+- An invalid key gets an IP bucket, not a role bucket.
+- CORS headers are present on 429 (CORS is the outermost middleware).
+- **Scope: process-local** (documented in the module). N replicas means N× the limit.
+
+## Component 15: API container (`Dockerfile.api`, `compose.yml`). Offline-mock
+
+- `make api-container-smoke`:
+  - build from `uv.lock` (`--frozen --no-dev`), non-root uid 10001;
+  - `/health` and `/ready` pass, `/diagnose` (mock) returns 200, `/metrics` is served;
+  - **262.8 MiB of 512 MiB**;
+  - `docker stop` → graceful shutdown, exit 143 (SIGTERM).
+- The compose profile `api`: 0.75 CPU, `restart: "no"`, `init`, 15 s grace,
+  bound to 127.0.0.1, execution disabled.
+
+## Component 16: Remediation reliability (`remediation/workflow.py`). Deterministic, 22 tests
+
+| Scenario | Result |
+|---|---|
+| duplicate approval (same approver and decision) / conflicting decision | no-op / 409 |
+| 10 concurrent executes | exactly 1 executor call |
+| lost response → retried execute | stored outcome returned, `replayed=true`, executor not called |
+| crash before dispatch (simulated with a `BaseException`) | recovery → `failed`, "never ran" |
+| crash after dispatch, before the result | recovery → `outcome_unknown`; never re-run |
+| restart | state kept; recovery runs at API start-up |
+| partial recovery | recorded in the verification outcome |
+| expired approval / operator executing / no approver key | 409 / 403 / 403 |
+| schema migration of an old DB | columns added in place |
+
+**Claim:** at-most-once dispatch and idempotent duplicate requests. **Not
+claimed:** exactly-once effects (that needs an executor that dedupes by action id).
+
+## Component 17: Operator console (`frontend/src/Console.tsx`, `api/console.py`)
+
+- **Backend tests** (`test_api_console`, 8): fixtures hide ground truth and
+  reject held-out; history; benchmarks categories kept separate; CORS on
+  errors; replay proposals refused for execution (409); a typed 502 on
+  architecture failure.
+- **Browser run** (Playwright, mock provider, replay mode).
+  - Every panel renders from real API responses.
+  - 6 integration bugs were found and fixed.
+  - **Not shown:** live execution and recovery in the browser.
+- **CI:** a `frontend` job (`npm ci`, `tsc -b`, build, oxlint).
+
+## Component 18: CI gates and security scan
+
+- `make eval-check`: 4 gates. `phase15_eval`, `routing_eval`, `retrieval_eval`
+  (exact plus oracle P@1 = 1.0) and `mcp_eval` (deterministic fields only, since
+  timings aren't gated).
+- `make security-check`: the security, auth, limits, workflow, cancel, console
+  and memory tests, plus `scripts/secret_scan.py`. The scan prints file and
+  pattern name only, never the match.
+- CI jobs: lint, types, tests, evaluation gates, security gate, frontend,
+  API container smoke.
+- `tests/test_interview_examples.py`: the walkthroughs' quoted outputs must
+  match the code.
+
+## Deferred, with reasons
+
+| Item | Reason |
+|---|---|
+| Semantic/hybrid runbook retrieval | 5 documents; the keyword retriever is at the P@1 ceiling of 1.0 given the right fault. Embeddings would only mask diagnosis errors. |
+| OTel collector + trace backend | Two more containers on an 8 GB laptop. The span fields map 1:1 to OTel attributes. |
+| Shared (multi-host) rate limiter and replay store | Single-host deployment. Redis only for this was ruled out. |
+| Calibration fitting (isotonic/temperature) | Too few answered live cases; it would overfit. |
+| IdP / JWKS / mTLS | Infrastructure without local benefit. HS256, audience, scope and jti are the in-scope controls. |

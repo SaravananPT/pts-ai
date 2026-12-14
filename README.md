@@ -54,6 +54,26 @@ npm run build     # static bundle -> frontend/dist/
 Theme-aware (light/dark), all real measured data. A no-build, single-file version
 is kept at `frontend/public/static.html`.
 
+## Operator console (Phase 15, local)
+
+The default view of `frontend/` is now an **operator console wired to the real
+FastAPI backend**. It covers health, the topology graph, incident diagnosis
+with any architecture, router decisions, evidence and confidence, remediation
+proposals with approve/reject/execute and an audit trail, history, and the
+benchmark tables. The historical report above stays at `#report`.
+
+```bash
+# offline demo, $0 (mock LLM, replay fixtures)
+export OPSPILOT_LLM__PROVIDER=mock OPSPILOT_API_KEY=op OPSPILOT_APPROVER_API_KEY=ap
+make api            # http://127.0.0.1:8000
+make console        # http://127.0.0.1:5173 → enter keys "op" / "ap"
+make api-container-smoke   # the same API as a container (512 MiB, non-root)
+```
+
+Phase 15 status, live dev-batch results and limitations:
+[`docs/PHASE15_STATUS.md`](docs/PHASE15_STATUS.md). Interview walkthroughs:
+[`docs/interview/`](docs/interview/README.md).
+
 ## Results (measured, live Gemini)
 
 Four architectures + the adaptive router on identical labeled scenarios

@@ -2,7 +2,7 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 15 — A–I done (see docs/PHASE15_STATUS.md); live benchmark + dashboard pending (2026-12-14)
+**Current phase:** Phase 15 — A–J done (see docs/PHASE15_STATUS.md); live dev batch done (router_e, v4e); further live batches (v5e, router_e5, held-out, repeats) await approval (2026-12-14)
 **Last updated:** 2026-12-14
 
 > Interview-prep: running errors-and-fixes log kept at
@@ -19,6 +19,21 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 15-J — live dev batch, cancellation/tracing, API protection + container, crash-safe remediation, operator console, interview walkthroughs (2026-12-14)
+- **Live dev batch** (approved ≤300 attempts; 271 used, 8 failed): router_e 48/54 = 88.9% [77.8, 94.8] at 1.09 calls/case;
+  v4e 43/54 = 79.6% [67.1, 88.2], first-attempt end-to-end 75.9%, 6/60 runs failed operationally. CIs overlap → no
+  superiority claimed. `benchmarks/dev_live/`.
+- **A2A:** cancellation (`tasks/cancel`, fresh JWT, `tasks/list` lookup), trace ids, agent-side timing, spans.
+  The "5.9 s overhead" was summed parallel round trips incl. inference; measured A2A cost is 75 ms p50.
+- **API:** per-identity rate limit (429 + Retry-After), concurrency cap, 413/411; container (`Dockerfile.api`,
+  `compose.yml` profile `api`, 262.8 MiB); `/metrics` incl. A2A phases.
+- **Remediation:** intent marker + lease + `recover_interrupted`; lost-response replay; duplicate approvals.
+  At-most-once dispatch (not exactly-once).
+- **Console:** React/TS operator console on the real API (`make console`); Playwright-verified in replay mode.
+- **CI:** 4 eval gates, security gate + secret scan, frontend job, API-container job.
+- **Docs:** `docs/interview/` (15 walkthroughs, real examples + drift test), ADR-0017, EVALUATION_P15 Components 12–18.
+- Tests: 400 passed, 1 skipped.
 
 ### Phase 15 (D–I) — live pilot, evaluator v2, router, workflow, MCP, retrieval, observability (2026-12-14)
 
