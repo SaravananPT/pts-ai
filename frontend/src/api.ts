@@ -73,6 +73,7 @@ export interface Evidence { source: string; observation: string; service?: strin
 export interface Span {
   trace_id: string; agent: string; name: string; duration_s: number;
   error?: string | null; retries?: number; cancel_sent?: boolean; model?: string;
+  calls?: number; errors?: number; llm_attempts?: number;
 }
 export interface Diagnosis {
   incident_id: string; architecture: string;
@@ -108,6 +109,7 @@ export type Benchmarks = Record<string, unknown> & { missing: string[] };
 
 export interface DiagnoseBody {
   incident_id: string; description: string; architecture: string; fixture_case?: string | null;
+  telemetry_transport?: "direct" | "mcp";
 }
 
 export const api = {

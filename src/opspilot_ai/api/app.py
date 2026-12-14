@@ -15,7 +15,7 @@ import hmac
 import time
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -52,6 +52,10 @@ class DiagnoseRequest(BaseModel):
     # Replay mode (Phase 15 console): take telemetry from a DEV-split fixture
     # case instead of the live simulation. Held-out cases are never served.
     fixture_case: str | None = Field(default=None, max_length=64)
+    # "mcp": the architecture reads telemetry through the real MCP client and the
+    # OpsPilot MCP server (read-only tools) instead of direct calls. Same data,
+    # different transport (216/216 identical diagnoses in mcp_eval).
+    telemetry_transport: Literal["direct", "mcp"] = "direct"
 
 
 class DecisionRequest(BaseModel):
@@ -116,6 +120,57 @@ def create_app(
             shared_invoker=shared_invoker(),
         )
 
+    async def diagnose_request(req: DiagnoseRequest, incident: Incident) -> Diagnosis:
+        """Build the architecture for ``req`` and run it, over MCP when asked."""
+        if req.telemetry_transport == "direct" or architecture_builder is not None:
+            return await investigate(build_for(req), incident)
+        from opspilot_ai.mcp_server import build_mcp_server
+        from opspilot_ai.tools.mcp_telemetry import mcp_telemetry
+        from opspilot_ai.tools.telemetry import TelemetryTool
+
+        topology = default_topology()
+        if req.fixture_case is not None:
+            case = dev_cases.get(req.fixture_case)
+            if case is None:
+                raise HTTPException(status_code=404, detail="unknown dev fixture case")
+            backend: Any = FixtureTelemetry(case)
+        else:
+            backend = TelemetryTool(topology.endpoints())
+        try:
+            async with mcp_telemetry(build_mcp_server(telemetry=backend, topology=topology)) as src:
+                arch = build_architecture(
+                    req.architecture,
+                    telemetry=src,
+                    llm_settings=settings.llm,
+                    shared_invoker=shared_invoker(),
+                )
+                diagnosis = await investigate(arch, incident)
+                stats = dict(src.stats)
+        except HTTPException:
+            raise
+        except Exception as exc:  # MCP connection/schema failure: typed, not a 500
+            logger.error("diagnosis.mcp_failed", error_type=type(exc).__name__)
+            raise HTTPException(
+                status_code=502, detail=f"MCP telemetry failed: {type(exc).__name__}"
+            ) from exc
+        calls = sum(st.calls for st in stats.values())
+        errors = sum(st.errors for st in stats.values())
+        diagnosis.spans.extend(
+            {
+                "trace_id": incident.incident_id,
+                "agent": "mcp",
+                "name": f"mcp.{tool}",
+                "duration_s": round(st.total_s, 6),
+                "calls": st.calls,
+                "errors": st.errors,
+            }
+            for tool, st in sorted(stats.items())
+        )
+        diagnosis.validation_notes.append(
+            f"telemetry via MCP: {calls} tool calls over {len(stats)} tools, {errors} errors"
+        )
+        return diagnosis
+
     async def investigate(arch: Architecture, incident: Incident) -> Diagnosis:
         """Run an architecture; a failure (provider outage, quota, misconfigured
         model) becomes a typed 502 instead of an unhandled 500, so clients (and
@@ -138,6 +193,8 @@ def create_app(
 
         rid = structlog.contextvars.get_contextvars().get("request_id")
         mode = f"replay:{req.fixture_case}" if req.fixture_case else "live"
+        if req.telemetry_transport == "mcp":
+            mode += "+mcp"
         history.record(d, request_id=str(rid) if rid else None, mode=mode)
         top = d.top_hypothesis
         # Local, cloud-independent trace record of every diagnosis (request_id is
@@ -337,13 +394,12 @@ def create_app(
                 status_code=400,
                 detail=f"unknown architecture '{req.architecture}'; valid: {ARCHITECTURE_IDS}",
             )
-        arch = build_for(req)
         incident = Incident(
             incident_id=req.incident_id,
             description=req.description,
             affected_services=req.affected_services,
         )
-        diagnosis = await investigate(arch, incident)
+        diagnosis = await diagnose_request(req, incident)
         metrics.observe_diagnosis(diagnosis)
         _record(diagnosis, req)
         return diagnosis
@@ -357,13 +413,12 @@ def create_app(
             raise HTTPException(
                 status_code=400, detail=f"unknown architecture '{req.architecture}'"
             )
-        arch = build_for(req)
         incident = Incident(
             incident_id=req.incident_id,
             description=req.description,
             affected_services=req.affected_services,
         )
-        diagnosis = await investigate(arch, incident)
+        diagnosis = await diagnose_request(req, incident)
         plan = plan_remediation(diagnosis)
         action = plan.action
         authz = authorizer.authorize(action) if action else None
@@ -405,8 +460,8 @@ def create_app(
                         status_code=422, detail="idempotency key reused for a different incident"
                     )
                 return {"proposal": existing.public(), "created": False}
-        diagnosis = await investigate(
-            build_for(req),
+        diagnosis = await diagnose_request(
+            req,
             Incident(
                 incident_id=req.incident_id,
                 description=req.description,

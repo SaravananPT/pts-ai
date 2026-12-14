@@ -268,8 +268,11 @@ function DiagnosisView({ d, requestId }: { d: Diagnosis; requestId: string | nul
       {d.spans.length > 0 && (
         <div>
           <div className="text-[12px] mb-1" style={{ color: C.muted }}>
-            A2A agent activity · trace {d.spans[0].trace_id} · wall {fmtNum(d.a2a_timing.wall_s)} s ·
-            transport {fmtNum((d.a2a_timing.transport_s ?? 0) * 1000, 0)} ms · remote inference {fmtNum(d.a2a_timing.agent_inference_s)} s
+            Agent &amp; tool activity · trace {d.spans[0].trace_id}
+            {d.a2a_timing.wall_s !== undefined && (
+              <> · A2A wall {fmtNum(d.a2a_timing.wall_s)} s · transport {fmtNum((d.a2a_timing.transport_s ?? 0) * 1000, 0)} ms ·
+              remote inference {fmtNum(d.a2a_timing.agent_inference_s)} s</>
+            )}
           </div>
           {[...spansByAgent.entries()].map(([agent, spans]) => {
             const total = Math.max(...spans.map((s) => s.duration_s), 0.001);
@@ -283,6 +286,8 @@ function DiagnosisView({ d, requestId }: { d: Diagnosis; requestId: string | nul
                       <div className="h-full" style={{ width: `${(s.duration_s / total) * 100}%`, background: s.error ? C.crit : C.accent }} />
                     </div>
                     <span className="w-[80px] text-right">{(s.duration_s * 1000).toFixed(1)} ms</span>
+                    {s.calls !== undefined && <span className="w-[70px] text-right" style={{ color: C.muted }}>×{s.calls}{s.errors ? ` (${s.errors} err)` : ""}</span>}
+                    {s.llm_attempts !== undefined && <span className="w-[70px] text-right" style={{ color: C.muted }}>{s.llm_attempts} LLM</span>}
                   </div>
                 ))}
               </div>
@@ -523,6 +528,7 @@ export default function Console() {
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [proposalMsg, setProposalMsg] = useState<string | null>(null);
+  const [transport, setTransport] = useState<"direct" | "mcp">("direct");
 
   useEffect(() => {
     setErr(null); // keys may have changed: earlier auth errors are stale
@@ -554,6 +560,7 @@ export default function Console() {
     description: desc || "unspecified symptoms",
     architecture: arch,
     fixture_case: fixtureArg,
+    telemetry_transport: transport,
   });
 
   const run = async () => {
@@ -603,7 +610,7 @@ export default function Console() {
       </Panel>
 
       <Panel title="Investigate an incident" note="replay = recorded dev-split telemetry (no simulation needed); live = the running simulation">
-        <div className="grid sm:grid-cols-3 gap-3 text-[12px]" style={{ color: C.muted }}>
+        <div className="grid sm:grid-cols-4 gap-3 text-[12px]" style={{ color: C.muted }}>
           <label>mode
             <select value={mode} onChange={(e) => setMode(e.target.value as "replay" | "live")}
               className="block w-full mt-1 px-2 py-1.5 rounded-md border" style={{ background: C.surface2, borderColor: C.border, color: C.ink }}>
@@ -623,6 +630,13 @@ export default function Console() {
             <select value={arch} onChange={(e) => setArch(e.target.value)}
               className="block w-full mt-1 px-2 py-1.5 rounded-md border mono" style={{ background: C.surface2, borderColor: C.border, color: C.ink }}>
               {archs.map((a) => <option key={a.id} value={a.id}>{a.id} — {a.family}</option>)}
+            </select>
+          </label>
+          <label>telemetry transport
+            <select value={transport} onChange={(e) => setTransport(e.target.value as "direct" | "mcp")}
+              className="block w-full mt-1 px-2 py-1.5 rounded-md border" style={{ background: C.surface2, borderColor: C.border, color: C.ink }}>
+              <option value="direct">direct tool calls</option>
+              <option value="mcp">MCP (client → OpsPilot MCP server)</option>
             </select>
           </label>
         </div>

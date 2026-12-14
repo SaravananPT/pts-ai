@@ -120,3 +120,32 @@ def test_architecture_failure_is_typed_502_readable_cross_origin(tmp_path: Path)
     assert r.status_code == 502 and "RuntimeError" in r.json()["detail"]
     assert "secret detail" not in r.text  # internals are logged, not returned
     assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_mcp_transport_gives_the_same_diagnosis_and_reports_tool_calls(tmp_path: Path) -> None:
+    from pydantic import SecretStr
+
+    settings = Settings(
+        api_key=SecretStr("op"),
+        remediation_db=str(tmp_path / "r.db"),
+        benchmarks_dir=str(tmp_path),
+    )
+    c = TestClient(create_app(settings))
+    body = {
+        "incident_id": "INC-m",
+        "description": "checkout failing",
+        "architecture": "v1_log_rules",
+        "fixture_case": "p15-dev-018",
+    }
+    h = {"X-API-Key": "op"}
+    direct = c.post("/diagnose", headers=h, json=body).json()
+    mcp = c.post("/diagnose", headers=h, json=body | {"telemetry_transport": "mcp"}).json()
+    assert mcp["hypotheses"] == direct["hypotheses"]
+    assert any(
+        n.startswith("telemetry via MCP:") and "0 errors" in n for n in mcp["validation_notes"]
+    )
+    tools = {s["name"] for s in mcp["spans"] if s["agent"] == "mcp"}
+    assert "mcp.get_service_metrics" in tools
+    assert c.get("/history", headers=h).json()[0]["mode"] == "replay:p15-dev-018+mcp"
+    bad = c.post("/diagnose", headers=h, json=body | {"telemetry_transport": "grpc"})
+    assert bad.status_code == 422
