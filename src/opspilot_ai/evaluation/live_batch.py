@@ -181,6 +181,27 @@ def write_report() -> dict[str, Any]:
             "of_dev_cases": len(dev_ids),
             "accuracy_among_completed": s["accuracy"],
             "end_to_end_success": round(correct / attempted, 4) if attempted else None,
+            # Operational reliability: a case whose FIRST run hit a provider/auth/
+            # timeout failure counts as a failure here even if a later resume
+            # completed it. This is what a user calling the system once would see.
+            "first_attempt_end_to_end_success": (
+                round(
+                    sum(
+                        o.status.value == "correct"
+                        for o in cells
+                        if o.scenario_id not in {f["case"] for f in fails}
+                    )
+                    / attempted,
+                    4,
+                )
+                if attempted
+                else None
+            ),
+            "cases_needing_retry": len({f["case"] for f in fails}),
+            "case_runs": len(cells) + len(fails),
+            "operational_failure_rate_per_run": (
+                round(len(fails) / (len(cells) + len(fails)), 4) if cells or fails else None
+            ),
             "operational_failures_open": len(open_failures),
             "failure_events_total": len(fails),
             "failure_types": sorted({f["error"].split(":")[0] for f in fails}),

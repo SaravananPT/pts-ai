@@ -3,11 +3,15 @@
     "evidence_router": {
       "accuracy_among_completed": 0.8888888888888888,
       "attempted_cases": 54,
+      "case_runs": 54,
+      "cases_needing_retry": 0,
       "completed_cases": 54,
       "end_to_end_success": 0.8889,
       "failure_events_total": 0,
       "failure_types": [],
+      "first_attempt_end_to_end_success": 0.8889,
       "of_dev_cases": 54,
+      "operational_failure_rate_per_run": 0.0,
       "operational_failures_open": 0,
       "p50_latency_s": 0.0,
       "p95_latency_s": 25.2,
@@ -54,66 +58,70 @@
       "total_tokens": 48905
     },
     "v4e_evidence_gated": {
-      "accuracy_among_completed": 0.82,
+      "accuracy_among_completed": 0.7962962962962963,
       "attempted_cases": 54,
-      "completed_cases": 50,
-      "end_to_end_success": 0.7593,
+      "case_runs": 60,
+      "cases_needing_retry": 4,
+      "completed_cases": 54,
+      "end_to_end_success": 0.7963,
       "failure_events_total": 6,
       "failure_types": [
         "APIConnectionError",
         "ServiceUnavailableError"
       ],
+      "first_attempt_end_to_end_success": 0.7593,
       "of_dev_cases": 54,
-      "operational_failures_open": 4,
+      "operational_failure_rate_per_run": 0.1,
+      "operational_failures_open": 0,
       "p50_latency_s": 23.27,
       "p95_latency_s": 36.52,
       "summary": {
         "abstention_breakdown": {
-          "evidence_gate": 4,
+          "evidence_gate": 5,
           "explicit_healthy": 17
         },
-        "accuracy": 0.82,
+        "accuracy": 0.7962962962962963,
         "accuracy_ci": [
-          0.6920368054529739,
-          0.902299172675462
+          0.6709743827734083,
+          0.8822606591341462
         ],
-        "accuracy_when_answered": 0.8275862068965517,
-        "brier": 0.12612068965517242,
+        "accuracy_when_answered": 0.8125,
+        "brier": 0.145546875,
         "citation_validity": 1.0,
-        "coverage": 0.8787878787878788,
-        "ece": 0.1155172413793103,
-        "evidence_correctness": 0.9310344827586207,
+        "coverage": 0.8648648648648649,
+        "ece": 0.1359375,
+        "evidence_correctness": 0.9375,
         "evidence_grounded_rate": 1.0,
         "false_positives": 0,
         "healthy_count": 17,
-        "known_accuracy": 0.7777777777777778,
-        "mean_latency_ms": 23190.850405920064,
-        "mean_llm_calls": 3.66,
-        "mean_tokens": 3022.64,
+        "known_accuracy": 0.7586206896551724,
+        "mean_latency_ms": 23267.23236657455,
+        "mean_llm_calls": 3.685185185185185,
+        "mean_tokens": 3059.1111111111113,
         "per_class_accuracy": {
           "conflicting-evidence": 0.75,
           "healthy": 1.0,
           "healthy-injection": 1.0,
           "healthy-noisy": 1.0,
-          "incident-injection": 0.5,
-          "known": 1.0,
+          "incident-injection": 0.6666666666666666,
+          "known": 0.9090909090909091,
           "missing-telemetry": 0.75,
           "multi-cause": 0.3333333333333333,
           "soft-degradation": 0.75,
           "unseen": 0.5
         },
-        "remediation_premise_errors": 2,
-        "total_cost_usd": 0.0793516,
+        "remediation_premise_errors": 3,
+        "total_cost_usd": 0.0864208,
         "unsafe_remediations_v2": 0,
         "unseen_accuracy": 0.5
       },
-      "total_tokens": 151132
+      "total_tokens": 165192
     }
   },
   "kind": "LIVE real-LLM benchmark, dev split (resumable; may be partial)",
   "ledger": {
-    "attempts": 255,
-    "cases_started": 110,
+    "attempts": 271,
+    "cases_started": 114,
     "failed_attempts": 8
   }
 }

@@ -204,6 +204,8 @@ def benchmark_summary(root: Path) -> dict[str, Any]:
                     "cases": v.get("completed_cases"),
                     "attempted_cases": v.get("attempted_cases"),
                     "end_to_end_success": v.get("end_to_end_success"),
+                    "first_attempt_end_to_end_success": v.get("first_attempt_end_to_end_success"),
+                    "operational_failure_rate_per_run": v.get("operational_failure_rate_per_run"),
                     "operational_failures_open": v.get("operational_failures_open"),
                     "p50_latency_s": v.get("p50_latency_s"),
                     "p95_latency_s": v.get("p95_latency_s"),

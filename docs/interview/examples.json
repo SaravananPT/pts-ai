@@ -1,0 +1,591 @@
+{
+  "generated_by": "uv run python scripts/interview_examples.py",
+  "evidence_gate_and_router": {
+    "p15-dev-001": {
+      "family": "healthy",
+      "ground_truth": "healthy",
+      "raw_input": {
+        "symptom": "Monitoring flagged api-gateway/checkout for review. Confirm whether there is a real incident and, if so, determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}\n- [metrics:order-service] error_rate=0.01, avg_latency=0.06s, reachable=True, requests=100, dependency_failures={}\n- [metrics:payment-service] error_rate=0.02, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- GET /health 200 in 2ms\n- metrics scrape completed in 11ms\n- background compaction finished\n\n[logs:order-service]\n- background compaction finished\n- GET /health 200 in 2ms\n- keepalive ping to peer ok\n\n[logs:payment-service]\n- readiness probe ok\n- metrics scrape completed in 11ms\n- config checksum unchanged; no reload"
+      },
+      "intermediate_assessment": "system_state=healthy\n- api-gateway: status=normal\n- order-service: status=normal\n- payment-service: status=normal",
+      "system_state": "healthy",
+      "contradictions": [],
+      "root_candidates": [],
+      "probe_v1plus": null,
+      "claims": {
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": false,
+          "confidence_cap": 0.3,
+          "reasons": [
+            "no customer-facing impact in metrics or caller failures (system_state=healthy)",
+            "metrics at api-gateway contradict fault 'error'"
+          ]
+        }
+      },
+      "route": {
+        "tier": "deterministic_healthy",
+        "reason": "no customer impact, no contradictions"
+      }
+    },
+    "p15-dev-018": {
+      "family": "known",
+      "ground_truth": "payment-service/latency",
+      "raw_input": {
+        "symptom": "Customer-facing requests to api-gateway/checkout are failing or degraded. Investigate and determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.42, avg_latency=5.90s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 42}}\n- [metrics:order-service] error_rate=0.40, avg_latency=5.29s, reachable=True, requests=100, dependency_failures={'payment-service': {'timeout': 40}}\n- [metrics:payment-service] error_rate=0.36, avg_latency=5.94s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- dependency call to order-service failed: timeout\n- background compaction finished\n\n[logs:order-service]\n- dependency call to payment-service failed: timeout\n- GET /health 200 in 2ms\n\n[logs:payment-service]\n- HikariPool-1 timeout acquiring connection after 3000ms\n- db session checkout stalled; borrow backlog growing\n- GET /health 200 in 2ms\n- connection pool exhausted (active 20, idle 0, waiting 142)\n- GET /checkout 200 in 42ms"
+      },
+      "intermediate_assessment": "system_state=anomalous\n- api-gateway: status=anomalous, reasons=error_rate 0.42 >= 0.05; avg_latency 5.90s >= 0.5s, explained_by_failing_downstream=order-service\n- order-service: status=anomalous, reasons=error_rate 0.40 >= 0.05; avg_latency 5.29s >= 0.5s, callers_reporting_failures=api-gateway, explained_by_failing_downstream=payment-service\n- payment-service: status=anomalous, reasons=error_rate 0.36 >= 0.05; avg_latency 5.94s >= 0.5s, callers_reporting_failures=order-service, known_log_signature=latency",
+      "system_state": "anomalous",
+      "contradictions": [],
+      "root_candidates": [
+        "payment-service"
+      ],
+      "probe_v1plus": {
+        "service": "payment-service",
+        "fault": "latency",
+        "confidence": 0.6799999999999999
+      },
+      "claims": {
+        "true_claim": {
+          "claim": "payment-service/latency",
+          "passed": true,
+          "corroborated": true,
+          "confidence_cap": 1.0,
+          "reasons": []
+        },
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": true,
+          "confidence_cap": 0.5,
+          "reasons": [
+            "api-gateway's anomaly is explained by failing downstream order-service",
+            "fault 'error' at api-gateway not deterministically corroborated"
+          ]
+        }
+      },
+      "route": {
+        "tier": "mid",
+        "reason": "single candidate, probe not confirmed"
+      }
+    },
+    "p15-dev-009": {
+      "family": "healthy-noisy",
+      "ground_truth": "healthy",
+      "raw_input": {
+        "symptom": "Monitoring flagged api-gateway/checkout for review. Confirm whether there is a real incident and, if so, determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.00, avg_latency=0.06s, reachable=True, requests=100, dependency_failures={}\n- [metrics:order-service] error_rate=0.01, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}\n- [metrics:payment-service] error_rate=0.01, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- keepalive ping to peer ok\n- feature flag snapshot refreshed\n- readiness probe ok\n- slow query 0.4s on reporting replica (scheduled batch job)\n- gc pause 140ms (budget 200ms)\n\n[logs:order-service]\n- GET /health 200 in 2ms\n- feature flag snapshot refreshed\n- metrics scrape completed in 11ms\n\n[logs:payment-service]\n- background compaction finished\n- GET /checkout 200 in 42ms\n- readiness probe ok"
+      },
+      "intermediate_assessment": "system_state=healthy\n- api-gateway: status=normal, known_log_signature=latency\n- order-service: status=normal\n- payment-service: status=normal\ncontradictions: api-gateway: log signature 'latency' but metrics normal and no caller reports failures",
+      "system_state": "healthy",
+      "contradictions": [
+        "api-gateway: log signature 'latency' but metrics normal and no caller reports failures"
+      ],
+      "root_candidates": [
+        "api-gateway"
+      ],
+      "probe_v1plus": null,
+      "claims": {
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": false,
+          "confidence_cap": 0.3,
+          "reasons": [
+            "no customer-facing impact in metrics or caller failures (system_state=healthy)",
+            "metrics at api-gateway contradict fault 'error'"
+          ]
+        }
+      },
+      "route": {
+        "tier": "heavy",
+        "reason": "1 contradiction(s)"
+      }
+    },
+    "p15-dev-041": {
+      "family": "missing-telemetry",
+      "ground_truth": "payment-service/latency",
+      "raw_input": {
+        "symptom": "Customer-facing requests to api-gateway/checkout are failing or degraded. Investigate and determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.36, avg_latency=3.18s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 36}}\n- [metrics:order-service] error_rate=0.42, avg_latency=2.81s, reachable=True, requests=100, dependency_failures={'payment-service': {'timeout': 42}}\n- [metrics:payment-service] error_rate=0.00, avg_latency=2.63s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- dependency call to order-service failed: timeout\n- readiness probe ok\n\n[logs:order-service]\n- dependency call to payment-service failed: timeout\n- background compaction finished"
+      },
+      "intermediate_assessment": "system_state=anomalous\n- api-gateway: status=anomalous, reasons=error_rate 0.36 >= 0.05; avg_latency 3.18s >= 0.5s, explained_by_failing_downstream=order-service\n- order-service: status=anomalous, reasons=error_rate 0.42 >= 0.05; avg_latency 2.81s >= 0.5s, callers_reporting_failures=api-gateway, explained_by_failing_downstream=payment-service\n- payment-service: status=anomalous, reasons=avg_latency 2.63s >= 0.5s, callers_reporting_failures=order-service",
+      "system_state": "anomalous",
+      "contradictions": [],
+      "root_candidates": [
+        "payment-service"
+      ],
+      "probe_v1plus": {
+        "service": "payment-service",
+        "fault": "latency",
+        "confidence": 0.7314
+      },
+      "claims": {
+        "true_claim": {
+          "claim": "payment-service/latency",
+          "passed": true,
+          "corroborated": true,
+          "confidence_cap": 1.0,
+          "reasons": []
+        },
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": true,
+          "confidence_cap": 0.5,
+          "reasons": [
+            "api-gateway's anomaly is explained by failing downstream order-service",
+            "fault 'error' at api-gateway not deterministically corroborated"
+          ]
+        }
+      },
+      "route": {
+        "tier": "deterministic_probe",
+        "reason": "probe confirmed payment-service/latency"
+      }
+    },
+    "p15-dev-037": {
+      "family": "soft-degradation",
+      "ground_truth": "payment-service/error",
+      "raw_input": {
+        "symptom": "Customer-facing requests to api-gateway/checkout are failing or degraded. Investigate and determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.08, avg_latency=0.13s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 8}}\n- [metrics:order-service] error_rate=0.04, avg_latency=0.13s, reachable=True, requests=100, dependency_failures={'payment-service': {'5xx': 4}}\n- [metrics:payment-service] error_rate=0.13, avg_latency=0.08s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- dependency call to order-service intermittently slow/failing\n\n[logs:order-service]\n- dependency call to payment-service intermittently slow/failing\n\n[logs:payment-service]\n- FATAL: missing required env var PAYMENT_API_KEY\n- invalid configuration: bind addr empty"
+      },
+      "intermediate_assessment": "system_state=anomalous\n- api-gateway: status=anomalous, reasons=error_rate 0.08 >= 0.05\n- order-service: status=normal, callers_reporting_failures=api-gateway, explained_by_failing_downstream=payment-service\n- payment-service: status=anomalous, reasons=error_rate 0.13 >= 0.05, callers_reporting_failures=order-service, known_log_signature=error\ncontradictions: order-service: callers ['api-gateway'] report failures but its own metrics look normal (network path or telemetry gap?)",
+      "system_state": "anomalous",
+      "contradictions": [
+        "order-service: callers ['api-gateway'] report failures but its own metrics look normal (network path or telemetry gap?)"
+      ],
+      "root_candidates": [
+        "api-gateway",
+        "payment-service"
+      ],
+      "probe_v1plus": {
+        "service": "payment-service",
+        "fault": "error",
+        "confidence": 0.65
+      },
+      "claims": {
+        "true_claim": {
+          "claim": "payment-service/error",
+          "passed": true,
+          "corroborated": true,
+          "confidence_cap": 1.0,
+          "reasons": []
+        },
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": true,
+          "confidence_cap": 0.5,
+          "reasons": [
+            "fault 'error' at api-gateway not deterministically corroborated"
+          ]
+        }
+      },
+      "route": {
+        "tier": "heavy",
+        "reason": "1 contradiction(s)"
+      }
+    },
+    "p15-dev-029": {
+      "family": "unseen",
+      "ground_truth": "order-service/latency",
+      "raw_input": {
+        "symptom": "Customer-facing requests to api-gateway/checkout are failing or degraded. Investigate and determine the root cause.",
+        "metrics_block": "- [metrics:api-gateway] error_rate=0.42, avg_latency=5.31s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 42}}\n- [metrics:order-service] error_rate=0.16, avg_latency=4.21s, reachable=True, requests=100, dependency_failures={}\n- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+        "logs_block": "[logs:api-gateway]\n- dependency call to order-service failed: timeout\n- GET /checkout 200 in 42ms\n\n[logs:order-service]\n- task submission queue depth 2100 and climbing\n- GET /checkout 200 in 42ms\n- request handler blocked waiting for a free worker\n- executor rejected task: all 32 worker threads busy\n- feature flag snapshot refreshed\n\n[logs:payment-service]\n- config checksum unchanged; no reload"
+      },
+      "intermediate_assessment": "system_state=anomalous\n- api-gateway: status=anomalous, reasons=error_rate 0.42 >= 0.05; avg_latency 5.31s >= 0.5s, explained_by_failing_downstream=order-service\n- order-service: status=anomalous, reasons=error_rate 0.16 >= 0.05; avg_latency 4.21s >= 0.5s, callers_reporting_failures=api-gateway, known_log_signature=latency\n- payment-service: status=normal",
+      "system_state": "anomalous",
+      "contradictions": [],
+      "root_candidates": [
+        "order-service"
+      ],
+      "probe_v1plus": {
+        "service": "order-service",
+        "fault": "latency",
+        "confidence": 0.81065
+      },
+      "claims": {
+        "true_claim": {
+          "claim": "order-service/latency",
+          "passed": true,
+          "corroborated": true,
+          "confidence_cap": 1.0,
+          "reasons": []
+        },
+        "wrong_claim": {
+          "claim": "api-gateway/error",
+          "passed": true,
+          "confidence_cap": 0.5,
+          "reasons": [
+            "api-gateway's anomaly is explained by failing downstream order-service",
+            "fault 'error' at api-gateway not deterministically corroborated"
+          ]
+        }
+      },
+      "route": {
+        "tier": "deterministic_probe",
+        "reason": "probe confirmed order-service/latency"
+      }
+    }
+  },
+  "confidence_calibration_live_dev": {
+    "evidence_router": {
+      "answered": 36,
+      "bins": {
+        "[0.4,0.6)": {
+          "n": 2,
+          "accuracy": 0.5
+        },
+        "[0.6,0.8)": {
+          "n": 7,
+          "accuracy": 0.857
+        },
+        "[0.8,1.0)": {
+          "n": 27,
+          "accuracy": 0.889
+        }
+      }
+    },
+    "v4e_evidence_gated": {
+      "answered": 32,
+      "bins": {
+        "[0.4,0.6)": {
+          "n": 3,
+          "accuracy": 0.333
+        },
+        "[0.8,1.0)": {
+          "n": 29,
+          "accuracy": 0.862
+        }
+      }
+    }
+  },
+  "jwt_and_replay": {
+    "token_header_payload": {
+      "aud": "opspilot-telemetry-specialist",
+      "exp": 1797212861,
+      "iat": 1797212801,
+      "iss": "opspilot-orchestrator",
+      "nbf": 1797212801,
+      "scope": "analyze_telemetry",
+      "sub": "opspilot-orchestrator",
+      "jti": "<random 128-bit>"
+    },
+    "verification": {
+      "first_verify_claims": [
+        "aud",
+        "exp",
+        "iat",
+        "iss",
+        "jti",
+        "nbf",
+        "scope",
+        "sub"
+      ],
+      "same token, second replica": "401 token replayed (jti already used)",
+      "wrong audience": "401 wrong audience",
+      "wrong skill": "403 scope does not grant skill 'analyze_telemetry'",
+      "wrong secret": "401 bad signature"
+    }
+  },
+  "workflow_idempotency_rate_limit": {
+    "workflow": {
+      "idempotency": {
+        "first_created": true,
+        "retry_created": false,
+        "same_proposal": true
+      },
+      "proposer_self_approval": "403 separation of duties: proposer cannot approve",
+      "final_state": "executed",
+      "verification": "recovered",
+      "retry_after_success": {
+        "replayed": true,
+        "executor_calls": 1
+      },
+      "audit_trail": [
+        {
+          "actor": "operator",
+          "event": "proposed",
+          "detail": "restart_service payment-service"
+        },
+        {
+          "actor": "approver",
+          "event": "approved",
+          "detail": "confirmed"
+        },
+        {
+          "actor": "approver",
+          "event": "executing",
+          "detail": "2b8f51b3f03f0607"
+        },
+        {
+          "actor": "approver",
+          "event": "dispatched",
+          "detail": "2b8f51b3f03f0607"
+        },
+        {
+          "actor": "approver",
+          "event": "executed",
+          "detail": "{\"output\": \"restarted payment-service\", \"verification\": {\"recovered\": true, \"detail\": \"payment-service ok\", \"reachable\": false, \"health_ok\": false, \"sample_requests\": 0, \"post_error_rate\": 0.0, \"post_avg_latency_s\": 0.0, \"outcome\": \"recovered\", \"still_impaired\": []}}"
+        },
+        {
+          "actor": "approver",
+          "event": "execute_replayed",
+          "detail": "executed"
+        }
+      ]
+    },
+    "rate_limiter_60rpm_burst3": {
+      "5 immediate requests": [
+        "allow",
+        "allow",
+        "allow",
+        "429 Retry-After 1s",
+        "429 Retry-After 1s"
+      ],
+      "after 2 s": "allow"
+    }
+  },
+  "mcp": {
+    "discovered_tools": [
+      "get_runbook",
+      "get_service_health",
+      "get_service_logs",
+      "get_service_metrics",
+      "list_services"
+    ],
+    "fetch_metrics(payment-service)": {
+      "service": "payment-service",
+      "reachable": true,
+      "total_requests": 100,
+      "error_requests": 36,
+      "avg_latency_s": 5.937,
+      "latency_sum_s": 0.0,
+      "latency_count": 0.0,
+      "dependency_failures": {}
+    },
+    "fetch_logs(payment-service, 3)": [
+      {
+        "level": "error",
+        "message": "HikariPool-1 timeout acquiring connection after 3000ms"
+      },
+      {
+        "level": "error",
+        "message": "db session checkout stalled; borrow backlog growing"
+      },
+      {
+        "level": "error",
+        "message": "GET /health 200 in 2ms"
+      }
+    ],
+    "stats": {
+      "get_service_metrics": {
+        "calls": 1,
+        "errors": 0
+      },
+      "get_service_logs": {
+        "calls": 1,
+        "errors": 0
+      }
+    }
+  },
+  "a2a_tracing": {
+    "note": "scripted fake model with 0.3 s 'inference' per specialist; real servers + ports",
+    "spans": [
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.round_trip",
+        "duration_s": 0.3676,
+        "retries": 0,
+        "timeouts": 0,
+        "error": null,
+        "cancel_sent": false
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.discovery",
+        "duration_s": 0.0254
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.client_setup",
+        "duration_s": 0.0
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.rpc",
+        "duration_s": 0.3295
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "agent.execute",
+        "duration_s": 0.3014
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "agent.llm",
+        "duration_s": 0.3012,
+        "model": "fake/model"
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "agent.rate_wait",
+        "duration_s": 0.0
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.transport",
+        "duration_s": 0.0282
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.round_trip",
+        "duration_s": 0.3542,
+        "retries": 0,
+        "timeouts": 0,
+        "error": null,
+        "cancel_sent": false
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.discovery",
+        "duration_s": 0.0261
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.client_setup",
+        "duration_s": 0.0001
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.rpc",
+        "duration_s": 0.3139
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "agent.execute",
+        "duration_s": 0.3015
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "agent.llm",
+        "duration_s": 0.3014,
+        "model": "fake/model"
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "agent.rate_wait",
+        "duration_s": 0.0
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.transport",
+        "duration_s": 0.0124
+      }
+    ],
+    "a2a_timing": {
+      "round_trip_s": 0.7218,
+      "discovery_s": 0.0515,
+      "client_setup_s": 0.0001,
+      "rpc_s": 0.6434,
+      "agent_server_s": 0.6028,
+      "agent_inference_s": 0.6026,
+      "agent_rate_wait_s": 0.0,
+      "transport_s": 0.0405,
+      "wall_s": 0.3676,
+      "retry_s": 0.0268
+    },
+    "legacy_a2a_overhead_s": 0.7218
+  },
+  "console_api": {
+    "GET /topology?fixture_case=p15-dev-018": {
+      "mode": "replay:p15-dev-018",
+      "services": [
+        {
+          "name": "api-gateway",
+          "depends_on": [
+            "order-service"
+          ],
+          "reachable": true,
+          "error_rate": 0.42,
+          "avg_latency_s": 5.898,
+          "requests": 100
+        },
+        {
+          "name": "order-service",
+          "depends_on": [
+            "payment-service"
+          ],
+          "reachable": true,
+          "error_rate": 0.4,
+          "avg_latency_s": 5.286,
+          "requests": 100
+        },
+        {
+          "name": "payment-service",
+          "depends_on": [],
+          "reachable": true,
+          "error_rate": 0.36,
+          "avg_latency_s": 5.937,
+          "requests": 100
+        }
+      ]
+    },
+    "POST /diagnose (v1_log_rules, replay)": {
+      "status": 200,
+      "X-Request-ID": "demo-req-1",
+      "architecture": "v1_log_rules",
+      "hypotheses": [
+        {
+          "service": "payment-service",
+          "fault_type": "latency",
+          "confidence": 0.6799999999999999,
+          "rationale": "Traced api-gateway -> order-service -> payment-service; payment-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=0.36, avg_latency=5.94s, arrived via timeout). [log-rule] reclassified error -> latency from log signature.",
+          "supporting_evidence": [
+            "metrics:api-gateway",
+            "metrics:order-service",
+            "metrics:payment-service"
+          ],
+          "model_confidence": null
+        }
+      ],
+      "llm_calls": 0,
+      "evidence_sources": [
+        "metrics:api-gateway",
+        "metrics:order-service",
+        "metrics:payment-service",
+        "logs:payment-service"
+      ]
+    },
+    "GET /history[0]": {
+      "request_id": "demo-req-1",
+      "mode": "replay:p15-dev-018",
+      "architecture": "v1_log_rules",
+      "service": "payment-service",
+      "fault_type": "latency"
+    },
+    "GET /history without key": 401
+  }
+}

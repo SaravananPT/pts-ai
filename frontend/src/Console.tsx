@@ -478,7 +478,9 @@ function BenchmarksPanel({ refreshKey }: { refreshKey: number }) {
       <BenchTable rows={live} cols={[
         ["run", "run", str], ["architecture", "architecture", str], ["cases", "completed", str],
         ["attempted_cases", "attempted", str], ["accuracy", "acc (completed)", fmtPct], ["accuracy_ci", "95% CI", ci],
-        ["end_to_end_success", "end-to-end", fmtPct], ["false_positives", "healthy FP", str],
+        ["end_to_end_success", "end-to-end", fmtPct],
+        ["first_attempt_end_to_end_success", "1st-attempt e2e", fmtPct],
+        ["operational_failure_rate_per_run", "op. failure/run", fmtPct], ["false_positives", "healthy FP", str],
         ["mean_llm_calls", "LLM calls/case", (v) => fmtNum(v, 2)], ["mean_tokens", "tokens/case", (v) => fmtNum(v, 0)],
         ["total_cost_usd", "list-price $", (v) => fmtNum(v, 4)], ["p50_latency_s", "p50 s", (v) => fmtNum(v, 1)],
       ]} />
