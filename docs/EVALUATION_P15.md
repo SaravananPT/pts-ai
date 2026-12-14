@@ -297,7 +297,16 @@ results demonstrate *plumbing and safety logic*, never model intelligence.
 
 ## 30-minute stability watch (compose, offline mock)
 
-_Appended from the watch log when it completes._
+Ran 2026-12-14 00:52–01:22 (about 30 minutes; log kept in the session scratchpad, not committed).
+
+- 60 samples (one a minute, per agent): all `running`, `health=healthy`,
+  `OOMKilled=false`, `RestartCount=0`.
+- A light soak every 5 minutes (`a2a_soak.py --sequential 5 --concurrent 5`):
+  6/6 passed on both agents.
+- Peak cgroup memory (`memory.peak`): **311 MiB** (telemetry) and **309 MiB**
+  (dependency) of 512 MiB; current memory at the end was 296 / 294 MiB.
+- `docker events`: no `die`, `oom` or `restart` events, only health checks.
+- Offline mock model only; this says nothing about memory under live Gemini.
 
 ---
 

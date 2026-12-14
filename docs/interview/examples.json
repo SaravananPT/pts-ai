@@ -269,10 +269,10 @@
   "jwt_and_replay": {
     "token_header_payload": {
       "aud": "opspilot-telemetry-specialist",
-      "exp": 1797212861,
-      "iat": 1797212801,
+      "exp": 1797213317,
+      "iat": 1797213257,
       "iss": "opspilot-orchestrator",
-      "nbf": 1797212801,
+      "nbf": 1797213257,
       "scope": "analyze_telemetry",
       "sub": "opspilot-orchestrator",
       "jti": "<random 128-bit>"
@@ -402,7 +402,7 @@
         "trace_id": "inc-INC-42",
         "agent": "dependency",
         "name": "a2a.round_trip",
-        "duration_s": 0.3676,
+        "duration_s": 0.3617,
         "retries": 0,
         "timeouts": 0,
         "error": null,
@@ -412,7 +412,7 @@
         "trace_id": "inc-INC-42",
         "agent": "dependency",
         "name": "a2a.discovery",
-        "duration_s": 0.0254
+        "duration_s": 0.0241
       },
       {
         "trace_id": "inc-INC-42",
@@ -424,76 +424,76 @@
         "trace_id": "inc-INC-42",
         "agent": "dependency",
         "name": "a2a.rpc",
-        "duration_s": 0.3295
+        "duration_s": 0.3243
       },
       {
         "trace_id": "inc-INC-42",
         "agent": "dependency",
         "name": "agent.execute",
-        "duration_s": 0.3014
+        "duration_s": 0.3011
       },
       {
         "trace_id": "inc-INC-42",
         "agent": "dependency",
+        "name": "agent.llm",
+        "duration_s": 0.301,
+        "model": "fake/model"
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "agent.rate_wait",
+        "duration_s": 0.0
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "dependency",
+        "name": "a2a.transport",
+        "duration_s": 0.0232
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.round_trip",
+        "duration_s": 0.3524,
+        "retries": 0,
+        "timeouts": 0,
+        "error": null,
+        "cancel_sent": false
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.discovery",
+        "duration_s": 0.0247
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.client_setup",
+        "duration_s": 0.0
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "a2a.rpc",
+        "duration_s": 0.3158
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
+        "name": "agent.execute",
+        "duration_s": 0.3013
+      },
+      {
+        "trace_id": "inc-INC-42",
+        "agent": "telemetry",
         "name": "agent.llm",
         "duration_s": 0.3012,
         "model": "fake/model"
       },
       {
         "trace_id": "inc-INC-42",
-        "agent": "dependency",
-        "name": "agent.rate_wait",
-        "duration_s": 0.0
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "dependency",
-        "name": "a2a.transport",
-        "duration_s": 0.0282
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "a2a.round_trip",
-        "duration_s": 0.3542,
-        "retries": 0,
-        "timeouts": 0,
-        "error": null,
-        "cancel_sent": false
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "a2a.discovery",
-        "duration_s": 0.0261
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "a2a.client_setup",
-        "duration_s": 0.0001
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "a2a.rpc",
-        "duration_s": 0.3139
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "agent.execute",
-        "duration_s": 0.3015
-      },
-      {
-        "trace_id": "inc-INC-42",
-        "agent": "telemetry",
-        "name": "agent.llm",
-        "duration_s": 0.3014,
-        "model": "fake/model"
-      },
-      {
-        "trace_id": "inc-INC-42",
         "agent": "telemetry",
         "name": "agent.rate_wait",
         "duration_s": 0.0
@@ -502,22 +502,22 @@
         "trace_id": "inc-INC-42",
         "agent": "telemetry",
         "name": "a2a.transport",
-        "duration_s": 0.0124
+        "duration_s": 0.0145
       }
     ],
     "a2a_timing": {
-      "round_trip_s": 0.7218,
-      "discovery_s": 0.0515,
+      "round_trip_s": 0.714,
+      "discovery_s": 0.0488,
       "client_setup_s": 0.0001,
-      "rpc_s": 0.6434,
-      "agent_server_s": 0.6028,
-      "agent_inference_s": 0.6026,
+      "rpc_s": 0.6401,
+      "agent_server_s": 0.6024,
+      "agent_inference_s": 0.6022,
       "agent_rate_wait_s": 0.0,
-      "transport_s": 0.0405,
-      "wall_s": 0.3676,
-      "retry_s": 0.0268
+      "transport_s": 0.0378,
+      "wall_s": 0.3634,
+      "retry_s": 0.025
     },
-    "legacy_a2a_overhead_s": 0.7218
+    "legacy_a2a_overhead_s": 0.714
   },
   "console_api": {
     "GET /topology?fixture_case=p15-dev-018": {

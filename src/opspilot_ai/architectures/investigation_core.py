@@ -434,8 +434,11 @@ def a2a_timing_summary(spans: list[dict[str, Any]]) -> dict[str, float]:
 
     ``transport_s`` = rpc - agent server time (network + JSON-RPC/SSE
     serialization + agent HTTP stack + auth check); ``setup_s`` = card discovery
-    + client construction; ``retry_s`` = round trip not covered by the phases
-    above (backoff, failed attempts)."""
+    + client construction; ``retry_s`` = the RESIDUAL of the round trip not
+    covered by the phases above: failed attempts and backoff when retries > 0,
+    but also client-side work outside the RPC (JWT minting, result parsing),
+    roughly 10-15 ms per delegation locally even with 0 retries. Read it with
+    the span's ``retries`` count, not as pure retry time."""
     rts = [s for s in spans if s.get("name") == "a2a.round_trip"]
     if not rts:
         return {}

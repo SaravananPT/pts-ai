@@ -170,7 +170,7 @@ def _jwt_and_replay() -> dict[str, Any]:
             replay_cache=store,
         )
         first = sorted(v1.verify(tok))
-        results = {"first_verify_claims": first}
+        results: dict[str, Any] = {"first_verify_claims": first}
         for label, fn in {
             "same token, second replica": lambda: v2.verify(tok),
             "wrong audience": lambda: v1.verify(
