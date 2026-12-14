@@ -40,3 +40,38 @@ jobs:
         run: |
           uv run python -m opspilot_ai.evaluation.phase15_eval --check
           uv run python -m opspilot_ai.evaluation.routing_eval --check
+          uv run python -m opspilot_ai.evaluation.retrieval_eval --check
+          uv run python -m opspilot_ai.evaluation.mcp_eval --check
+
+      # Security regression gate: a named, separately visible step, so a broken
+      # auth/replay/limit/workflow guarantee cannot hide in the full suite.
+      - name: Security regression gate
+        run: make security-check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type-check + build
+        run: npm run build
+      - name: Lint
+        run: npm run lint
+
+  api-container:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      # Builds Dockerfile.api from uv.lock and checks health, readiness, auth,
+      # non-root user and metrics. Mock LLM provider: no keys, no API calls.
+      - name: API container smoke test
+        run: ./scripts/api_container_smoke.sh

@@ -97,8 +97,27 @@ async def evaluate() -> dict[str, Any]:
     return out
 
 
+_DETERMINISTIC = ("cases", "identical_diagnoses", "mcp_tool_calls", "mcp_tool_errors")
+
+
 def main() -> int:
+    """``--check`` (CI): deterministic fields must match the committed results and
+    every diagnosis must be identical. Timings are machine-dependent, so they
+    are reported, never gated."""
+    import sys
+
     result = asyncio.run(evaluate())
+    if "--check" in sys.argv:
+        committed = json.loads(RESULTS.read_text())["results"]
+        drift = [
+            k
+            for k, v in result["results"].items()
+            if {f: v[f] for f in _DETERMINISTIC}
+            != {f: committed.get(k, {}).get(f) for f in _DETERMINISTIC}
+            or v["identical_diagnoses"] != v["cases"]
+        ]
+        print("OK: mcp_eval reproduces" if not drift else f"FAIL: mcp_eval drift in {drift}")
+        return 1 if drift else 0
     RESULTS.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(json.dumps(result, indent=1))
     bad = [k for k, v in result["results"].items() if v["identical_diagnoses"] != v["cases"]]

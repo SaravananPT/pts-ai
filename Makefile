@@ -78,6 +78,14 @@ eval-offline: ## Phase-15 deterministic evaluation ($0): datasets, baselines, ga
 eval-check: ## CI gate: offline evaluation must reproduce the committed results
 	uv run python -m opspilot_ai.evaluation.phase15_eval --check
 	uv run python -m opspilot_ai.evaluation.routing_eval --check
+	uv run python -m opspilot_ai.evaluation.retrieval_eval --check
+	uv run python -m opspilot_ai.evaluation.mcp_eval --check
+
+security-check: ## Security regression gate: auth/JWT/replay/limits/workflow/cancel tests + secret scan
+	uv run pytest -q -p no:cacheprovider tests/test_security.py tests/test_a2a_auth.py \
+		tests/test_api_limits.py tests/test_remediation_workflow.py tests/test_a2a_cancel_trace.py \
+		tests/test_api_console.py tests/test_retrieval_memory.py
+	uv run python scripts/secret_scan.py
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend

@@ -77,7 +77,17 @@ async def evaluate() -> dict[str, Any]:
 
 
 def main() -> int:
+    """``--check`` (CI): recompute and require an exact match with the committed
+    results, plus a perfect retriever ceiling (oracle P@1 = 1.0)."""
+    import sys
+
     r = asyncio.run(evaluate())
+    if "--check" in sys.argv:
+        committed = json.loads(RESULTS.read_text())
+        ceiling = all(v["oracle_query_true_fault"]["p_at_1"] == 1.0 for v in r["splits"].values())
+        ok = r == committed and ceiling
+        print("OK: retrieval_eval reproduces" if ok else "FAIL: retrieval_eval drifted")
+        return 0 if ok else 1
     RESULTS.write_text(json.dumps(r, indent=2, sort_keys=True) + "\n")
     print(json.dumps(r, indent=1))
     return 0
