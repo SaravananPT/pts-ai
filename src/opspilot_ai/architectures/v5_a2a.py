@@ -87,7 +87,13 @@ def _spans(
     if result is not None:
         out += [
             span("agent.execute", result.server_s),
-            span("agent.llm", result.inference_s, model=result.model),
+            span(
+                "agent.llm",
+                result.inference_s,
+                model=result.model,
+                llm_attempts=result.llm_attempts,
+                llm_failed=result.llm_failed,
+            ),
             span("agent.rate_wait", result.rate_wait_s),
             span("a2a.transport", max(0.0, stats.last_rpc_s - result.server_s)),
         ]

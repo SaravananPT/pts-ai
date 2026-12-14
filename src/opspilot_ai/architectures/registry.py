@@ -155,7 +155,11 @@ def build_architecture(
 
         v1 = V1Deterministic(telemetry, topology)
         escalation = _build_escalation(name, chat_model, invoker, telemetry, topology)
-        return AdaptiveRouter(v1, escalation)
+        adaptive = AdaptiveRouter(v1, escalation)
+        if name == "router4":
+            # Distinct stored label: router and router4 can share one results store.
+            adaptive.name = "adaptive_router_v4"
+        return adaptive
     if name == "router_multi":
         from opspilot_ai.architectures.v3_sequential import V3Sequential
         from opspilot_ai.routing.router import MultiTierRouter
@@ -184,13 +188,18 @@ def build_architecture(
             if name == "router_e5"
             else build_v4("evidence")
         )
-        return EvidenceRouter(
+        router = EvidenceRouter(
             telemetry,
             topology,
             V1PlusLogRules(telemetry, topology),
             heavy,
             mid=LLMSingleCall(chat_model(), telemetry, topology, invoker=invoker()),
         )
+        if name == "router_e5":
+            # Distinct stored label: router_e and router_e5 share run directories,
+            # and the resume check keys on the stored name.
+            router.name = "evidence_router_a2a"
+        return router
     raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
 
 

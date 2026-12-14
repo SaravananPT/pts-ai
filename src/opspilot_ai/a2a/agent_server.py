@@ -155,6 +155,8 @@ class SpecialistAgentExecutor(AgentExecutor):
         wait = [0.0]
         token = LLM_RATE_WAIT.set(wait)
         infer_start = time.perf_counter()
+        att0 = int(getattr(self._invoker, "attempts", 0))
+        fail0 = int(getattr(self._invoker, "failed_attempts", 0))
         try:
             result = await run_specialist(self._role, req, self._invoker, self._model)
         except asyncio.CancelledError:
@@ -169,13 +171,17 @@ class SpecialistAgentExecutor(AgentExecutor):
             raise
         except Exception as exc:  # analysis/LLM failure -> explicit failure
             logger.error("a2a.specialist_error role=%s err=%s", self._role, exc)
+            self._log_attempts(att0, fail0)
             await updater.failed(updater.new_agent_message(parts=[Part(text=f"error: {exc}")]))
             return
         finally:
             LLM_RATE_WAIT.reset(token)
         now = time.perf_counter()
+        attempts, failed = self._log_attempts(att0, fail0)
         result = result.model_copy(
             update={
+                "llm_attempts": attempts,
+                "llm_failed": failed,
                 "trace_id": req.trace_id,
                 "rate_wait_s": round(wait[0], 6),
                 "inference_s": round(max(0.0, now - infer_start - wait[0]), 6),
@@ -189,6 +195,23 @@ class SpecialistAgentExecutor(AgentExecutor):
             last_chunk=True,
         )
         await updater.complete()
+
+    def _log_attempts(self, att0: int, fail0: int) -> tuple[int, int]:
+        """Per-task provider attempts, plus a cumulative total in the agent log so
+        live-campaign accounting can be reconciled against the container's own
+        count (covers failed tasks, whose result never reaches the orchestrator).
+        Exact when the agent serves one task at a time, as in the campaign."""
+        total = int(getattr(self._invoker, "attempts", 0))
+        total_failed = int(getattr(self._invoker, "failed_attempts", 0))
+        logger.info(
+            "a2a.llm_attempts role=%s task=%d failed=%d total=%d total_failed=%d",
+            self._role,
+            total - att0,
+            total_failed - fail0,
+            total,
+            total_failed,
+        )
+        return total - att0, total_failed - fail0
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         updater = TaskUpdater(event_queue, context.task_id or "", context.context_id or "")

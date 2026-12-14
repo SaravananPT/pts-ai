@@ -1,0 +1,54 @@
+{
+  "accounting": {
+    "campaign_ledger": {},
+    "dev_live_run1_ledger": {
+      "attempts": 271,
+      "cases_started": 114,
+      "failed_attempts": 8
+    }
+  },
+  "kind": "LIVE campaign analysis (paired exact McNemar; repeated-run consistency)",
+  "runs": [
+    "dev_run1"
+  ],
+  "splits": {
+    "dev": {
+      "consistency": {
+        "evidence_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v4e_evidence_gated": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        }
+      },
+      "paired": {
+        "run1": {
+          "deterministic V1+ vs router_e": {
+            "a": "v1_log_rules",
+            "a_correct": 46,
+            "a_only_correct": 0,
+            "b": "evidence_router",
+            "b_correct": 48,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.5,
+            "paired_cases": 54
+          },
+          "fixed v4e vs adaptive router_e": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 43,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 48,
+            "b_only_correct": 6,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          }
+        }
+      }
+    }
+  }
+}

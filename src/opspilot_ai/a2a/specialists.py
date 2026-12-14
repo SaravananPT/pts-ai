@@ -62,6 +62,10 @@ class SpecialistResult(BaseModel):
     server_s: float = 0.0  # executor start -> result ready
     inference_s: float = 0.0  # model calls, excluding rate-limit waiting
     rate_wait_s: float = 0.0  # agent-side client rate limiter
+    # Provider attempts the agent made for this task (incl. its own retries and
+    # failures), so the orchestrator's budget ledger counts remote LLM calls too.
+    llm_attempts: int = 0
+    llm_failed: int = 0
 
 
 async def run_specialist(
