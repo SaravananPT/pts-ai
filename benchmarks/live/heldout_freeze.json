@@ -1,0 +1,51 @@
+{
+  "datasets": {
+    "dev": "d933e0dcd1c6b30fc245a572c3c25891b59a78c534dcd29b62cf6462f39b72c7",
+    "heldout": "491eda0c51c9711ececea0b7b4054a52d45cb5ee6c4742350a40327e96dce1f8"
+  },
+  "files": {
+    "src/opspilot_ai/a2a/specialists.py": "4f1761a0ab5b97e5f96a632a0e11c16ae03a5875235423fe1e3dd0595d1be804",
+    "src/opspilot_ai/architectures/__init__.py": "d508ba336df901f6bff6281ebc45b8d368712383f4d65b809e016829f4b810d8",
+    "src/opspilot_ai/architectures/base.py": "9a24a4c79e2a7ae7ad3c4de3185f4a03efb3d2f1320902d14cc7b315c3b017c3",
+    "src/opspilot_ai/architectures/checkpointing.py": "d14c32310213551457aca63b3a74854f545fcb797611a97473d85ab35f4f2dba",
+    "src/opspilot_ai/architectures/investigation_core.py": "9a05518098eefc6d5b3828d4208eb438c8ca2eccb19111ec7c1cce91c0f6a771",
+    "src/opspilot_ai/architectures/langchain_model.py": "4d091adb8799d2bc2a0d2040d64941f80e8b93a569cea9e3aa9737e5b6c25fa6",
+    "src/opspilot_ai/architectures/llm_single_call.py": "bec477502a55720ca85ffa0bb816b19d63f2c881c749297599b5cb03c10494df",
+    "src/opspilot_ai/architectures/registry.py": "ad0a45118a87b35fd53ba422c7d205c6b76e3f1350d7271f546b2ff1f5b6f28a",
+    "src/opspilot_ai/architectures/v1_deterministic.py": "4be20d2d3be48db9c20c2c4c84babcae2ecf6d529a442cace4247fe4892e15fa",
+    "src/opspilot_ai/architectures/v1b_log_rules.py": "f90c6341731918c010e10652ef2393706466f0586981431264166ec2e3270e96",
+    "src/opspilot_ai/architectures/v2_single_agent.py": "6e283296f10bb6b1a37a10ddb361aba3c2e86494cbacf7e4bd0b60c0c302cb93",
+    "src/opspilot_ai/architectures/v3_sequential.py": "59316739fade4f2d835aaf9e5472cecd112094c59667c0d7266dfd133aa06c23",
+    "src/opspilot_ai/architectures/v4_langgraph.py": "7fcc2cd5244935a5d845b8ad735ae07d328cf460e0115c12a8eb60fe6af9b05b",
+    "src/opspilot_ai/architectures/v5_a2a.py": "511801d73629878f1f3f8fd940815d191aecf03f747c64af6a748e0c3bac04d3",
+    "src/opspilot_ai/evaluation/devops_catalog.py": "636b2c790e63a0d990b5389218c2391fa5f6be9ebfb047fd17ac28de0eb09172",
+    "src/opspilot_ai/evaluation/failure_model.py": "7bcf20193cdb575b38f4c2af1933e11be935d5e4e23c782e54fc697826bec96d",
+    "src/opspilot_ai/evaluation/metrics.py": "ca7d843f560b1acd55eefb9cf6557b3eed8910a35baf322a832c2a49477753fb",
+    "src/opspilot_ai/evaluation/report.py": "1e16837c4e2abbeae2fefa6c9dd8b983b583672b3857a9d1a0d34df5f13474a7",
+    "src/opspilot_ai/evaluation/runner.py": "9dd36ae332174a5d8b97c422e777443fc416a413423cb34e2889ae575794c8c8",
+    "src/opspilot_ai/evaluation/split_catalog.py": "92acae5965c697e2beeee022c6c2188854278962ee2c0d01ce5f19930f55d484",
+    "src/opspilot_ai/guardrails/__init__.py": "e7b5b4d986a66b4fda5a5b82ee22d5beaea10fb427d135b32c5c401eefde8352",
+    "src/opspilot_ai/guardrails/authorization.py": "4971d8a99efc3a7d63156fec4deae9a9cfbc0e1d93163eea5a2ef1b770510b81",
+    "src/opspilot_ai/guardrails/evidence_validation.py": "2008161710a1732b17d68441cce98322c2ebf94428986bc30dc343b24a697b66",
+    "src/opspilot_ai/remediation/planner.py": "6da66a6b29e3627867ac4baec52fb926620c28573a3b870025695cb889abd376",
+    "src/opspilot_ai/routing/__init__.py": "5aede5de3d7f340eb13d5c75fa311b2b8c25eef9eb3a21688a3f5ede705afbfe",
+    "src/opspilot_ai/routing/evidence_router.py": "f76f41c9d09dcea7ef92882d95ca90ef091ce5a186486f3b3a05ed65a8084cef",
+    "src/opspilot_ai/routing/router.py": "f0f19c72d3e68ba11d5b52388c8a01557852550d8bb46a000f30c2e0d62d05d5",
+    "src/opspilot_ai/schemas/__init__.py": "2ea861525a2f511b54a6104f48c43087562d880978f8631d8419dc13a27a11a8",
+    "src/opspilot_ai/schemas/incident.py": "9c5c4259c50da2b548518bcfa1f983abfdf673f9a042e510df4938e398a7895d",
+    "src/opspilot_ai/schemas/llm.py": "8de45722d20e9f78ddf11288a0c93d2025d09b281c9cf290d7d31c79a1e54c5e",
+    "src/opspilot_ai/schemas/memory.py": "cdf18e05eb06410194cc96479ad3cbbecf6313c0efbaf09b833e6f66f4b45905",
+    "src/opspilot_ai/schemas/remediation.py": "dad6598c1c2745ff4428e01214395b592bc62420076aa77dea14bee29e9f198e",
+    "src/opspilot_ai/tools/signatures.py": "eaee7a90c87f7dc086362362f7b7be30419606895310b4939ad5bd838ed65587",
+    "src/opspilot_ai/tools/topology.py": "55b4969afbf0081a3ebedf4392b0fe2607e2040fcb01621f7e322d7107d9c08f"
+  },
+  "frozen_at": "2026-12-14T06:46:36.705420+00:00",
+  "model": {
+    "max_tokens": null,
+    "model": "gemini-flash-lite-latest",
+    "model_fast": null,
+    "model_strong": null,
+    "provider": "gemini",
+    "temperature": "0.0"
+  }
+}

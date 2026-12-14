@@ -168,6 +168,14 @@ class QuotaGate:
             (n,) = db.execute("SELECT count(*) FROM attempts").fetchone()
         return int(n)
 
+    def reserved_placeholders(self) -> int:
+        """Rows that block quota without being provider calls (source pre-campaign*)."""
+        with self._connect() as db:
+            (n,) = db.execute(
+                "SELECT count(*) FROM attempts WHERE source LIKE 'pre-campaign%'"
+            ).fetchone()
+        return int(n)
+
     def remaining_today(self) -> int:
         return max(0, self.daily_cap - self.used_today())
 

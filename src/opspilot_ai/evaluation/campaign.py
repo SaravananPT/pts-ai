@@ -66,6 +66,7 @@ DAILY_CAP = 480  # 500 RPD free tier minus a 20-request safety buffer
 # runner caps each step at whatever remains under this ceiling.
 APPROVED_CEILING = 9714
 AGENT_PORTS = {"telemetry": 41241, "dependency": 41242}
+AGENT_PIDS = LIVE / "agent.pids"
 A2A_ARCHS = {"v5", "v5e", "router_e5"}
 HISTORICAL = ["llm_single", "v2", "v3", "v4", "v5", "router", "router4", "router_multi"]
 ENHANCED = ["v4e", "v5e", "router_e", "router_e5"]
@@ -179,7 +180,9 @@ def write_progress(blocker: str | None = None, current: str | None = None) -> di
     days: dict[str, Any] = summary["by_pacific_day"]
     totals = {"attempts": 0, "ok": 0, "failed": 0, "in_tokens": 0, "out_tokens": 0}
     for per_src in days.values():
-        for v in per_src.values():
+        for src, v in per_src.items():
+            if src.startswith("pre-campaign"):
+                continue  # a conservative quota reservation, not a provider call
             for k in totals:
                 totals[k] += int(v[k])
     remaining = sum(s["remaining_expected_calls"] for s in steps)
@@ -304,6 +307,7 @@ def _agent_ready(port: int) -> bool:
 def _agents(env: dict[str, str]) -> Iterator[list[subprocess.Popen[bytes]]]:
     procs: list[subprocess.Popen[bytes]] = []
     LOGS.mkdir(parents=True, exist_ok=True)
+    reap_stale_agents()
     for role, port in AGENT_PORTS.items():
         if _agent_ready(port):
             raise RuntimeError(f"port {port} already serves an agent not started by this tick")
@@ -324,6 +328,7 @@ def _agents(env: dict[str, str]) -> Iterator[list[subprocess.Popen[bytes]]]:
                 stderr=subprocess.STDOUT,
             )
         )
+    AGENT_PIDS.write_text("\n".join(str(p.pid) for p in procs) + "\n")
     try:
         deadline = time.time() + 90
         while not all(_agent_ready(p) for p in AGENT_PORTS.values()):
@@ -340,7 +345,32 @@ def _agents(env: dict[str, str]) -> Iterator[list[subprocess.Popen[bytes]]]:
                 p.wait(20)
             except subprocess.TimeoutExpired:
                 p.kill()
+        AGENT_PIDS.unlink(missing_ok=True)
         _log("agents stopped")
+
+
+def reap_stale_agents() -> None:
+    """Stop agents a previous, hard-killed tick left behind. Only PIDs this
+    campaign recorded, and only if they are still OpsPilot A2A agents."""
+    if not AGENT_PIDS.exists():
+        return
+    for line in AGENT_PIDS.read_text().split():
+        pid = int(line)
+        cmd = subprocess.run(
+            ["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True
+        )
+        if "opspilot_ai.a2a" in cmd.stdout:
+            os.kill(pid, 15)
+            _log(f"stopped stale agent pid {pid} from an interrupted tick")
+    AGENT_PIDS.unlink(missing_ok=True)
+    time.sleep(2)
+
+
+def _on_sigterm(_sig: int, _frame: Any) -> None:
+    # launchd unload / logout: unwind normally so context managers stop the
+    # agents; completed cases are already checkpointed.
+    STOP.write_text("sigterm\n")
+    raise SystemExit(143)
 
 
 def _apply_env(env: dict[str, str]) -> None:
@@ -403,7 +433,7 @@ def tick() -> int:
             for a, v in prog["architectures"].items():
                 remaining_worst += v["remaining"] * WORST_CASE[a]
 
-            total_used = int(gate.summary_total())
+            total_used = int(gate.summary_total()) - gate.reserved_placeholders()
             allowance = APPROVED_CEILING - total_used
             if allowance < need:
                 _log(f"BLOCKER: approved ceiling reached ({total_used}/{APPROVED_CEILING})")
@@ -508,6 +538,9 @@ def main() -> int:
     p.add_argument("--uv", default=None, help="absolute path to uv (install)")
     a = p.parse_args()
     if a.cmd == "tick":
+        import signal
+
+        signal.signal(signal.SIGTERM, _on_sigterm)
         return tick()
     if a.cmd == "pause":
         PAUSED.parent.mkdir(parents=True, exist_ok=True)

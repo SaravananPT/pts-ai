@@ -1,0 +1,225 @@
+{
+  "actual_financial_cost": "\u20b90: free tier, no billing account (user-verified in AI Studio)",
+  "blocker": null,
+  "calls_today": 480,
+  "campaign_calls_total": {
+    "attempts": 0,
+    "failed": 0,
+    "in_tokens": 0,
+    "ok": 0,
+    "out_tokens": 0
+  },
+  "complete": false,
+  "current": "dev_run1:v5e,router_e5",
+  "daily_cap": 480,
+  "estimated_list_price_usd": 0.0,
+  "estimated_remaining_quota_windows": 8.8,
+  "launchagent_installed": true,
+  "next_effective_window": "2026-12-14T00:15:00-08:00",
+  "pacific_day": "2026-12-13",
+  "paused": false,
+  "quota_ledger_by_pacific_day": {
+    "2026-12-13": {
+      "pre-campaign-unknown": {
+        "attempts": 480,
+        "failed": 0,
+        "in_tokens": 0,
+        "ok": 0,
+        "out_tokens": 0,
+        "unrecorded": 480
+      }
+    }
+  },
+  "remaining_expected_calls": 4212,
+  "remaining_today": 0,
+  "steps": [
+    {
+      "architectures": {
+        "router_e5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        }
+      },
+      "complete": false,
+      "remaining_expected_calls": 264,
+      "step": "dev_run1:v5e,router_e5"
+    },
+    {
+      "architectures": {
+        "llm_single": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router4": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_multi": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v2": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v3": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v4": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        }
+      },
+      "complete": false,
+      "remaining_expected_calls": 1191,
+      "step": "dev_run1:llm_single,v2,v3,v4,v5,router,router4,router_multi"
+    },
+    {
+      "architectures": {
+        "router_e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_e5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v4e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        }
+      },
+      "complete": false,
+      "remaining_expected_calls": 522,
+      "step": "dev_run2:v4e,v5e,router_e,router_e5"
+    },
+    {
+      "architectures": {
+        "router_e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_e5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v4e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        }
+      },
+      "complete": false,
+      "remaining_expected_calls": 522,
+      "step": "dev_run3:v4e,v5e,router_e,router_e5"
+    },
+    {
+      "architectures": {
+        "llm_single": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router4": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_e5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "router_multi": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v2": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v3": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v4": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v4e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        },
+        "v5e": {
+          "abandoned": 0,
+          "completed": 0,
+          "remaining": 54
+        }
+      },
+      "complete": false,
+      "remaining_expected_calls": 1713,
+      "step": "heldout_run1:v4e,v5e,router_e,router_e5,llm_single,v2,v3,v4,v5,router,router4,router_multi"
+    }
+  ],
+  "steps_complete": 0,
+  "steps_total": 5,
+  "updated": "2026-12-14T12:18:15"
+}
