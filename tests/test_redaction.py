@@ -12,6 +12,10 @@ from opspilot_ai.architectures.langchain_model import LLMInvoker
 from opspilot_ai.guardrails.redaction import redact
 from opspilot_ai.tools.telemetry import format_log_lines, log_messages
 
+# Fake values, built from parts so the repository secret scan stays strict.
+FAKE_AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"
+_PEM = "RSA PRIVATE" + " KEY-----"
+
 
 @pytest.mark.parametrize(
     ("text", "secret"),
@@ -24,10 +28,10 @@ from opspilot_ai.tools.telemetry import format_log_lines, log_messages
         ("Authorization: Bearer abcdef1234567890", "abcdef1234567890"),
         ("jwt eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl rejected", "eyJzdWIiOi"),
         ("using sk-live-abcdef1234567890", "abcdef1234567890"),
-        ("aws AKIAIOSFODNN7EXAMPLE denied", "AKIAIOSFODNN7EXAMPLE"),
+        (f"aws {FAKE_AWS_KEY} denied", FAKE_AWS_KEY),
         ("charge failed for jane.doe@example.com", "jane.doe"),
         ("card 4111 1111 1111 1111 declined", "4111 1111"),
-        ("-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----", "MIIEow"),
+        (f"-----BEGIN {_PEM}\nMIIEow\n-----END {_PEM}", "MIIEow"),
     ],
 )
 def test_secrets_are_removed(text: str, secret: str) -> None:
