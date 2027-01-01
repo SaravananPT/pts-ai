@@ -1,0 +1,132 @@
+{
+ "incident_id": "INC-p15-heldout-032",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 1.0,
+   "rationale": "payment-service is experiencing heavy latency and partition rebalance/consumer group lag issues, causing timeouts in order-service and subsequently api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 33, 'avg_latency_s': 2.346, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'timeout': 33}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 2.346,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 45, 'avg_latency_s': 2.717, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'timeout': 45}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 45,
+    "avg_latency_s": 2.717,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 45
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 1, 'avg_latency_s': 2.191, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 2.191,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- partition rebalance stuck; consumers idle\n- event processing delayed by 9 minutes\n- consumer group lag 184k messages on orders-events\n- metrics scrape completed in 11ms\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "partition rebalance stuck; consumers idle",
+     "event processing delayed by 9 minutes",
+     "consumer group lag 184k messages on orders-events",
+     "metrics scrape completed in 11ms",
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- partition rebalance stuck; consumers idle\n- event processing delayed by 9 minutes\n- consumer group lag 184k messages on orders-events\n- metrics scrape completed in 11ms\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "partition rebalance stuck; consumers idle",
+     "event processing delayed by 9 minutes",
+     "consumer group lag 184k messages on orders-events",
+     "metrics scrape completed in 11ms",
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate consumer lag and rebalance issues in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 5,
+ "tool_calls": 7,
+ "tokens": 5102,
+ "cost_usd": 0.0020212,
+ "latency_s": 25.0163826670032,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

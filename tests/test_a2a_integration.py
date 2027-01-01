@@ -139,14 +139,22 @@ class _Server:
 
 
 @contextlib.contextmanager
-def serving(role: str, *, api_key: str | None = None, delay: float = 0.0) -> Iterator[str]:
+def serving(
+    role: str,
+    *,
+    api_key: str | None = None,
+    delay: float = 0.0,
+    jwt_secret: str | None = None,
+    advertise_host: str = "127.0.0.1",
+) -> Iterator[str]:
     port = _free_port()
     app = build_app(
         role,
         invoker=SpecialistFakeInvoker(delay=delay),
         model=FakeModel(),
         api_key=api_key,
-        host="127.0.0.1",
+        jwt_secret=jwt_secret,
+        host=advertise_host,
         port=port,
     )
     server = _Server(app, port)

@@ -77,6 +77,7 @@ async def run(scenario_id: str, auto: bool) -> int:
         settle=settle,
         memory=IncidentMemory(),
         runbooks=default_runbooks(),
+        watch_services=topology.names(),
     )
 
     report = await pipeline.resolve(Incident(incident_id=scenario.id, description=scenario.title))

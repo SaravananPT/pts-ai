@@ -27,6 +27,7 @@ from opspilot_ai.evaluation.runner import (
     OutcomeStatus,
     ScenarioOutcome,
     error_outcome,
+    label_outcome,
     score_diagnosis,
 )
 from opspilot_ai.evaluation.scenarios import (
@@ -86,12 +87,16 @@ async def run_devops(
     for _rep in range(repeats):
         for case in cases:
             counter += 1
-            if store is not None and store.is_done(architecture, case.id):
-                continue  # already completed on a previous run — do not repeat
             telemetry = FixtureTelemetry(case)
             arch = build_architecture(
                 architecture, telemetry=telemetry, shared_invoker=shared_invoker
             )
+            # Phase 15 fix: the store is keyed by the architecture LABEL
+            # (``arch.name``, e.g. "v1_deterministic"), not the CLI id ("v1").
+            # Checking the CLI id never matched, so --resume repeated (and re-billed)
+            # already-completed cells for every arch whose id != label.
+            if store is not None and store.is_done(arch.name, case.id):
+                continue  # already completed on a previous run — do not repeat
             incident = Incident(
                 incident_id=f"INC-{run_id}-{counter:04d}",
                 description=case.symptom_description(),
@@ -120,7 +125,7 @@ async def run_devops(
                     return outcomes
                 continue
             consecutive_errors = 0
-            outcome = score_diagnosis(case, diagnosis)
+            outcome = label_outcome(score_diagnosis(case, diagnosis), arch.name)
             outcomes.append(outcome)
             if store is not None:
                 store.append(outcome)  # persist immediately so progress survives
@@ -292,7 +297,7 @@ def main() -> int:
     parser.add_argument(
         "--suite",
         default="core",
-        choices=["core", "held-out", "devops", "challenge", "production"],
+        choices=["core", "held-out", "devops", "challenge", "production", "dev", "heldout"],
         help="core/held-out = live sim; devops = historical signature catalog "
         "(reference); challenge = offline held-out hard suite; production = "
         "behavioural catalog (known+unseen mechanisms, conflicting/multi-cause/healthy)",
@@ -325,7 +330,7 @@ def main() -> int:
 
     configure_observability(get_settings())
 
-    offline_suites = ("devops", "challenge", "production")
+    offline_suites = ("devops", "challenge", "production", "dev", "heldout")
     scenarios = None if args.suite in offline_suites else load_suite(args.suite)
     if scenarios is not None:
         print(f"suite='{args.suite}' ({len(scenarios)} scenarios)")
@@ -353,6 +358,11 @@ def main() -> int:
     elif args.suite == "production":
         # The behavioural production catalogue — same set for every architecture.
         devops_cases = build_production_suite()
+    elif args.suite in ("dev", "heldout"):
+        # Phase 15 splits: tune on `dev`, report on the frozen `heldout` only.
+        from opspilot_ai.evaluation.split_catalog import build_split
+
+        devops_cases = build_split(args.suite)
 
     # Resumable store (quota-limited live runs). Persists per-cell outcomes to a
     # suite-specific file so interrupted runs continue without repeating work.
@@ -390,9 +400,7 @@ def main() -> int:
     # captures every stage's progress regardless of the CLI id used to launch it.
     if store is not None:
         for label in store.architectures():
-            report.summaries.append(
-                aggregate(label, store.for_arch(label), repeats=args.repeats)
-            )
+            report.summaries.append(aggregate(label, store.for_arch(label), repeats=args.repeats))
 
     print("\n" + render_markdown(report))
     # A resumed/live run writes a SEPARATE report so the historical report.json

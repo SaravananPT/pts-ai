@@ -1,0 +1,110 @@
+{
+ "incident_id": "INC-p15-dev-054",
+ "architecture": "evidence_router_a2a->v1_log_rules",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.88,
+   "rationale": "Traced api-gateway -> order-service -> payment-service; payment-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=0.76, avg_latency=0.20s, arrived via 5xx).",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service",
+    "metrics:payment-service"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.62, avg_latency=0.15s, dep_failures={'order-service': {'5xx': 62}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 62,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 62
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "order-service: error_rate=0.68, avg_latency=0.15s, dep_failures={'payment-service': {'5xx': 68}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 68,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 68
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "payment-service: error_rate=0.76, avg_latency=0.20s, dep_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 76,
+    "avg_latency_s": 0.195,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- rate limiter: dropping requests\n- 429 Too Many Requests from provider\n- quota exceeded for payment gateway",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "rate limiter: dropping requests",
+     "429 Too Many Requests from provider",
+     "quota exceeded for payment gateway"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_probe: probe confirmed payment-service/error",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Roll back the most recent payment-service change and/or restart payment-service; inspect its error logs.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 10,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.00017754104919731617,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

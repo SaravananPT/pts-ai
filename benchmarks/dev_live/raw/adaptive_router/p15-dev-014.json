@@ -1,0 +1,167 @@
+{
+ "incident_id": "INC-p15-dev-014",
+ "architecture": "router->v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "error",
+   "confidence": 0.2,
+   "rationale": "Metrics and logs across all services (api-gateway, order-service, payment-service) show normal request rates, very low error rates (1-2 errors out of 100 requests), low latencies (~50ms), and normal log messages (mostly noise or info logged at error level). There is no active incident occurring in the system.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 1, 'avg_latency_s': 0.049, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.049,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 1, 'avg_latency_s': 0.058, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 2, 'avg_latency_s': 0.054, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.054,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- config checksum unchanged; no reload\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- metrics scrape completed in 11ms\n- background compaction finished",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "metrics scrape completed in 11ms",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- readiness probe ok\n- background compaction finished\n- slow query 0.4s on reporting replica (scheduled batch job)\n- transient connection reset by peer; retried successfully",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "readiness probe ok",
+     "background compaction finished",
+     "slow query 0.4s on reporting replica (scheduled batch job)",
+     "transient connection reset by peer; retried successfully"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- readiness probe ok\n- background compaction finished\n- slow query 0.4s on reporting replica (scheduled batch job)\n- transient connection reset by peer; retried successfully",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "readiness probe ok",
+     "background compaction finished",
+     "slow query 0.4s on reporting replica (scheduled batch job)",
+     "transient connection reset by peer; retried successfully"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- metrics scrape completed in 11ms\n- background compaction finished",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "metrics scrape completed in 11ms",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- config checksum unchanged; no reload\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "router",
+   "observation": "escalated v1_deterministic (low confidence, confidence none) -> v2_single_agent",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "No remediation required.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 5,
+ "tool_calls": 13,
+ "tokens": 5527,
+ "cost_usd": 0.0023907,
+ "latency_s": 24.332800167030655,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

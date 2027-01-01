@@ -1,0 +1,129 @@
+{
+ "incident_id": "INC-p15-heldout-012",
+ "architecture": "router->v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "error",
+   "confidence": 0.5,
+   "rationale": "Initial check of metrics and logs across api-gateway, order-service, and payment-service shows normal operation with negligible error rates (1 error request each) and normal latencies. There is no active incident or severe performance degradation.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 0, 'avg_latency_s': 0.058, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 1, 'avg_latency_s': 0.06, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.06,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 1, 'avg_latency_s': 0.06, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.06,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- config checksum unchanged; no reload\n- GET /checkout 200 in 42ms\n- handled exception in optional recommendations widget; fallback served\n- cache miss ratio 0.18 after deploy warm-up; within normal range",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "GET /checkout 200 in 42ms",
+     "handled exception in optional recommendations widget; fallback served",
+     "cache miss ratio 0.18 after deploy warm-up; within normal range"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- keepalive ping to peer ok\n- readiness probe ok\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "readiness probe ok",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed\n- GET /health 200 in 2ms\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "GET /health 200 in 2ms",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "escalated v1_deterministic (low confidence, confidence none) -> v2_single_agent",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "No remediation needed as services are operating normally.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 8,
+ "tool_calls": 10,
+ "tokens": 7870,
+ "cost_usd": 0.0028758,
+ "latency_s": 41.62268587492872,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

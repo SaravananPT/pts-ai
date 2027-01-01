@@ -1,0 +1,123 @@
+{
+ "incident_id": "INC-p15-heldout-041",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 1.0,
+   "rationale": "api-gateway calls order-service which times out due to order-service calling payment-service which has an average latency of ~2.86s and causes timeouts downstream. payment-service is the deepest service in the call chain exhibiting high latency, causing timeouts in its callers.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 36, 'avg_latency_s': 2.504, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'timeout': 36}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 2.504,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 33, 'avg_latency_s': 2.921, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'timeout': 33}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 2.921,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 2, 'avg_latency_s': 2.859, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 2.859,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "[]",
+   "data": {
+    "logs": []
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  }
+ ],
+ "recommended_remediation": "Investigate payment-service performance and database/external call latency.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 6,
+ "tool_calls": 7,
+ "tokens": 5878,
+ "cost_usd": 0.0023046,
+ "latency_s": 31.23575241700746,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

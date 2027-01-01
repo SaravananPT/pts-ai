@@ -1,0 +1,106 @@
+{
+ "incident_id": "INC-p15-heldout-020",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 1.0,
+   "rationale": "payment-service is unreachable (reachable: false) and logs show OOMKilled and Out of memory errors. order-service and api-gateway are failing due to connection errors to payment-service.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 64, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'conn_error': 64}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 64
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 65, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'conn_error': 65}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 65,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 65
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': False, 'total_requests': 0, 'error_requests': 0, 'avg_latency_s': 0.056, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.056,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- OOMKilled: container exceeded memory limit\n- liveness probe failed; restarting pod\n- kernel: Out of memory: Killed process 4121 (java)\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "OOMKilled: container exceeded memory limit",
+     "liveness probe failed; restarting pod",
+     "kernel: Out of memory: Killed process 4121 (java)",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Increase memory limit for payment-service or optimize its memory usage to prevent OOM kills.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 5,
+ "tokens": 3664,
+ "cost_usd": 0.0015282,
+ "latency_s": 19.167626666952856,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

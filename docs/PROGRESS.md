@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 14 — V5 distributed agents over A2A protocol (2026-12-03)
-**Last updated:** 2026-12-03
+**Current phase:** Phase 15 — A–J done (see docs/PHASE15_STATUS.md); live dev batch done (router_e, v4e); further live batches (v5e, router_e5, held-out, repeats) await approval (2026-12-14)
+**Last updated:** 2026-12-14
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,80 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### Phase 15-J — live dev batch, cancellation/tracing, API protection + container, crash-safe remediation, operator console, interview walkthroughs (2026-12-14)
+- **Live dev batch** (approved ≤300 attempts; 271 used, 8 failed): router_e 48/54 = 88.9% [77.8, 94.8] at 1.09 calls/case;
+  v4e 43/54 = 79.6% [67.1, 88.2], first-attempt end-to-end 75.9%, 6/60 runs failed operationally. CIs overlap → no
+  superiority claimed. `benchmarks/dev_live/`.
+- **A2A:** cancellation (`tasks/cancel`, fresh JWT, `tasks/list` lookup), trace ids, agent-side timing, spans.
+  The "5.9 s overhead" was summed parallel round trips incl. inference; measured A2A cost is 75 ms p50.
+- **API:** per-identity rate limit (429 + Retry-After), concurrency cap, 413/411; container (`Dockerfile.api`,
+  `compose.yml` profile `api`, 262.8 MiB); `/metrics` incl. A2A phases.
+- **Remediation:** intent marker + lease + `recover_interrupted`; lost-response replay; duplicate approvals.
+  At-most-once dispatch (not exactly-once).
+- **Console:** React/TS operator console on the real API (`make console`); Playwright-verified in replay mode.
+- **CI:** 4 eval gates, security gate + secret scan, frontend job, API-container job.
+- **Docs:** `docs/interview/` (15 walkthroughs, real examples + drift test), ADR-0017, EVALUATION_P15 Components 12–18.
+- Tests: 400 passed, 1 skipped.
+
+### Phase 15 (D–I) — live pilot, evaluator v2, router, workflow, MCP, retrieval, observability (2026-12-14)
+
+**362 tests.** Requirement-by-requirement status: `docs/PHASE15_STATUS.md`.
+Evaluation record: `docs/EVALUATION_P15.md` (Components 5–11).
+
+- [x] Live pilot (≤113 calls): v4e 10/10, v5e 9/9 on 10 dev cases (n=10, not
+      conclusive). It found and fixed an empty-API-key bug in the agents.
+- [x] Remediation evaluator v2 and system-level recovery (partial / incorrect).
+- [x] Evidence router (`router_e`, `router_e5`): held-out routing accuracy
+      74.1% vs 51.9%; 0 false healthy shortcuts.
+- [x] Durable remediation workflow + API (roles, idempotency, single execution).
+- [x] Real MCP client (216/216 identical diagnoses); shared SQLite jti store.
+- [x] Runbook retrieval evaluation (cpu gap fixed); verified-only memory recall.
+- [x] Correlation IDs, Prometheus `/metrics`, `/ready`.
+- [x] `--resume` bug fixed (completed cells were re-run and re-billed).
+
+**Pending:** full live benchmark (approval); dashboard backend integration; A2A
+cancellation and tracing; API rate limiting; API container and compose profiles.
+
+### Phase 15 (A–C) — freeze, evidence gate + splits, V5 container + JWT (2026-12-14)
+
+Branch `phase-15-audit-enhancement` (local commits only, not pushed). Audit:
+`docs/TECHNICAL_AUDIT_P15.md`. Evaluation record: `docs/EVALUATION_P15.md`.
+ADR-0016. **308 tests** (248 at Phase 14 → 286 after A–B → 308 with auth), ruff,
+mypy strict and the `make eval-check` gate. **No live LLM calls.**
+
+- [x] **A: freeze.** The live outcomes are committed after a secrets review
+      (`benchmarks/frozen/`, sha256-tested). The published results table is
+      recomputed in tests. Golden prompt hashes freeze the V3, V4 and llm_single
+      prompts.
+- [x] **B1: evidence gate.**
+      - Root cause of healthy FPs: the RCA schemas required a service.
+      - Added an explicit verdict, ID-tagged evidence, and a deterministic gate.
+      - Shared `investigation_core` for V4 and V5, with byte-identical prompts
+        (tested).
+      - New profiles `v4e`/`v5e`; the historical profiles are unchanged.
+- [x] **B2: splits.** Dev and held-out, 54 cases each, with 6 held-out-only
+      mechanisms. New metrics: coverage, accuracy-when-answered, abstention
+      kinds, grounding, CIs, ECE and Brier. CI gate added.
+      - Replay over frozen outputs: V4 healthy FP 4/4 → 0/4; 13 wrong answers
+        removed, 0 correct answers lost.
+- [x] **C: V5 container.**
+      - Root cause: **OOM kill** (exit 137) at 320 MiB, masked by the restart
+        policy.
+      - Fix: a 512 MiB cap, locked deps, non-root, env allowlist, build once,
+        offline mock mode.
+      - Soak: 240/240 tasks, peak 301 MiB.
+- [x] **C: A2A auth.** Per-call PyJWT tokens (alg, sig, iss, aud, exp, scope,
+      replay checks) and Agent Card origin pinning. 22 negative and positive tests.
+
+**Open:**
+- live `v4e`/`v5e` accuracy (pilot pending approval);
+- the multi-cause "unsafe remediation" scoring limitation;
+- the live in-container run.
+
+**Update 2027-01-02:** the live campaign finished (2026-12-22). Held-out and dev
+results are in `docs/EVALUATION_INDEX.md` §1, §3 and §10. The dashboard and README
+now lead with the held-out split; the public build hides the local-only console.
 
 ### Phase 14 — V5 distributed agents over the A2A protocol (2026-12-03)
 

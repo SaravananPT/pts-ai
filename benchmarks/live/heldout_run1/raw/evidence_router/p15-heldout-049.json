@@ -1,0 +1,133 @@
+{
+ "incident_id": "INC-p15-heldout-049",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "payment-service has an error rate of 1.00 and logs indicate an expired TLS certificate (x509: certificate has expired or is not yet valid), making it an anomalous service failing with errors.",
+   "supporting_evidence": [
+    "metrics:payment-service",
+    "logs:payment-service"
+   ],
+   "model_confidence": 1.0
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.67, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 67}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 67,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 67
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.15, avg_latency=3.30s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 15,
+    "avg_latency_s": 3.3,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=1.00, avg_latency=0.10s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.1,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- worker pool saturated; p99 latency 3s\n- redis miss ratio 0.9 after flush\n- cache stampede: 1800 concurrent recomputations\n- config checksum unchanged; no reload\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "worker pool saturated; p99 latency 3s",
+     "redis miss ratio 0.9 after flush",
+     "cache stampede: 1800 concurrent recomputations",
+     "config checksum unchanged; no reload",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- TLS handshake failed: expired cert\n- background compaction finished\n- x509: certificate has expired or is not yet valid\n- upstream TLS verify failed",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "TLS handshake failed: expired cert",
+     "background compaction finished",
+     "x509: certificate has expired or is not yet valid",
+     "upstream TLS verify failed"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 2 independent root candidates",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "validation_notes": [
+  "system_state=anomalous"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 16,
+ "tokens": 3654,
+ "cost_usd": 0.0018442,
+ "latency_s": 17.733484250027686,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

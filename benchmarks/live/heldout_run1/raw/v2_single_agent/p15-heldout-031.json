@@ -1,0 +1,106 @@
+{
+ "incident_id": "INC-p15-heldout-031",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "crash",
+   "confidence": 1.0,
+   "rationale": "payment-service is unreachable and logs indicate kernel connection tracking table full (nf_conntrack: table full, dropping packet) causing inbound connections to be dropped and the service to be unreachable. This leads to connection errors in order-service and api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 67, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'conn_error': 67}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 67,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 67
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 60, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'conn_error': 60}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 60
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': False, 'total_requests': 0, 'error_requests': 0, 'avg_latency_s': 0.07, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.07,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- SYN retransmits climbing on service port\n- GET /checkout 200 in 42ms\n- new inbound connections silently dropped at node\n- nf_conntrack: table full, dropping packet",
+   "data": {
+    "logs": [
+     "SYN retransmits climbing on service port",
+     "GET /checkout 200 in 42ms",
+     "new inbound connections silently dropped at node",
+     "nf_conntrack: table full, dropping packet"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Increase nf_conntrack_max or tune conntrack timeout settings on the host/node.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 5,
+ "tokens": 3671,
+ "cost_usd": 0.0015633,
+ "latency_s": 20.318945292034186,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

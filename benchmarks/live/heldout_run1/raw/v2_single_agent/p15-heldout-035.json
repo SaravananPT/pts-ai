@@ -1,0 +1,107 @@
+{
+ "incident_id": "INC-p15-heldout-035",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "The payment-service is returning 5xx errors (85 error requests out of 100 total) due to internal errors such as deadlocks, serialization failures, and lock graph cycles. The upstream services (order-service and api-gateway) fail as a consequence of payment-service's failures.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 59, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'5xx': 59}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 59,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 59
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 62, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'5xx': 62}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 62,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 62
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 85, 'avg_latency_s': 0.903, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 85,
+    "avg_latency_s": 0.903,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- lock graph cycle between orders and inventory rows\n- background compaction finished\n- serialization failure retried 3 times then aborted\n- deadlock detected; transaction 8812 rolled back",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "lock graph cycle between orders and inventory rows",
+     "background compaction finished",
+     "serialization failure retried 3 times then aborted",
+     "deadlock detected; transaction 8812 rolled back"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Inspect database transaction isolation levels, query patterns, and lock order conventions to resolve deadlocks and serialization failures in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 5,
+ "tokens": 3707,
+ "cost_usd": 0.0016071,
+ "latency_s": 17.223121957969852,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

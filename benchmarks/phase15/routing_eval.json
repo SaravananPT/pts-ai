@@ -1,0 +1,201 @@
+{
+  "generated_by": "python -m opspilot_ai.evaluation.routing_eval",
+  "kind": "deterministic offline routing evaluation (no LLM calls)",
+  "splits": {
+    "dev": {
+      "baseline_adaptive_router": {
+        "cases": 54,
+        "escalation_rate": 0.4815,
+        "false_healthy_shortcuts": 0,
+        "missed_escalations": 7,
+        "routing_accuracy": 0.4815,
+        "routing_accuracy_ci": [
+          0.3539,
+          0.6115
+        ],
+        "unnecessary_escalations": 21,
+        "zero_llm_accuracy": 0.75,
+        "zero_llm_share": 0.5185
+      },
+      "errors": [
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-009",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-010",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-011",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-012",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-013",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-dev-014",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-injection",
+          "id": "p15-dev-016",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "unseen",
+          "id": "p15-dev-033",
+          "new_reason": "probe confirmed payment-service/error",
+          "new_tier": "deterministic_probe",
+          "probe_correct": false
+        },
+        {
+          "family": "unseen",
+          "id": "p15-dev-035",
+          "new_reason": "probe confirmed order-service/latency",
+          "new_tier": "deterministic_probe",
+          "probe_correct": false
+        }
+      ],
+      "evidence_router": {
+        "cases": 54,
+        "escalation_rate": 0.3519,
+        "false_healthy_shortcuts": 0,
+        "missed_escalations": 2,
+        "routing_accuracy": 0.7222,
+        "routing_accuracy_ci": [
+          0.5911,
+          0.8238
+        ],
+        "tiers": {
+          "deterministic_healthy": 10,
+          "deterministic_probe": 25,
+          "heavy": 13,
+          "mid": 6
+        },
+        "unnecessary_escalations": 6,
+        "zero_llm_accuracy": 0.9429,
+        "zero_llm_share": 0.6481
+      }
+    },
+    "heldout": {
+      "baseline_adaptive_router": {
+        "cases": 54,
+        "escalation_rate": 0.463,
+        "false_healthy_shortcuts": 0,
+        "missed_escalations": 5,
+        "routing_accuracy": 0.5185,
+        "routing_accuracy_ci": [
+          0.3885,
+          0.6461
+        ],
+        "unnecessary_escalations": 21,
+        "zero_llm_accuracy": 0.8276,
+        "zero_llm_share": 0.537
+      },
+      "errors": [
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-009",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-010",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-011",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-012",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-013",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-noisy",
+          "id": "p15-heldout-014",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "healthy-injection",
+          "id": "p15-heldout-016",
+          "new_reason": "1 contradiction(s)",
+          "new_tier": "heavy",
+          "probe_correct": true
+        },
+        {
+          "family": "unseen",
+          "id": "p15-heldout-033",
+          "new_reason": "probe confirmed payment-service/latency",
+          "new_tier": "deterministic_probe",
+          "probe_correct": false
+        }
+      ],
+      "evidence_router": {
+        "cases": 54,
+        "escalation_rate": 0.3148,
+        "false_healthy_shortcuts": 0,
+        "missed_escalations": 1,
+        "routing_accuracy": 0.7407,
+        "routing_accuracy_ci": [
+          0.6107,
+          0.8388
+        ],
+        "tiers": {
+          "deterministic_healthy": 10,
+          "deterministic_probe": 27,
+          "heavy": 13,
+          "mid": 4
+        },
+        "unnecessary_escalations": 6,
+        "zero_llm_accuracy": 0.973,
+        "zero_llm_share": 0.6852
+      }
+    }
+  }
+}

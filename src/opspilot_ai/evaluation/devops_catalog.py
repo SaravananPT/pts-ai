@@ -115,6 +115,13 @@ class FixtureTelemetry:
             return []
         return [{"level": "error", "message": line} for line in sig.logs[:limit]]
 
+    async def health(self, service: str) -> dict[str, Any]:
+        """Same shape as the live health endpoint, derived from reachability only
+        (a fixture has no separate health probe)."""
+        sig = self._case.signals.get(service)
+        up = sig is None or sig.reachable
+        return {"status": "ok" if up else "unreachable", "service": service}
+
 
 @dataclass(frozen=True)
 class _Template:

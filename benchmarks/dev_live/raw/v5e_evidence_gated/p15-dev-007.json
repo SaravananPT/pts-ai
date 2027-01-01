@@ -1,0 +1,246 @@
+{
+ "incident_id": "INC-p15-dev-007",
+ "architecture": "v5e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.02, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.048,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.01, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.052,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.052,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /health 200 in 2ms\n- keepalive ping to peer ok\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "keepalive ping to peer ok",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- readiness probe ok\n- GET /health 200 in 2ms\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "readiness probe ok",
+     "GET /health 200 in 2ms",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- readiness probe ok\n- background compaction finished",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "readiness probe ok",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "healthy",
+ "abstention_reason": "model and evidence agree: healthy",
+ "validation_notes": [
+  "system_state=healthy"
+ ],
+ "llm_calls": 3,
+ "tool_calls": 6,
+ "tokens": 1879,
+ "cost_usd": 0.0008541,
+ "latency_s": 14.031706500099972,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 10.171266208169982,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 543394.842656083,
+   "duration_s": 2.820138,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 543394.842656083,
+   "duration_s": 1.186336
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 543394.842656083,
+   "duration_s": 0.00024
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 543394.842656083,
+   "duration_s": 1.596322
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 543394.842656083,
+   "duration_s": 1.490017
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 543394.842656083,
+   "duration_s": 1.464892,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 543394.842656083,
+   "duration_s": 0.023549
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 543394.842656083,
+   "duration_s": 0.106305
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 543394.955753541,
+   "duration_s": 7.351128,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 543394.955753541,
+   "duration_s": 0.820382
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 543394.955753541,
+   "duration_s": 0.000748
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 543394.955753541,
+   "duration_s": 6.278982
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 543394.955753541,
+   "duration_s": 6.20789
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 543394.955753541,
+   "duration_s": 1.107379,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 543394.955753541,
+   "duration_s": 5.049774
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-007",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 543394.955753541,
+   "duration_s": 0.071092
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 10.171266,
+  "discovery_s": 2.006718,
+  "client_setup_s": 0.000988,
+  "rpc_s": 7.875304,
+  "agent_server_s": 7.697907,
+  "agent_inference_s": 2.572271,
+  "agent_rate_wait_s": 5.073323,
+  "transport_s": 0.177397,
+  "wall_s": 7.464225,
+  "retry_s": 0.288256
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "incident_id": "INC-p15-heldout-018",
+ "architecture": "v3_sequential",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 1.0,
+   "rationale": "order-service logs show connection pool exhaustion (HikariPool-1 timeout acquiring connection after 3000ms, active 20, idle 0, waiting 142) which is a resource/memory/pool exhaustion issue causing timeouts and errors at the api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.38, avg_latency=8.10s, dependency_failures={'order-service': {'timeout': 38}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 38,
+    "avg_latency_s": 8.101,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 38
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.28, avg_latency=3.69s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 28,
+    "avg_latency_s": 3.687,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- connection pool exhausted (active 20, idle 0, waiting 142)\n- feature flag snapshot refreshed\n- HikariPool-1 timeout acquiring connection after 3000ms\n- db session checkout stalled; borrow backlog growing",
+   "data": {
+    "logs": [
+     "connection pool exhausted (active 20, idle 0, waiting 142)",
+     "feature flag snapshot refreshed",
+     "HikariPool-1 timeout acquiring connection after 3000ms",
+     "db session checkout stalled; borrow backlog growing"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 2,
+ "tool_calls": 6,
+ "tokens": 1089,
+ "cost_usd": 0.0006831000000000001,
+ "latency_s": 8.0063894999912,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

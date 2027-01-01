@@ -1,0 +1,339 @@
+{
+ "incident_id": "INC-p15-dev-034",
+ "architecture": "evidence_router_a2a->llm_single->v5e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.36, avg_latency=2.59s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 2.592,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.10, avg_latency=1.53s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 10,
+    "avg_latency_s": 1.531,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- scheduling latency variance high; not self-inflicted\n- steal time elevated: 34% (co-tenant saturating node)\n- throughput down with flat local CPU usage\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "scheduling latency variance high; not self-inflicted",
+     "steal time elevated: 34% (co-tenant saturating node)",
+     "throughput down with flat local CPU usage",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.36, avg_latency=2.59s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 2.592,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.10, avg_latency=1.53s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 10,
+    "avg_latency_s": 1.531,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:logs:order-service",
+   "observation": "- scheduling latency variance high; not self-inflicted\n- steal time elevated: 34% (co-tenant saturating node)\n- throughput down with flat local CPU usage\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "scheduling latency variance high; not self-inflicted",
+     "steal time elevated: 34% (co-tenant saturating node)",
+     "throughput down with flat local CPU usage",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: single candidate, probe not confirmed",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "insufficient_evidence",
+ "abstention_reason": "claim order-service/latency rejected by evidence gate: cites non-existent evidence ['dependency', 'telemetry']",
+ "validation_notes": [
+  "system_state=anomalous",
+  "re-investigation stopped: re-collection found no new evidence",
+  "cites non-existent evidence ['dependency', 'telemetry']"
+ ],
+ "llm_calls": 5,
+ "tool_calls": 28,
+ "tokens": 4306,
+ "cost_usd": 0.002581,
+ "latency_s": 21.249048124998808,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 16.27258770808112,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 727446.215295458,
+   "duration_s": 9.964539,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 727446.215295458,
+   "duration_s": 0.219659
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 727446.215295458,
+   "duration_s": 0.00073
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 727446.215295458,
+   "duration_s": 9.679637
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 727446.215295458,
+   "duration_s": 9.522785
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 727446.215295458,
+   "duration_s": 4.467464,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 727446.215295458,
+   "duration_s": 5.054447
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 727446.215295458,
+   "duration_s": 0.156852
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 727446.337724916,
+   "duration_s": 6.308049,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 727446.337724916,
+   "duration_s": 0.163693
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 727446.337724916,
+   "duration_s": 0.000161
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 727446.337724916,
+   "duration_s": 6.083375
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 727446.337724916,
+   "duration_s": 6.024753
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 727446.337724916,
+   "duration_s": 6.018835,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 727446.337724916,
+   "duration_s": 0.00387
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-034",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 727446.337724916,
+   "duration_s": 0.058622
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 16.272588,
+  "discovery_s": 0.383352,
+  "client_setup_s": 0.000891,
+  "rpc_s": 15.763012,
+  "agent_server_s": 15.547538,
+  "agent_inference_s": 10.486299,
+  "agent_rate_wait_s": 5.058317,
+  "transport_s": 0.215474,
+  "wall_s": 9.964539,
+  "retry_s": 0.125333
+ }
+}

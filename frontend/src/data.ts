@@ -1,17 +1,12 @@
-// Benchmark results are kept in THREE SEPARATE datasets that must never be
-// merged into one table (P12-6): they measure different architectures, on
-// different data, under different conditions, and are NOT comparable.
+// Result sets are kept SEPARATE and must never be merged into one table (P12-6):
+// they use different data and conditions and are NOT comparable.
 //
-//   1. historicalLive — pre-Phase-9 run on 3 live-Gemini scenarios. SUPERSEDED:
-//      the LLM rows (V2–V4, router) predate the answer-leakage fix (P1-9) and are
-//      pending re-measurement. Kept for history only.
-//   2. offlineFixture — the CURRENT authoritative run on the 100-case offline
-//      DevOps fixture catalog (deterministic, ground-truth by construction, $0 —
-//      no LLM). Machine-generated from benchmarks/report.json (P11-13) so the
-//      dashboard numbers track the measured report exactly.
-//   3. futureLive — the GATED live-Gemini run over the fixture catalog. Not yet
-//      run (needs budget approval); intentionally empty — no fabricated numbers.
+//   1. heldoutRows: the headline. Frozen 54-case held-out split, one live run per
+//      LLM architecture. Generated from the committed reports.
+//   2. offlineFixtureRows: 100 offline DevOps fixtures, deterministic only.
+//   3. historicalLive: the first 3-scenario live run. SUPERSEDED, history only.
 
+import { heldout as heldoutRows } from "./heldout.generated";
 import { benchmark as offlineFixtureRows } from "./benchmark.generated";
 
 export interface ArchRow {
@@ -23,6 +18,23 @@ export interface ArchRow {
   cost: number; // USD, total across scenarios
   router?: boolean;
 }
+
+export interface HeldoutRow {
+  id: string;
+  name: string;
+  sub: string;
+  correct: number;
+  cases: number;
+  ciLow: number;
+  ciHigh: number;
+  falseAlarms: number;
+  healthyCases: number;
+  llmCalls: number;
+  costPerCase: number;
+  router: boolean;
+}
+
+export { heldoutRows };
 
 export type BenchmarkStatus = "historical" | "current" | "pending";
 
@@ -45,27 +57,19 @@ const historicalLive: ArchRow[] = [
 export const benchmarkSets: BenchmarkSet[] = [
   {
     id: "offline-fixture",
-    title: "Current benchmark — offline DevOps fixtures",
+    title: "Offline DevOps fixtures (no LLM)",
     caption:
-      "100 realistic DevOps incident fixtures (deterministic, ground-truth by construction, $0 — no LLM yet). Generated from benchmarks/report.json; offline latency is sub-millisecond. V1+ aces the catalog because its ground truth is a log signature a rule engine can match — which is exactly why LLM value needs the live run below.",
-    status: "current",
+      "100 deterministic incident fixtures at $0. V1+ scores 100% because each answer is a log signature a rule engine can match, so this set cannot show whether an LLM helps. The held-out benchmark above can.",
+    status: "historical",
     rows: offlineFixtureRows,
   },
   {
     id: "historical-live",
-    title: "Historical benchmark — 3 live-Gemini scenarios (superseded)",
+    title: "First live run: 3 scenarios",
     caption:
-      "Pre-Phase-9 run on 3 hand-authored scenarios. The LLM rows (V2–V4, router) predate the answer-leakage fix and are pending re-measurement. Kept for history and NOT comparable to the offline set above — different data, different metric, different conditions.",
+      "An early run on 3 hand-written scenarios, before an answer-leakage fix. Its 100% scores are superseded by the held-out benchmark and kept only for history.",
     status: "historical",
     rows: historicalLive,
-  },
-  {
-    id: "future-live",
-    title: "Planned benchmark — live Gemini over the fixture catalog",
-    caption:
-      "A stratified live-LLM run (V1, V1+, V2, V3, V4, both routers on the SAME subset) is gated on approval of the Gemini free-tier budget and has not been run. Numbers are withheld rather than fabricated.",
-    status: "pending",
-    rows: [],
   },
 ];
 
@@ -79,10 +83,13 @@ export interface ArchCard {
 
 export const archCards: ArchCard[] = [
   { tag: "V1", title: "Deterministic", body: "Hand-coded graph walk over metrics. Fast, free, exact — but only for incidents someone predicted.", control: "plain Python" },
+  { tag: "V1+", title: "Log rules", body: "V1 plus log-signature rules. Still no LLM, and the strongest free baseline: every AI design has to beat this.", control: "plain Python + rules" },
+  { tag: "LLM ×1", title: "Single call", body: "One structured LLM call with no tools and no loop. The control that asks: is an agent even needed?", control: "one prompt" },
   { tag: "V2", title: "Single agent", body: "One LLM loops over tools, choosing what to check and when to stop.", control: "the LLM (dynamic)" },
   { tag: "V3", title: "Sequential", body: "A fixed assembly line of specialist steps, each with one narrow job.", control: "the pipeline (fixed)" },
   { tag: "V4", title: "LangGraph", body: "Parallel specialist agents + a critic that can send the team back to re-investigate.", control: "a stateful graph" },
-  { tag: "Router ★", title: "Adaptive", body: "Runs V1 first; escalates to an LLM only when confidence is low. Best cost/accuracy.", control: "cost-aware routing", hero: true },
+  { tag: "V5", title: "A2A agents", body: "V4's specialists run as separate services and talk over the Agent2Agent protocol.", control: "a distributed graph" },
+  { tag: "Router ★", title: "Evidence router", body: "Starts with V1+. Calls an LLM only when the evidence does not settle the case, and the full agent team only as a last step.", control: "evidence-based routing", hero: true },
 ];
 
 export interface Step {
@@ -122,12 +129,12 @@ export interface Finding {
 }
 
 export const findings: Finding[] = [
-  { title: "V1 breaks on soft degradation", body: "When a service is slow but under the timeout there's no failure trail — V1 blamed the entry service. That's where LLM reasoning earns its cost.", tone: "warn" },
-  { title: "More agents ≠ better", body: "V4 (parallel + critic) was the slowest and added zero accuracy on these incidents — and cost no less than the single-agent V2. Complexity must be earned, not assumed.", tone: "warn" },
-  { title: "Provider-independent", body: "LiteLLM behind one abstraction; swapping model/provider is a one-line config change — proven when a model id 404'd.", tone: "good" },
-  { title: "Safe by construction", body: "The LLM only proposes. A deterministic allow-list authorizes, a human approves — injected/hallucinated actions never execute.", tone: "good" },
+  { title: "More agents did not win", body: "The original multi-agent V4 got 30 of 54 right. One plain LLM call got 44. Free rules (V1+) got 49.", tone: "warn" },
+  { title: "Ungated agents raise false alarms", body: "V2 to V5 and the original routers blamed a service in all 17 healthy cases. With the evidence gate, V4e, V5e and both evidence routers did so in none.", tone: "warn" },
+  { title: "The evidence gate is what helped", body: "Adding it took V4 from 30 to 47 correct on the same 54 cases (exact McNemar p = 0.0015). All of that gain is false alarms removed: both versions solved 30 of the 37 real incidents.", tone: "good" },
+  { title: "The honest limit", body: "The evidence router beat free rules by only 2 cases (51 vs 49, p = 0.63). That is not a significant difference. The cases are synthetic, and held-out was run once.", tone: "warn" },
 ];
 
 export const topology = ["api-gateway", "order-service", "payment-service"];
 export const faults = ["latency", "error", "cpu", "memory", "crash"];
-export const tech = ["Python 3.12", "LiteLLM", "LangChain", "LangGraph", "FastAPI", "Prometheus", "Docker", "pytest · mypy", "GitHub Actions"];
+export const tech = ["Python 3.12", "LiteLLM", "LangChain", "LangGraph", "A2A", "MCP", "FastAPI", "Prometheus", "Docker", "React", "pytest · mypy", "GitHub Actions"];

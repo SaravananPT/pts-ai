@@ -1,0 +1,630 @@
+{
+  "accounting": {
+    "campaign_ledger": {
+      "by_pacific_day": {
+        "2026-12-14": {
+          "attempts": 480,
+          "failed": 8
+        },
+        "2026-12-15": {
+          "attempts": 477,
+          "failed": 32
+        },
+        "2026-12-16": {
+          "attempts": 474,
+          "failed": 20
+        },
+        "2026-12-17": {
+          "attempts": 480,
+          "failed": 1
+        },
+        "2026-12-18": {
+          "attempts": 480,
+          "failed": 4
+        },
+        "2026-12-19": {
+          "attempts": 480,
+          "failed": 0
+        },
+        "2026-12-20": {
+          "attempts": 478,
+          "failed": 2
+        },
+        "2026-12-21": {
+          "attempts": 480,
+          "failed": 5
+        },
+        "2026-12-22": {
+          "attempts": 405,
+          "failed": 15
+        }
+      },
+      "by_run": {
+        "dev_run1": {
+          "attempts": 1512,
+          "failed": 60
+        },
+        "dev_run2": {
+          "attempts": 519,
+          "failed": 1
+        },
+        "dev_run3": {
+          "attempts": 520,
+          "failed": 4
+        },
+        "heldout_run1": {
+          "attempts": 1683,
+          "failed": 22
+        }
+      },
+      "total_attempts": 4234,
+      "total_failed": 87
+    },
+    "dev_live_run1_ledger": {
+      "attempts": 1783,
+      "cases_started": 661,
+      "failed_attempts": 68
+    }
+  },
+  "kind": "LIVE campaign analysis (paired exact McNemar; repeated-run consistency)",
+  "runs": [
+    "dev_run1",
+    "dev_run2",
+    "dev_run3",
+    "heldout_run1"
+  ],
+  "splits": {
+    "dev": {
+      "consistency": {
+        "adaptive_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "adaptive_router_v4": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "evidence_router": {
+          "accuracy_max": 0.9259,
+          "accuracy_mean": 0.9136,
+          "accuracy_min": 0.8889,
+          "accuracy_per_run": [
+            0.8889,
+            0.9259,
+            0.9259
+          ],
+          "accuracy_sd": 0.0175,
+          "cases_in_all_runs": 54,
+          "identical_status_all_runs": 0.9259,
+          "runs": 3
+        },
+        "evidence_router_a2a": {
+          "accuracy_max": 0.9259,
+          "accuracy_mean": 0.9198,
+          "accuracy_min": 0.9074,
+          "accuracy_per_run": [
+            0.9074,
+            0.9259,
+            0.9259
+          ],
+          "accuracy_sd": 0.0087,
+          "cases_in_all_runs": 54,
+          "identical_status_all_runs": 0.9444,
+          "runs": 3
+        },
+        "llm_single": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "multi_tier_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v2_single_agent": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v3_sequential": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v4_langgraph": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v4e_evidence_gated": {
+          "accuracy_max": 0.8519,
+          "accuracy_mean": 0.8272,
+          "accuracy_min": 0.7963,
+          "accuracy_per_run": [
+            0.7963,
+            0.8519,
+            0.8333
+          ],
+          "accuracy_sd": 0.0231,
+          "cases_in_all_runs": 54,
+          "identical_status_all_runs": 0.7963,
+          "runs": 3
+        },
+        "v5_a2a": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v5e_evidence_gated": {
+          "accuracy_max": 0.9259,
+          "accuracy_mean": 0.8457,
+          "accuracy_min": 0.7593,
+          "accuracy_per_run": [
+            0.9259,
+            0.7593,
+            0.8519
+          ],
+          "accuracy_sd": 0.0682,
+          "cases_in_all_runs": 54,
+          "identical_status_all_runs": 0.8148,
+          "runs": 3
+        }
+      },
+      "paired": {
+        "run1": {
+          "V4 vs V5 (local vs A2A, original)": {
+            "a": "v4_langgraph",
+            "a_correct": 29,
+            "a_only_correct": 1,
+            "b": "v5_a2a",
+            "b_correct": 28,
+            "b_only_correct": 0,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "V4e vs V5e (local vs A2A, evidence-gated)": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 43,
+            "a_only_correct": 1,
+            "b": "v5e_evidence_gated",
+            "b_correct": 50,
+            "b_only_correct": 8,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0391,
+            "paired_cases": 54
+          },
+          "deterministic V1+ vs router_e": {
+            "a": "v1_log_rules",
+            "a_correct": 46,
+            "a_only_correct": 0,
+            "b": "evidence_router",
+            "b_correct": 48,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.5,
+            "paired_cases": 54
+          },
+          "deterministic vs single LLM": {
+            "a": "v1_log_rules",
+            "a_correct": 46,
+            "a_only_correct": 8,
+            "b": "llm_single",
+            "b_correct": 43,
+            "b_only_correct": 5,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.5811,
+            "paired_cases": 54
+          },
+          "fixed v4e vs adaptive router_e": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 43,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 48,
+            "b_only_correct": 6,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "fixed v5e vs adaptive router_e5": {
+            "a": "v5e_evidence_gated",
+            "a_correct": 50,
+            "a_only_correct": 2,
+            "b": "evidence_router_a2a",
+            "b_correct": 49,
+            "b_only_correct": 1,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "historical router vs router_e": {
+            "a": "adaptive_router",
+            "a_correct": 29,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 48,
+            "b_only_correct": 20,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0,
+            "paired_cases": 54
+          },
+          "original V4 vs evidence-gated V4e": {
+            "a": "v4_langgraph",
+            "a_correct": 29,
+            "a_only_correct": 6,
+            "b": "v4e_evidence_gated",
+            "b_correct": 43,
+            "b_only_correct": 20,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0094,
+            "paired_cases": 54
+          },
+          "original V5 vs evidence-gated V5e": {
+            "a": "v5_a2a",
+            "a_correct": 28,
+            "a_only_correct": 0,
+            "b": "v5e_evidence_gated",
+            "b_correct": 50,
+            "b_only_correct": 22,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0,
+            "paired_cases": 54
+          },
+          "router_e vs router_e5": {
+            "a": "evidence_router",
+            "a_correct": 48,
+            "a_only_correct": 1,
+            "b": "evidence_router_a2a",
+            "b_correct": 49,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "sequential vs parallel": {
+            "a": "v3_sequential",
+            "a_correct": 24,
+            "a_only_correct": 1,
+            "b": "v4_langgraph",
+            "b_correct": 29,
+            "b_only_correct": 6,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "single LLM vs single agent": {
+            "a": "llm_single",
+            "a_correct": 43,
+            "a_only_correct": 16,
+            "b": "v2_single_agent",
+            "b_correct": 31,
+            "b_only_correct": 4,
+            "conclusion": "significant at 0.05 (A better)",
+            "mcnemar_exact_p": 0.0118,
+            "paired_cases": 54
+          },
+          "single agent vs multi-agent (parallel)": {
+            "a": "v2_single_agent",
+            "a_correct": 31,
+            "a_only_correct": 4,
+            "b": "v4_langgraph",
+            "b_correct": 29,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.6875,
+            "paired_cases": 54
+          }
+        },
+        "run2": {
+          "V4e vs V5e (local vs A2A, evidence-gated)": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 46,
+            "a_only_correct": 7,
+            "b": "v5e_evidence_gated",
+            "b_correct": 41,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.1797,
+            "paired_cases": 54
+          },
+          "deterministic V1+ vs router_e": {
+            "a": "v1_log_rules",
+            "a_correct": 46,
+            "a_only_correct": 0,
+            "b": "evidence_router",
+            "b_correct": 50,
+            "b_only_correct": 4,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "fixed v4e vs adaptive router_e": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 46,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 50,
+            "b_only_correct": 5,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.2188,
+            "paired_cases": 54
+          },
+          "fixed v5e vs adaptive router_e5": {
+            "a": "v5e_evidence_gated",
+            "a_correct": 41,
+            "a_only_correct": 0,
+            "b": "evidence_router_a2a",
+            "b_correct": 50,
+            "b_only_correct": 9,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0039,
+            "paired_cases": 54
+          },
+          "router_e vs router_e5": {
+            "a": "evidence_router",
+            "a_correct": 50,
+            "a_only_correct": 0,
+            "b": "evidence_router_a2a",
+            "b_correct": 50,
+            "b_only_correct": 0,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          }
+        },
+        "run3": {
+          "V4e vs V5e (local vs A2A, evidence-gated)": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 45,
+            "a_only_correct": 3,
+            "b": "v5e_evidence_gated",
+            "b_correct": 46,
+            "b_only_correct": 4,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "deterministic V1+ vs router_e": {
+            "a": "v1_log_rules",
+            "a_correct": 46,
+            "a_only_correct": 0,
+            "b": "evidence_router",
+            "b_correct": 50,
+            "b_only_correct": 4,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "fixed v4e vs adaptive router_e": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 45,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 50,
+            "b_only_correct": 6,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "fixed v5e vs adaptive router_e5": {
+            "a": "v5e_evidence_gated",
+            "a_correct": 46,
+            "a_only_correct": 0,
+            "b": "evidence_router_a2a",
+            "b_correct": 50,
+            "b_only_correct": 4,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.125,
+            "paired_cases": 54
+          },
+          "router_e vs router_e5": {
+            "a": "evidence_router",
+            "a_correct": 50,
+            "a_only_correct": 0,
+            "b": "evidence_router_a2a",
+            "b_correct": 50,
+            "b_only_correct": 0,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          }
+        }
+      }
+    },
+    "heldout": {
+      "consistency": {
+        "adaptive_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "adaptive_router_v4": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "evidence_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "evidence_router_a2a": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "llm_single": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "multi_tier_router": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v2_single_agent": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v3_sequential": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v4_langgraph": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v4e_evidence_gated": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v5_a2a": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        },
+        "v5e_evidence_gated": {
+          "note": "needs >=2 runs",
+          "runs": 1
+        }
+      },
+      "paired": {
+        "run1": {
+          "V4 vs V5 (local vs A2A, original)": {
+            "a": "v4_langgraph",
+            "a_correct": 30,
+            "a_only_correct": 1,
+            "b": "v5_a2a",
+            "b_correct": 31,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "V4e vs V5e (local vs A2A, evidence-gated)": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 47,
+            "a_only_correct": 6,
+            "b": "v5e_evidence_gated",
+            "b_correct": 44,
+            "b_only_correct": 3,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.5078,
+            "paired_cases": 54
+          },
+          "deterministic V1+ vs router_e": {
+            "a": "v1_log_rules",
+            "a_correct": 49,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 51,
+            "b_only_correct": 3,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.625,
+            "paired_cases": 54
+          },
+          "deterministic vs single LLM": {
+            "a": "v1_log_rules",
+            "a_correct": 49,
+            "a_only_correct": 8,
+            "b": "llm_single",
+            "b_correct": 44,
+            "b_only_correct": 3,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.2266,
+            "paired_cases": 54
+          },
+          "fixed v4e vs adaptive router_e": {
+            "a": "v4e_evidence_gated",
+            "a_correct": 47,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 51,
+            "b_only_correct": 5,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.2188,
+            "paired_cases": 54
+          },
+          "fixed v5e vs adaptive router_e5": {
+            "a": "v5e_evidence_gated",
+            "a_correct": 44,
+            "a_only_correct": 1,
+            "b": "evidence_router_a2a",
+            "b_correct": 51,
+            "b_only_correct": 8,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0391,
+            "paired_cases": 54
+          },
+          "historical router vs router_e": {
+            "a": "adaptive_router",
+            "a_correct": 31,
+            "a_only_correct": 1,
+            "b": "evidence_router",
+            "b_correct": 51,
+            "b_only_correct": 21,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0,
+            "paired_cases": 54
+          },
+          "original V4 vs evidence-gated V4e": {
+            "a": "v4_langgraph",
+            "a_correct": 30,
+            "a_only_correct": 5,
+            "b": "v4e_evidence_gated",
+            "b_correct": 47,
+            "b_only_correct": 22,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0015,
+            "paired_cases": 54
+          },
+          "original V5 vs evidence-gated V5e": {
+            "a": "v5_a2a",
+            "a_correct": 31,
+            "a_only_correct": 6,
+            "b": "v5e_evidence_gated",
+            "b_correct": 44,
+            "b_only_correct": 19,
+            "conclusion": "significant at 0.05 (B better)",
+            "mcnemar_exact_p": 0.0146,
+            "paired_cases": 54
+          },
+          "router_e vs router_e5": {
+            "a": "evidence_router",
+            "a_correct": 51,
+            "a_only_correct": 1,
+            "b": "evidence_router_a2a",
+            "b_correct": 51,
+            "b_only_correct": 1,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 1.0,
+            "paired_cases": 54
+          },
+          "sequential vs parallel": {
+            "a": "v3_sequential",
+            "a_correct": 27,
+            "a_only_correct": 1,
+            "b": "v4_langgraph",
+            "b_correct": 30,
+            "b_only_correct": 4,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.375,
+            "paired_cases": 54
+          },
+          "single LLM vs single agent": {
+            "a": "llm_single",
+            "a_correct": 44,
+            "a_only_correct": 15,
+            "b": "v2_single_agent",
+            "b_correct": 34,
+            "b_only_correct": 5,
+            "conclusion": "significant at 0.05 (A better)",
+            "mcnemar_exact_p": 0.0414,
+            "paired_cases": 54
+          },
+          "single agent vs multi-agent (parallel)": {
+            "a": "v2_single_agent",
+            "a_correct": 34,
+            "a_only_correct": 6,
+            "b": "v4_langgraph",
+            "b_correct": 30,
+            "b_only_correct": 2,
+            "conclusion": "no significant difference detected (NOT evidence of equivalence)",
+            "mcnemar_exact_p": 0.2891,
+            "paired_cases": 54
+          }
+        }
+      }
+    }
+  }
+}

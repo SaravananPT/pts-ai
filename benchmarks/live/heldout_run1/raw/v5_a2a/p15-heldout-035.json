@@ -1,0 +1,261 @@
+{
+ "incident_id": "INC-p15-heldout-035",
+ "architecture": "v5_a2a",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "payment-service is experiencing database deadlocks and serialization failures, leading to a high error rate (0.85) and high latency (0.90s). This causes cascading 5xx dependency failures in order-service and api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.59, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 59}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 59,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 59
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.62, avg_latency=0.15s, dependency_failures={'payment-service': {'5xx': 62}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 62,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 62
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.85, avg_latency=0.90s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 85,
+    "avg_latency_s": 0.903,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: 5xx\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: 5xx",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- lock graph cycle between orders and inventory rows\n- background compaction finished\n- serialization failure retried 3 times then aborted\n- deadlock detected; transaction 8812 rolled back",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "lock graph cycle between orders and inventory rows",
+     "background compaction finished",
+     "serialization failure retried 3 times then aborted",
+     "deadlock detected; transaction 8812 rolled back"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 2249,
+ "cost_usd": 0.0014425,
+ "latency_s": 20.328282583039254,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 12.392256957944483,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 911492.390319166,
+   "duration_s": 8.117592,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 911492.390319166,
+   "duration_s": 0.194748
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 911492.390319166,
+   "duration_s": 0.000849
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 911492.390319166,
+   "duration_s": 7.83985
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 911492.390319166,
+   "duration_s": 7.732081
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 911492.390319166,
+   "duration_s": 1.232152,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 911492.390319166,
+   "duration_s": 6.497375
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 911492.390319166,
+   "duration_s": 0.107769
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 911492.479517791,
+   "duration_s": 4.274665,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 911492.479517791,
+   "duration_s": 0.190669
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 911492.479517791,
+   "duration_s": 0.000233
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 911492.479517791,
+   "duration_s": 4.010571
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 911492.479517791,
+   "duration_s": 3.961468
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 911492.479517791,
+   "duration_s": 2.551924,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 911492.479517791,
+   "duration_s": 1.407463
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-035",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 911492.479517791,
+   "duration_s": 0.049103
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 12.392257,
+  "discovery_s": 0.385417,
+  "client_setup_s": 0.001082,
+  "rpc_s": 11.850421,
+  "agent_server_s": 11.693549,
+  "agent_inference_s": 3.784076,
+  "agent_rate_wait_s": 7.904838,
+  "transport_s": 0.156872,
+  "wall_s": 8.117592,
+  "retry_s": 0.155337
+ }
+}

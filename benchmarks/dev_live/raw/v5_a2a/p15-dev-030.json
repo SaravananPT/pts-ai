@@ -1,0 +1,256 @@
+{
+ "incident_id": "INC-p15-dev-030",
+ "architecture": "v5_a2a",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "Both specialists and telemetry point to order-service as the root cause due to high error rates and high latency stemming from internal issues and retry amplification, while its downstream dependency payment-service remains healthy.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.55, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 55}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 55,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 55
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.93, avg_latency=2.71s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 93,
+    "avg_latency_s": 2.712,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- GET /health 200 in 2ms\n- GET /checkout 200 in 42ms\n- upstream saturated by retry traffic; shedding\n- client retries amplifying load 4x on upstream\n- exponential backoff exhausted after 5 attempts",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "GET /checkout 200 in 42ms",
+     "upstream saturated by retry traffic; shedding",
+     "client retries amplifying load 4x on upstream",
+     "exponential backoff exhausted after 5 attempts"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 2125,
+ "cost_usd": 0.0012579,
+ "latency_s": 21.32560649991501,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 17.06081762490794,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 664074.196338833,
+   "duration_s": 14.103968,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 664074.196338833,
+   "duration_s": 0.236925
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 664074.196338833,
+   "duration_s": 0.000152
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 664074.196338833,
+   "duration_s": 13.816619
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 664074.196338833,
+   "duration_s": 13.692878
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 664074.196338833,
+   "duration_s": 8.69337,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 664074.196338833,
+   "duration_s": 4.998386
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 664074.196338833,
+   "duration_s": 0.123741
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 664074.24745575,
+   "duration_s": 2.95685,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 664074.24745575,
+   "duration_s": 0.126887
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 664074.24745575,
+   "duration_s": 0.000519
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 664074.24745575,
+   "duration_s": 2.77279
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 664074.24745575,
+   "duration_s": 2.693094
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 664074.24745575,
+   "duration_s": 2.688401,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 664074.24745575,
+   "duration_s": 0.002387
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-030",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 664074.24745575,
+   "duration_s": 0.079696
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 17.060818,
+  "discovery_s": 0.363812,
+  "client_setup_s": 0.000671,
+  "rpc_s": 16.589409,
+  "agent_server_s": 16.385972,
+  "agent_inference_s": 11.381771,
+  "agent_rate_wait_s": 5.000773,
+  "transport_s": 0.203437,
+  "wall_s": 14.103968,
+  "retry_s": 0.106926
+ }
+}

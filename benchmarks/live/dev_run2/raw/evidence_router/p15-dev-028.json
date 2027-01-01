@@ -1,0 +1,106 @@
+{
+ "incident_id": "INC-p15-dev-028",
+ "architecture": "evidence_router->v1_log_rules",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "latency",
+   "confidence": 0.89545,
+   "rationale": "Traced api-gateway -> order-service; order-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=0.07, avg_latency=5.91s, arrived via timeout).",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.44, avg_latency=4.99s, dep_failures={'order-service': {'timeout': 44}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 44,
+    "avg_latency_s": 4.994,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 44
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "order-service: error_rate=0.07, avg_latency=5.91s, dep_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 5.909,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "payment-service: error_rate=0.00, avg_latency=0.05s, dep_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- cache stampede: 1800 concurrent recomputations\n- redis miss ratio 0.9 after flush\n- metrics scrape completed in 11ms\n- background compaction finished\n- worker pool saturated; p99 latency 3s",
+   "data": {
+    "logs": [
+     "cache stampede: 1800 concurrent recomputations",
+     "redis miss ratio 0.9 after flush",
+     "metrics scrape completed in 11ms",
+     "background compaction finished",
+     "worker pool saturated; p99 latency 3s"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_probe: probe confirmed order-service/latency",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate order-service latency (slow downstream provider or resource saturation); consider scaling or restarting order-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 10,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.00019229191821068525,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

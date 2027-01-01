@@ -1,0 +1,109 @@
+{
+ "incident_id": "INC-p15-heldout-043",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.8,
+   "rationale": "api-gateway calls order-service, which calls payment-service. Both order-service and api-gateway report timeouts calling their downstream dependencies. However, payment-service has zero errors and zero latency, which points to a timeout in communication or within payment-service itself that is not caught by its own metrics, or order-service timing out waiting on payment-service. Wait, let's look closer: order-service has dependency_failures={'payment-service': {'timeout': 43}} and avg_latency=2.31s. payment-service metrics show error_rate=0.00, avg_latency=0.00s (which might indicate payment-service is completely unresponsive or down/not reporting, or returning instantly? No, 0.00s avg_latency with timeouts means payment-service is not responding or dead/crashed). Wait, if payment-service is dead or crashed, its metrics might be missing or zeroed out, or it's a crash/latency. Let's re-read: payment-service has avg_latency=0.00s and error_rate=0.00, but 43 timeouts are recorded calling it. This typically means payment-service is unresponsive (crashed or hanging). Wait, let's check the fault types: latency, error, cpu, memory, crash. If payment-service is not responding, it's either crash or latency. But wait, is payment-service the root cause? Yes, it's the deepest service in the chain. Let's check payment-service or order-service. order-service times out on payment-service. Therefore payment-service is the root cause.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.33, avg_latency=2.39s, dependency_failures={'order-service': {'timeout': 33}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 2.392,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.43, avg_latency=2.31s, dependency_failures={'payment-service': {'timeout': 43}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 43,
+    "avg_latency_s": 2.309,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 43
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.00s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.0,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate payment-service availability and performance.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 908,
+ "cost_usd": 0.0011765999999999999,
+ "latency_s": 4.477035959018394,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

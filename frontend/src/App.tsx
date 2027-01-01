@@ -1,6 +1,9 @@
 import { useState } from "react";
+import Console from "./Console";
+import Demo from "./Demo";
 import {
   benchmarkSets,
+  heldoutRows,
   archCards,
   pipeline,
   scenarios,
@@ -78,7 +81,7 @@ function Section({
 function StatusChip({ status }: { status: BenchmarkSet["status"] }) {
   const meta = {
     current: { label: "current", color: C.good },
-    historical: { label: "historical · superseded", color: C.warn },
+    historical: { label: "earlier result", color: C.warn },
     pending: { label: "pending · not run", color: C.muted },
   }[status];
   return (
@@ -179,8 +182,93 @@ function BenchmarkTable({ set }: { set: BenchmarkSet }) {
   );
 }
 
+function HeldoutTable() {
+  return (
+    <div
+      className="overflow-x-auto rounded-[10px] border mb-3"
+      style={{ background: C.surface, borderColor: C.border }}
+    >
+      <table className="w-full border-collapse min-w-[720px]">
+        <thead>
+          <tr>
+            {["Architecture", "Correct", "95% CI", "False alarms", "LLM calls", "Cost / incident"].map((h) => (
+              <th
+                key={h}
+                className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
+                style={{ color: C.muted, borderColor: C.border }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {heldoutRows.map((r) => {
+            const pct = (r.correct / r.cases) * 100;
+            const cell = "px-3.5 py-2.5 border-b mono text-[13px] whitespace-nowrap";
+            return (
+              <tr
+                key={r.id}
+                style={{
+                  background: r.router
+                    ? "color-mix(in srgb, var(--accent) 8%, transparent)"
+                    : "transparent",
+                }}
+              >
+                <td className="px-3.5 py-2.5 border-b" style={{ borderColor: C.border }}>
+                  <div className="font-semibold text-[13.5px]">
+                    {r.router ? "★ " : ""}
+                    {r.name}
+                  </div>
+                  <div className="mono text-[11.5px]" style={{ color: C.muted }}>
+                    {r.sub}
+                  </div>
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  <div className="flex items-center gap-2.5">
+                    <span className="min-w-[104px]">
+                      {pct.toFixed(1)}% ({r.correct}/{r.cases})
+                    </span>
+                    <Bar pct={pct} color={r.router ? C.accent : C.muted} />
+                  </div>
+                </td>
+                <td className={cell} style={{ borderColor: C.border, color: C.muted }}>
+                  {r.ciLow}–{r.ciHigh}
+                </td>
+                <td
+                  className={cell}
+                  style={{ borderColor: C.border, color: r.falseAlarms ? C.crit : C.good }}
+                >
+                  {r.falseAlarms} / {r.healthyCases}
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  {r.llmCalls.toFixed(2)}
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  ${r.costPerCase.toFixed(4)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// The console needs the FastAPI backend, which only runs locally. A public build
+// opens on the results and does not offer a console that cannot connect.
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+  const [view, setView] = useState<"console" | "report">(
+    !isLocal || location.hash === "#report" ? "report" : "console",
+  );
+  const show = (v: "console" | "report") => {
+    history.replaceState(null, "", v === "report" ? "#report" : "#console");
+    setView(v);
+  };
 
   const toggle = () => {
     const root = document.documentElement;
@@ -216,13 +304,32 @@ export default function App() {
             Platform Troubleshooting &amp; Stability · Detect · Investigate · Resolve
           </span>
           <span className="flex-1" />
-          <span className="mono text-[12px] flex items-center gap-2" style={{ color: C.muted }}>
-            <span
-              className="pulse w-2 h-2 rounded-full"
-              style={{ background: C.good, animation: "pulse 2.4s infinite" }}
-            />
-            live-benchmarked
-          </span>
+          {isLocal && (
+          <nav className="flex gap-1" aria-label="views">
+            {(["console", "report"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => show(v)}
+                aria-current={view === v ? "page" : undefined}
+                className="mono text-[12px] px-3 py-1.5 rounded-full border cursor-pointer"
+                style={{
+                  background: view === v ? C.accent : C.surface2,
+                  color: view === v ? "var(--surface)" : C.ink,
+                  borderColor: C.border,
+                }}
+              >
+                {v === "console" ? "console (live API)" : "results"}
+              </button>
+            ))}
+          </nav>
+          )}
+          <a
+            href="https://github.com/SaravananPT/pts-ai"
+            className="mono text-[12px] px-3 py-1.5"
+            style={{ color: C.accent }}
+          >
+            GitHub
+          </a>
           <button
             onClick={toggle}
             className="mono text-[12px] px-3 py-1.5 rounded-full border cursor-pointer"
@@ -233,6 +340,11 @@ export default function App() {
         </div>
       </header>
 
+      {view === "console" ? (
+        <main className="max-w-[1080px] mx-auto px-5">
+          <Console />
+        </main>
+      ) : (
       <main className="max-w-[1080px] mx-auto px-5">
         {/* verdict */}
         <section className="py-10 border-b" style={{ borderColor: C.border }}>
@@ -240,104 +352,42 @@ export default function App() {
             className="mono text-[11px] tracking-[0.14em] uppercase"
             style={{ color: C.muted }}
           >
-            Adaptive multi-agent AIOps · the result
+            AI incident response for DevOps
           </p>
           <h1 className="text-[clamp(26px,4vw,40px)] leading-[1.12] font-bold mt-3 text-balance">
-            The adaptive router matches an LLM agent's{" "}
-            <span style={{ color: C.accent }}>100% accuracy</span> at roughly{" "}
-            <span style={{ color: C.accent }}>one-third the latency and cost</span> of using the
-            LLM for everything.
+            Find what broke.{" "}
+            <span style={{ color: C.accent }}>Fix it safely, with approval.</span>
           </h1>
-          <p className="text-[15px] mt-3.5 max-w-[60ch]" style={{ color: C.muted }}>
-            OpsPilot runs cheap deterministic logic first and escalates to an LLM only when that
-            logic is unsure. Four execution architectures and the router were benchmarked against
-            identical labeled incidents on a live Gemini model — every number here is reproducible
-            from the repo.
+          <p className="text-[15px] mt-3.5 max-w-[64ch]" style={{ color: C.muted }}>
+            When a service fails, OpsPilot reads the metrics and logs across connected services, names
+            the root cause with its evidence, and proposes a service restart. A person approves it,
+            and the system checks that the service recovered.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
-            {[
-              { k: "100%", l: "router root-cause accuracy (3/3)", accent: true },
-              { k: "~1.2 s", l: "avg diagnose latency · vs ~3.9 s always-LLM" },
-              { k: "~$0.0005", l: "cost / incident · $0 on the easy ones" },
-            ].map((t) => (
-              <div
-                key={t.l}
-                className="rounded-[10px] border p-[18px]"
-                style={{
-                  background: C.surface,
-                  borderColor: t.accent
-                    ? "color-mix(in srgb, var(--accent) 45%, var(--border))"
-                    : C.border,
-                }}
-              >
-                <div
-                  className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
-                  style={{ color: t.accent ? C.accent : C.ink }}
-                >
-                  {t.k}
-                </div>
-                <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
-                  {t.l}
-                </div>
-              </div>
-            ))}
-          </div>
+          <a
+            href="#try"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("try")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="inline-block mt-5 text-[14px] font-semibold px-4 py-2 rounded-[8px]"
+            style={{ background: C.accent, color: "var(--surface)" }}
+          >
+            Try an incident
+          </a>
         </section>
 
-        {/* benchmark — three separate datasets, never merged (incomparable) */}
         <Section
-          id="bench"
-          title="Architecture benchmark"
-          note="Three separate result sets — current offline fixtures, a superseded historical live run, and the planned live run. They measure different things and are deliberately NOT merged into one table."
+          id="try"
+          title="Try an incident"
+          note="Pick an incident and watch the investigation. These are recorded answers from the held-out benchmark, hand-picked to show different paths. Nothing runs live on this page."
         >
-          {benchmarkSets.map((set) => (
-            <BenchmarkTable key={set.id} set={set} />
-          ))}
-        </Section>
-
-        {/* architectures */}
-        <Section
-          id="arch"
-          title="Four architectures, one contract"
-          note="Each takes an incident and returns a diagnosis — a fair comparison. What differs is who decides the steps."
-        >
-          <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-            {archCards.map((c) => (
-              <div
-                key={c.tag}
-                className="rounded-[10px] border p-4 flex flex-col gap-2"
-                style={{
-                  background: C.surface,
-                  borderColor: c.hero
-                    ? "color-mix(in srgb, var(--accent) 50%, var(--border))"
-                    : C.border,
-                  boxShadow: c.hero
-                    ? "0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent)"
-                    : "none",
-                }}
-              >
-                <span className="mono text-[10.5px] tracking-wider uppercase" style={{ color: C.accent }}>
-                  {c.tag}
-                </span>
-                <h3 className="text-[15px] font-semibold">{c.title}</h3>
-                <p className="text-[13px] m-0" style={{ color: C.muted }}>
-                  {c.body}
-                </p>
-                <span
-                  className="mono text-[11.5px] pt-2 mt-auto border-t border-dashed"
-                  style={{ borderColor: C.border }}
-                >
-                  control: {c.control}
-                </span>
-              </div>
-            ))}
-          </div>
+          <Demo />
         </Section>
 
         {/* resolution */}
         <Section
           id="loop"
-          title="Safe closed-loop resolution"
+          title="From alert to recovery"
           note="The LLM only proposes. Authorization is deterministic and outside the model; a human approves; execution is least-privilege; recovery is verified from fresh telemetry."
         >
           <div className="flex flex-wrap gap-2">
@@ -365,40 +415,21 @@ export default function App() {
               </div>
             ))}
           </div>
-        </Section>
-
-        {/* scenarios */}
-        <Section
-          id="scenarios"
-          title="Labeled incident scenarios"
-          note="The ground-truth answer key. Fault injected → known root cause → architectures scored against it."
-        >
-          <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
-            {scenarios.map((s) => {
-              const tone =
-                s.difficulty === "hard" ? C.crit : s.difficulty === "moderate" ? C.warn : C.good;
-              return (
-                <div
-                  key={s.id}
-                  className="rounded-[10px] border p-3.5 flex flex-col gap-1.5"
-                  style={{ background: C.surface, borderColor: C.border }}
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase"
-                      style={{ color: tone, borderColor: tone }}
-                    >
-                      {s.difficulty}
-                    </span>
-                    <span className="mono text-[12.5px]">{s.id}</span>
-                  </div>
-                  <span className="text-[12.5px]" style={{ color: C.muted }}>
-                    expected → <span className="mono">{s.expected}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <figure className="m-0 mt-4">
+            <img
+              src="./approved-fix.png"
+              alt="Operator console: a restart of payment-service, proposed by the operator, approved by a different person, executed, and verified as recovered"
+              width={1080}
+              height={385}
+              loading="lazy"
+              className="w-full h-auto rounded-[10px] border"
+              style={{ borderColor: C.border }}
+            />
+            <figcaption className="text-[12.5px] mt-2" style={{ color: C.muted }}>
+              A real run on my local simulation (14 Dec 2026): payment-service was broken on purpose,
+              the restart was approved, and recovery was confirmed from new traffic.
+            </figcaption>
+          </figure>
         </Section>
 
         {/* topology */}
@@ -436,8 +467,127 @@ export default function App() {
           </div>
         </Section>
 
+        {/* scenarios */}
+        <Section
+          id="scenarios"
+          title="Failures you can inject"
+          note="Each scenario breaks a service on purpose. The real cause is known, so every answer can be checked."
+        >
+          <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            {scenarios.map((s) => {
+              const tone =
+                s.difficulty === "hard" ? C.crit : s.difficulty === "moderate" ? C.warn : C.good;
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-[10px] border p-3.5 flex flex-col gap-1.5"
+                  style={{ background: C.surface, borderColor: C.border }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase"
+                      style={{ color: tone, borderColor: tone }}
+                    >
+                      {s.difficulty}
+                    </span>
+                    <span className="mono text-[12.5px]">{s.id}</span>
+                  </div>
+                  <span className="text-[12.5px]" style={{ color: C.muted }}>
+                    expected → <span className="mono">{s.expected}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* architectures */}
+        <Section
+          id="arch"
+          title="The designs I compared"
+          note="Each takes an incident and returns a diagnosis, so the comparison is fair. What differs is who decides the steps."
+        >
+          <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+            {archCards.map((c) => (
+              <div
+                key={c.tag}
+                className="rounded-[10px] border p-4 flex flex-col gap-2"
+                style={{
+                  background: C.surface,
+                  borderColor: c.hero
+                    ? "color-mix(in srgb, var(--accent) 50%, var(--border))"
+                    : C.border,
+                  boxShadow: c.hero
+                    ? "0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent)"
+                    : "none",
+                }}
+              >
+                <span className="mono text-[10.5px] tracking-wider uppercase" style={{ color: C.accent }}>
+                  {c.tag}
+                </span>
+                <h3 className="text-[15px] font-semibold">{c.title}</h3>
+                <p className="text-[13px] m-0" style={{ color: C.muted }}>
+                  {c.body}
+                </p>
+                <span
+                  className="mono text-[11.5px] pt-2 mt-auto border-t border-dashed"
+                  style={{ borderColor: C.border }}
+                >
+                  control: {c.control}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* benchmark — three separate datasets, never merged (incomparable) */}
+        <Section
+          id="bench"
+          title="Proof: how well does it work?"
+          note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+            {[
+              { k: "51 / 54", l: "correct with the evidence router · original multi-agent V4: 30", accent: true },
+              { k: "0 / 17", l: "false alarms on healthy systems · original V4: 17" },
+              { k: "1.06", l: "LLM calls per case · original V4: 4.19" },
+            ].map((t) => (
+              <div
+                key={t.l}
+                className="rounded-[10px] border p-[18px]"
+                style={{
+                  background: C.surface,
+                  borderColor: t.accent
+                    ? "color-mix(in srgb, var(--accent) 45%, var(--border))"
+                    : C.border,
+                }}
+              >
+                <div
+                  className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
+                  style={{ color: t.accent ? C.accent : C.ink }}
+                >
+                  {t.k}
+                </div>
+                <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
+                  {t.l}
+                </div>
+              </div>
+            ))}
+          </div>
+          <HeldoutTable />
+          <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
+            A failed call counts as a wrong answer. Cost is the list price; the runs used the free
+            tier. Overlapping intervals are not proof of a difference: the evidence router (51) and
+            free rules (49) are statistically indistinguishable here.
+          </p>
+          <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>
+          {benchmarkSets.map((set) => (
+            <BenchmarkTable key={set.id} set={set} />
+          ))}
+        </Section>
+
         {/* findings */}
-        <Section id="find" title="What the data actually says">
+        <Section id="find" title="What I learned">
           <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
             {findings.map((f) => (
               <div
@@ -477,6 +627,7 @@ export default function App() {
           </a>
         </footer>
       </main>
+      )}
     </div>
   );
 }

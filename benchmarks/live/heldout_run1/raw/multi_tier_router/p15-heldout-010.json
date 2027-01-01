@@ -1,0 +1,123 @@
+{
+ "incident_id": "INC-p15-heldout-010",
+ "architecture": "router->v3_sequential",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.85,
+   "rationale": "The payment-service is showing a non-zero error rate (error_rate=0.01) while being the terminal downstream service with no dependencies. Although low, it is the only service exhibiting errors in the system.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.00, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.041,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- metrics scrape completed in 11ms\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "metrics scrape completed in 11ms",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.042,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- config checksum unchanged; no reload\n- keepalive ping to peer ok\n- feature flag snapshot refreshed\n- transient connection reset by peer; retried successfully\n- gc pause 140ms (budget 200ms)",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "keepalive ping to peer ok",
+     "feature flag snapshot refreshed",
+     "transient connection reset by peer; retried successfully",
+     "gc pause 140ms (budget 200ms)"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.01, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.046,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- keepalive ping to peer ok\n- background compaction finished",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "keepalive ping to peer ok",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "escalated to v3_sequential: complexity 0 (threshold 2)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Inspect payment-service error logs and request metrics to identify the source of the 1% error rate.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 2,
+ "tool_calls": 9,
+ "tokens": 1147,
+ "cost_usd": 0.0007445,
+ "latency_s": 9.445401291945018,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -60,6 +60,15 @@ class LLMSettings(BaseModel):
     retry_max_delay: float = Field(default=30.0, gt=0)
     # Client-side rate limit to respect free-tier quotas; 0 disables it.
     requests_per_minute: int = Field(default=15, ge=0)
+    # Global cross-process quota gate (Phase 15 live campaign). When set, every
+    # provider attempt from every OpsPilot process using this file is reserved in
+    # one SQLite ledger: min interval, RPM, input TPM and a per-Pacific-day cap.
+    quota_db: str | None = None
+    quota_min_interval_s: float = Field(default=5.0, ge=0)
+    quota_rpm: int = Field(default=12, gt=0)
+    quota_input_tpm: int = Field(default=200_000, gt=0)
+    quota_daily_cap: int = Field(default=480, gt=0)
+    quota_source: str = "orchestrator"
 
     @property
     def fast_model(self) -> str:
@@ -84,6 +93,16 @@ class A2ASettings(BaseModel):
     dependency_url: str = "http://127.0.0.1:41242"
     # Shared bearer token; when unset, auth is disabled (local dev/tests).
     api_key: SecretStr | None = None
+    # Phase 15 (G9): short-lived, audience-bound JWTs per call (see a2a/auth.py).
+    # When set, agents REQUIRE a valid JWT and the static api_key is not accepted.
+    jwt_secret: SecretStr | None = None
+    jwt_issuer: str = "opspilot-orchestrator"
+    jwt_ttl_seconds: int = Field(default=60, gt=0, le=300)
+    jwt_leeway_seconds: int = Field(default=5, ge=0, le=60)
+    # Shared jti replay store (SQLite file). Unset = per-process memory cache.
+    # Point replicas of one agent at the same file (shared volume) to block a
+    # token replayed against another replica.
+    replay_db: str | None = None
     # Per-request reliability knobs (client side).
     connect_timeout_seconds: float = Field(default=5.0, gt=0)
     request_timeout_seconds: float = Field(default=45.0, gt=0)
@@ -108,6 +127,9 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # An empty value means "unset" (compose passes ${VAR:-} as ""), so an empty
+        # secret can never silently become a configured-but-blank credential.
+        env_ignore_empty=True,
     )
 
     environment: str = "local"
@@ -115,7 +137,33 @@ class Settings(BaseSettings):
     log_json: bool = False
 
     # API key for the FastAPI backend. If unset, auth is disabled (local dev).
+    # Role: operator (diagnose, propose remediation, read).
     api_key: SecretStr | None = None
+    # Phase 15: a SEPARATE key for the approver role (approve/reject, execute).
+    # Unset = approval endpoints refuse every request (fail closed).
+    approver_api_key: SecretStr | None = None
+    # Durable remediation workflow state (SQLite).
+    remediation_db: str = "data/remediation.db"
+    # Executing a restart over HTTP touches the simulation's containers. Off by
+    # default; even when on, only allowlisted actions on simulated services run.
+    remediation_execution_enabled: bool = False
+    # Phase 15 API protection (process-local; see api/limits.py).
+    api_rate_per_minute: float = Field(default=60.0, gt=0)
+    api_burst: int = Field(default=20, ge=1)
+    api_max_concurrent_diagnoses: int = Field(default=2, ge=1)
+    api_max_body_bytes: int = Field(default=65_536, ge=1024)
+    # Bind address. 127.0.0.1 locally; 0.0.0.0 inside the API container.
+    api_host: str = "127.0.0.1"
+    # Host-port offset of the simulation (8080+offset ... 8082+offset), for hosts
+    # where 8080-8082 are taken by something else. Must match the compose env.
+    sim_port_offset: int = Field(default=0, ge=0, le=50_000)
+    # Read-only directory of committed benchmark results served to the console.
+    benchmarks_dir: str = "benchmarks"
+    # Browser origins allowed to call the API (the Vite dev server by default).
+    api_cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
+    )
+    api_port: int = 8000
 
     # Langfuse LLM observability (cloud, opt-in). Tracing is enabled only when
     # both keys are present. Host defaults to Langfuse cloud.

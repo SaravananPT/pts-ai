@@ -5,7 +5,12 @@ from __future__ import annotations
 
 
 class A2AError(Exception):
-    """Base class for A2A client-side failures."""
+    """Base class for A2A client-side failures.
+
+    ``stats`` (a ``CallStats``) is attached by the client on give-up, so time
+    spent on a failed delegation is still attributed (Phase 15)."""
+
+    stats: object | None = None
 
 
 class A2AUnavailableError(A2AError):

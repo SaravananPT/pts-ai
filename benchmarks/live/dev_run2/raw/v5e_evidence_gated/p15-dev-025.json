@@ -1,0 +1,335 @@
+{
+ "incident_id": "INC-p15-dev-025",
+ "architecture": "v5e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.55, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'conn_error': 55}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 55,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 55
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.00, avg_latency=0.07s, reachable=False, requests=0, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.072,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- config checksum unchanged; no reload\n- dial tcp: dns resolution failed\n- lookup payment-service: no such host\n- Temporary failure in name resolution",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload",
+     "dial tcp: dns resolution failed",
+     "lookup payment-service: no such host",
+     "Temporary failure in name resolution"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.55, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'conn_error': 55}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 55,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 55
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.00, avg_latency=0.07s, reachable=False, requests=0, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.072,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- config checksum unchanged; no reload\n- dial tcp: dns resolution failed\n- lookup payment-service: no such host\n- Temporary failure in name resolution",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload",
+     "dial tcp: dns resolution failed",
+     "lookup payment-service: no such host",
+     "Temporary failure in name resolution"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "insufficient_evidence",
+ "abstention_reason": "claim order-service/crash rejected by evidence gate: cites non-existent evidence ['dependency', 'telenetry']",
+ "validation_notes": [
+  "system_state=anomalous",
+  "re-investigation stopped: re-collection found no new evidence",
+  "cites non-existent evidence ['dependency', 'telenetry']"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 12,
+ "tokens": 3143,
+ "cost_usd": 0.0016667000000000001,
+ "latency_s": 23.22696916689165,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 18.884710666025057,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 727000.483484333,
+   "duration_s": 9.98993,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 727000.483484333,
+   "duration_s": 0.132136
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 727000.483484333,
+   "duration_s": 0.000475
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 727000.483484333,
+   "duration_s": 9.795996
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 727000.483484333,
+   "duration_s": 9.690703
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 727000.483484333,
+   "duration_s": 1.18423,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 727000.483484333,
+   "duration_s": 8.504088
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 727000.483484333,
+   "duration_s": 0.105293
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 727000.547787708,
+   "duration_s": 8.894781,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 727000.547787708,
+   "duration_s": 0.129711
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 727000.547787708,
+   "duration_s": 0.000211
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 727000.547787708,
+   "duration_s": 8.715504
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 727000.547787708,
+   "duration_s": 8.671085
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 727000.547787708,
+   "duration_s": 5.219715,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 727000.547787708,
+   "duration_s": 3.449528
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 727000.547787708,
+   "duration_s": 0.044419
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 18.884711,
+  "discovery_s": 0.261847,
+  "client_setup_s": 0.000686,
+  "rpc_s": 18.5115,
+  "agent_server_s": 18.361788,
+  "agent_inference_s": 6.403945,
+  "agent_rate_wait_s": 11.953616,
+  "transport_s": 0.149712,
+  "wall_s": 9.98993,
+  "retry_s": 0.110678
+ }
+}

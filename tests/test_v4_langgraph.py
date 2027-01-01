@@ -221,7 +221,8 @@ async def test_v4_resumes_from_sqlite_checkpoint(tmp_path: Any) -> None:
 async def test_per_model_cost_accounting(monkeypatch: Any) -> None:
     # P1-7: cost is summed per invocation under the model that actually ran it,
     # not all tokens priced at one model's rate.
-    import opspilot_ai.architectures.v4_langgraph as mod
+    # Phase 15: the shared graph (and its cost accounting) lives in investigation_core.
+    import opspilot_ai.architectures.investigation_core as mod
 
     prices = {"fast/model": 1e-6, "strong/model": 1e-3}
 

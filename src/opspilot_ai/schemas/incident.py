@@ -8,6 +8,7 @@ what makes the four-architecture benchmark a fair comparison.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -42,6 +43,24 @@ class DiagnosisStatus(StrEnum):
     UNVALIDATED = "unvalidated"
     REJECTED = "rejected"
     INCONCLUSIVE = "inconclusive"
+
+
+class Verdict(StrEnum):
+    """What an architecture concluded about the system as a whole (Phase 15).
+
+    ``INCIDENT`` — there is a fault and a root-cause hypothesis is offered.
+    ``HEALTHY`` — the evidence shows no fault; the correct action is none.
+    ``INSUFFICIENT_EVIDENCE`` — something may be wrong, but the evidence does not
+    support a specific, attributable root cause (abstain, escalate to a human).
+
+    ``None`` on a :class:`Diagnosis` means the architecture does not report an
+    explicit verdict (every historical architecture), which keeps their recorded
+    results reproducible.
+    """
+
+    INCIDENT = "incident"
+    HEALTHY = "healthy"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
 
 
 class Incident(BaseModel):
@@ -99,6 +118,10 @@ class Hypothesis(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     rationale: str
     supporting_evidence: list[str] = Field(default_factory=list)
+    # The model's self-reported confidence, kept for calibration analysis, when the
+    # architecture replaces ``confidence`` with an evidence-capped value (Phase 15).
+    # None for architectures that use the model's number directly.
+    model_confidence: float | None = None
 
 
 class Diagnosis(BaseModel):
@@ -115,6 +138,11 @@ class Diagnosis(BaseModel):
     # UNVALIDATED (P11-4): "validated" is earned by passing an explicit validation
     # step (V4's critic), not assumed for architectures that have none (V1-V3).
     status: DiagnosisStatus = DiagnosisStatus.UNVALIDATED
+    # Explicit verdict + abstention (Phase 15). None = not reported (historical archs).
+    verdict: Verdict | None = None
+    abstention_reason: str | None = None
+    # Deterministic evidence-validation notes recorded for the audit trail.
+    validation_notes: list[str] = Field(default_factory=list)
     # Instrumentation for benchmarking (filled by the runner/clients).
     llm_calls: int = 0
     tool_calls: int = 0
@@ -129,6 +157,11 @@ class Diagnosis(BaseModel):
     a2a_timeouts: int = 0
     a2a_overhead_s: float = 0.0
     a2a_tasks_completed: int = 0
+    # Phase 15 distributed trace + latency attribution (V5 only; empty for V4).
+    # NOTE: a2a_overhead_s (above) is the legacy SUM of round trips INCLUDING
+    # remote inference; kept unchanged for comparability with stored results.
+    spans: list[dict[str, Any]] = Field(default_factory=list)
+    a2a_timing: dict[str, float] = Field(default_factory=dict)
 
     @property
     def top_hypothesis(self) -> Hypothesis | None:

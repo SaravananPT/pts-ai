@@ -1,0 +1,46 @@
+{
+  "kind": "deterministic MCP-vs-direct evaluation (no LLM)",
+  "results": {
+    "dev/v1": {
+      "cases": 54,
+      "identical_diagnoses": 54,
+      "mcp_tool_calls": 162,
+      "mcp_tool_errors": 0,
+      "per_call_ms_p50": 0.169,
+      "per_call_ms_p95": 0.481,
+      "per_diagnosis_ms_direct_mean": 0.032,
+      "per_diagnosis_ms_mcp_mean": 1.455
+    },
+    "dev/v1_log_rules": {
+      "cases": 54,
+      "identical_diagnoses": 54,
+      "mcp_tool_calls": 199,
+      "mcp_tool_errors": 0,
+      "per_call_ms_p50": 0.172,
+      "per_call_ms_p95": 0.848,
+      "per_diagnosis_ms_direct_mean": 0.041,
+      "per_diagnosis_ms_mcp_mean": 1.429
+    },
+    "heldout/v1": {
+      "cases": 54,
+      "identical_diagnoses": 54,
+      "mcp_tool_calls": 162,
+      "mcp_tool_errors": 0,
+      "per_call_ms_p50": 0.17,
+      "per_call_ms_p95": 0.477,
+      "per_diagnosis_ms_direct_mean": 0.031,
+      "per_diagnosis_ms_mcp_mean": 0.843
+    },
+    "heldout/v1_log_rules": {
+      "cases": 54,
+      "identical_diagnoses": 54,
+      "mcp_tool_calls": 199,
+      "mcp_tool_errors": 0,
+      "per_call_ms_p50": 0.173,
+      "per_call_ms_p95": 0.769,
+      "per_diagnosis_ms_direct_mean": 0.042,
+      "per_diagnosis_ms_mcp_mean": 1.406
+    }
+  },
+  "transport": "in-memory MCP transport (full JSON-RPC; no network)"
+}

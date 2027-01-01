@@ -1,0 +1,29 @@
+{
+  "kind": "deterministic runbook retrieval evaluation",
+  "splits": {
+    "dev": {
+      "oracle_query_true_fault": {
+        "cases": 37,
+        "mrr": 1.0,
+        "p_at_1": 1.0
+      },
+      "pipeline_query_v1plus_diagnosis": {
+        "cases": 37,
+        "mrr": 0.8793,
+        "p_at_1": 0.8108
+      }
+    },
+    "heldout": {
+      "oracle_query_true_fault": {
+        "cases": 37,
+        "mrr": 1.0,
+        "p_at_1": 1.0
+      },
+      "pipeline_query_v1plus_diagnosis": {
+        "cases": 37,
+        "mrr": 0.9311,
+        "p_at_1": 0.8919
+      }
+    }
+  }
+}

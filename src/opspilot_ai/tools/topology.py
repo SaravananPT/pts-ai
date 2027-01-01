@@ -36,20 +36,27 @@ class Topology(BaseModel):
         return [s.name for s in self.services if s.name not in depended_on]
 
 
-def default_topology(host: str = "localhost") -> Topology:
-    """The Phase-2 simulation: api-gateway -> order-service -> payment-service."""
+def default_topology(host: str = "localhost", port_offset: int | None = None) -> Topology:
+    """The Phase-2 simulation: api-gateway -> order-service -> payment-service.
+
+    ``port_offset`` defaults to ``settings.sim_port_offset`` (0: ports 8080-8082)."""
+    if port_offset is None:
+        from opspilot_ai.config.settings import get_settings
+
+        port_offset = get_settings().sim_port_offset
+    p = 8080 + port_offset
     return Topology(
         services=[
             ServiceNode(
                 name="api-gateway",
-                url=f"http://{host}:8080",
+                url=f"http://{host}:{p}",
                 depends_on=["order-service"],
             ),
             ServiceNode(
                 name="order-service",
-                url=f"http://{host}:8081",
+                url=f"http://{host}:{p + 1}",
                 depends_on=["payment-service"],
             ),
-            ServiceNode(name="payment-service", url=f"http://{host}:8082", depends_on=[]),
+            ServiceNode(name="payment-service", url=f"http://{host}:{p + 2}", depends_on=[]),
         ]
     )

@@ -1,0 +1,78 @@
+{
+  "kind": "offline: LiteLLM mock model both paths; real containers, JWT, Docker network",
+  "cases": 20,
+  "delegations": 40,
+  "a2a_failures": 0,
+  "request_payload_bytes": {
+    "p50": 1028,
+    "max": 1119,
+    "note": "bytes; mean 1017"
+  },
+  "per_investigation_wall_ms": {
+    "v4e_path_in_process": {
+      "p50": 8.13,
+      "p95": 32.29,
+      "mean": 20.52
+    },
+    "v5e_path_a2a": {
+      "p50": 84.19,
+      "p95": 139.76,
+      "mean": 221.09
+    },
+    "a2a_extra": {
+      "p50": 75.06,
+      "p95": 131.16,
+      "mean": 200.57
+    }
+  },
+  "per_delegation_phase_ms": {
+    "round_trip": {
+      "p50": 71.69,
+      "p95": 139.67,
+      "mean": 207.17
+    },
+    "discovery": {
+      "p50": 26.64,
+      "p95": 63.27,
+      "mean": 32.2
+    },
+    "client_setup": {
+      "p50": 0.06,
+      "p95": 0.1,
+      "mean": 0.06
+    },
+    "rpc": {
+      "p50": 23.91,
+      "p95": 82.46,
+      "mean": 162.08
+    },
+    "agent_server": {
+      "p50": 8.62,
+      "p95": 69.58,
+      "mean": 146.05
+    },
+    "agent_inference": {
+      "p50": 8.37,
+      "p95": 66.76,
+      "mean": 145.14
+    },
+    "agent_rate_wait": {
+      "p50": 0.0,
+      "p95": 0.03,
+      "mean": 0.01
+    },
+    "transport": {
+      "p50": 15.99,
+      "p95": 46.81,
+      "mean": 16.04
+    }
+  },
+  "definitions": {
+    "round_trip": "client send() start to result (what legacy a2a_overhead_s sums)",
+    "discovery": "unauthenticated Agent Card GET + identity/origin check",
+    "client_setup": "A2A SDK client construction",
+    "rpc": "message/send SSE stream for the successful attempt",
+    "agent_server": "agent executor start to result ready",
+    "transport": "rpc - agent_server: network, JSON-RPC/SSE (de)serialization, agent HTTP stack, JWT verify + replay-store write"
+  }
+}

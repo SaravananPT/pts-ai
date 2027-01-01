@@ -22,10 +22,14 @@ ARCHITECTURE_IDS = (
     "v2",
     "v3",
     "v4",
+    "v4e",
     "v5",
+    "v5e",
     "router",
     "router4",
     "router_multi",
+    "router_e",
+    "router_e5",
 )
 
 
@@ -80,7 +84,7 @@ def build_architecture(
 
         return V3Sequential(chat_model(), telemetry, topology, invoker=invoker())
 
-    def build_v4() -> Architecture:
+    def build_v4(profile: str = "historical") -> Architecture:
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.architectures.v4_langgraph import V4LangGraph
@@ -96,11 +100,15 @@ def build_architecture(
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
             invoker=invoker(),
+            profile=profile,
         )
 
     if name == "v4":
         return build_v4()
-    if name == "v5":
+    if name == "v4e":
+        # Phase 15 evidence-gated variant; v4 stays byte-identical (historical).
+        return build_v4("evidence")
+    if name in ("v5", "v5e"):
         from langgraph.checkpoint.memory import InMemorySaver
 
         from opspilot_ai.a2a.client import A2ASpecialistClient
@@ -111,10 +119,20 @@ def build_architecture(
         a2a = _gs().a2a
         key = a2a.api_key.get_secret_value() if a2a.api_key is not None else None
 
-        def _client(url: str) -> A2ASpecialistClient:
+        from opspilot_ai.a2a.auth import audience_for
+
+        jwt = a2a.jwt_secret.get_secret_value() if a2a.jwt_secret is not None else None
+        skills = {"telemetry": "analyze_telemetry", "dependency": "analyze_dependencies"}
+
+        def _client(url: str, role: str) -> A2ASpecialistClient:
             return A2ASpecialistClient(
                 url,
                 api_key=key,
+                expected_identity=audience_for(role),
+                skill=skills[role],
+                jwt_secret=jwt,
+                jwt_issuer=a2a.jwt_issuer,
+                jwt_ttl_seconds=a2a.jwt_ttl_seconds,
                 connect_timeout=a2a.connect_timeout_seconds,
                 request_timeout=a2a.request_timeout_seconds,
                 max_retries=a2a.max_retries,
@@ -125,18 +143,23 @@ def build_architecture(
             chat_model(),
             telemetry,
             topology,
-            telemetry_client=_client(a2a.telemetry_url),
-            dependency_client=_client(a2a.dependency_url),
+            telemetry_client=_client(a2a.telemetry_url, "telemetry"),
+            dependency_client=_client(a2a.dependency_url, "dependency"),
             strong_model=chat_model(ls.strong_model),
             checkpointer=InMemorySaver(),
             invoker=invoker(),
+            profile="evidence" if name == "v5e" else "historical",
         )
     if name in ("router", "router4"):
         from opspilot_ai.routing.router import AdaptiveRouter
 
         v1 = V1Deterministic(telemetry, topology)
         escalation = _build_escalation(name, chat_model, invoker, telemetry, topology)
-        return AdaptiveRouter(v1, escalation)
+        adaptive = AdaptiveRouter(v1, escalation)
+        if name == "router4":
+            # Distinct stored label: router and router4 can share one results store.
+            adaptive.name = "adaptive_router_v4"
+        return adaptive
     if name == "router_multi":
         from opspilot_ai.architectures.v3_sequential import V3Sequential
         from opspilot_ai.routing.router import MultiTierRouter
@@ -147,6 +170,36 @@ def build_architecture(
             V3Sequential(chat_model(), telemetry, topology, invoker=invoker()),
             build_v4(),
         )
+    if name in ("router_e", "router_e5"):
+        # Phase 15 evidence-based router. Probe = V1+ (log rules), mid = one LLM
+        # call, heavy = v4e (router_e) or the distributed v5e (router_e5).
+        from opspilot_ai.architectures.llm_single_call import LLMSingleCall
+        from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
+        from opspilot_ai.routing.evidence_router import EvidenceRouter
+
+        heavy = (
+            build_architecture(
+                "v5e",
+                telemetry=telemetry,
+                topology=topology,
+                llm_settings=llm_settings,
+                shared_invoker=shared_invoker,
+            )
+            if name == "router_e5"
+            else build_v4("evidence")
+        )
+        router = EvidenceRouter(
+            telemetry,
+            topology,
+            V1PlusLogRules(telemetry, topology),
+            heavy,
+            mid=LLMSingleCall(chat_model(), telemetry, topology, invoker=invoker()),
+        )
+        if name == "router_e5":
+            # Distinct stored label: router_e and router_e5 share run directories,
+            # and the resume check keys on the stored name.
+            router.name = "evidence_router_a2a"
+        return router
     raise ValueError(f"unknown architecture: {name!r} (valid: {', '.join(ARCHITECTURE_IDS)})")
 
 
