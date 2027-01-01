@@ -9,6 +9,7 @@ exactly as a real on-call engineer would.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import httpx
@@ -57,6 +58,9 @@ class ServiceMetrics(BaseModel):
     # cumulative average cannot, since it is dominated by pre-incident history.
     latency_sum_s: float = 0.0
     latency_count: float = 0.0
+    # When the service process started (Prometheus ``process_start_time_seconds``);
+    # None if not exposed. A change proves a restart, so counters began again at 0.
+    start_time_s: float | None = None
     # downstream dependency -> {outcome -> count} for non-ok outcomes.
     # Outcome matters: a 'timeout' to a dependency implies latency *there*,
     # a '5xx' implies an error there — even when that dependency's own request
@@ -114,11 +118,14 @@ class TelemetryTool:
         errors = 0
         latency_sum = 0.0
         latency_count = 0.0
+        start_time: float | None = None
         dep_failures: dict[str, dict[str, int]] = {}
 
         for family in text_string_to_metric_families(text):
             for sample in family.samples:
                 name, labels, value = sample.name, sample.labels, sample.value
+                if not math.isfinite(value):
+                    continue  # NaN/Inf is valid Prometheus text but not a usable count
                 business = labels.get("path") not in _INFRA_PATHS
                 if name == "sim_http_requests_total" and business:
                     total += int(value)
@@ -128,6 +135,8 @@ class TelemetryTool:
                     latency_sum += value
                 elif name == "sim_http_request_duration_seconds_count" and business:
                     latency_count += value
+                elif name == "process_start_time_seconds":
+                    start_time = value
                 elif name == "sim_dependency_requests_total" and labels.get("outcome") != "ok":
                     dep = labels.get("dependency", "unknown")
                     outcome = labels.get("outcome", "unknown")
@@ -142,5 +151,6 @@ class TelemetryTool:
             avg_latency_s=avg_latency,
             latency_sum_s=latency_sum,
             latency_count=latency_count,
+            start_time_s=start_time,
             dependency_failures={d: o for d, o in dep_failures.items() if o},
         )

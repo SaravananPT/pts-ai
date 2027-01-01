@@ -82,6 +82,7 @@ class ResolutionPipeline:
         # Services whose state is also checked after remediation, so a partial
         # fix (or a restart of the wrong service) is not reported as recovery.
         self._watch_services = list(watch_services or [])
+        self._used_decisions: set[str] = set()  # one approval authorizes one restart
 
     async def resolve(self, incident: Incident) -> ResolutionReport:
         report = await self._resolve_inner(incident)
@@ -145,6 +146,8 @@ class ResolutionPipeline:
 
         decision = await self._approval.decide(action, incident.incident_id)
         bound, why = self._binding_ok(decision, action, incident.incident_id)
+        if bound and decision.decision_id in self._used_decisions:
+            bound, why = False, "approval already used"
         report.approved = decision.approved and bound
         detail = f"{report.approved} by {decision.approver}"
         if decision.approved and not bound:
@@ -152,6 +155,7 @@ class ResolutionPipeline:
         audit.append(AuditEvent(step="approve", detail=detail))
         if not report.approved:
             return report
+        self._used_decisions.add(decision.decision_id)
 
         # Snapshot the target's counters BEFORE remediation so recovery is judged
         # on genuinely fresh post-remediation traffic, not cumulative history (P11-3).
@@ -159,6 +163,12 @@ class ResolutionPipeline:
         watch = await self._verifier.capture_baselines(
             [s for s in self._watch_services if s != action.target]
         )
+
+        # Taking the baselines takes time: the approval must still be valid NOW.
+        bound, why = self._binding_ok(decision, action, incident.incident_id)
+        if not bound:
+            audit.append(AuditEvent(step="execute", detail=f"aborted: {why}"))
+            return report
 
         try:
             result = self._executor.execute(action)

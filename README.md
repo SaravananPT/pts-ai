@@ -127,6 +127,19 @@ Phase 15 status, live dev-batch results and limitations:
 [`docs/PHASE15_STATUS.md`](docs/PHASE15_STATUS.md). Interview walkthroughs:
 [`docs/interview/`](docs/interview/README.md).
 
+### A different model for each job
+
+Set these in `.env`; no code changes are needed. Unset means "use the main model".
+
+| Setting | Used by |
+|---|---|
+| `OPSPILOT_LLM__MODEL` | The one-call step, and the default for everything else |
+| `OPSPILOT_LLM__MODEL_FAST` | Telemetry and dependency agents (simple summaries) |
+| `OPSPILOT_LLM__MODEL_STRONG` | Root-cause agent and critic (harder reasoning) |
+
+**Every benchmark result above used one model for all agents.** Whether mixing
+models is better or cheaper has not been measured.
+
 ## Earlier benchmarks (superseded)
 
 The first live run used only 3 scenarios and predates an answer-leakage fix, so
