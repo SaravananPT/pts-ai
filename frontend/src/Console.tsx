@@ -563,7 +563,11 @@ export default function Console() {
     telemetry_transport: transport,
   });
 
+  // Replay without a case would be sent as a LIVE request: never allow it.
+  const missingCase = mode === "replay" && !fixtureArg;
+
   const run = async () => {
+    if (missingCase) return;
     setBusy(true); setErr(null);
     try {
       const r = await api.diagnose(body());
@@ -572,14 +576,14 @@ export default function Console() {
     setBusy(false); setRefresh((x) => x + 1);
   };
   const propose = async () => {
+    if (missingCase) return;
     setBusy(true); setErr(null); setProposalMsg(null);
     try {
       const r = await api.propose(body(), uuid());
       if (r.data.proposal) { setSelected(r.data.proposal.proposal_id); setProposalMsg(`proposal ${r.data.proposal.state}`); }
       else setProposalMsg(`no action proposed: ${r.data.reason ?? "—"}`);
-      // Show the diagnosis the proposal was based on (newest history record).
-      const h = await api.history();
-      if (h.data[0]) await openHistory(h.data[0].record_id);
+      // Show exactly the diagnosis this proposal was based on.
+      if (r.data.record_id) await openHistory(r.data.record_id);
     } catch (e) { setErr(describeError(e)); }
     setBusy(false); setRefresh((x) => x + 1);
   };
@@ -649,8 +653,8 @@ export default function Console() {
           className="w-full mt-3 px-2 py-1.5 rounded-md border text-[13px]" style={{ background: C.surface2, borderColor: C.border, color: C.ink }}
           aria-label="incident description" />
         <div className="flex gap-2 mt-2 flex-wrap">
-          <Btn onClick={() => void run()} disabled={busy}>{busy ? "running…" : "diagnose"}</Btn>
-          <Btn tone="warn" onClick={() => void propose()} disabled={busy}>diagnose + propose remediation</Btn>
+          <Btn onClick={() => void run()} disabled={busy || missingCase}>{busy ? "running…" : "diagnose"}</Btn>
+          <Btn tone="warn" onClick={() => void propose()} disabled={busy || missingCase}>diagnose + propose remediation</Btn>
         </div>
         {proposalMsg && <p className="mono text-[12px] mt-2" style={{ color: C.muted }}>{proposalMsg}</p>}
         <Err msg={err} />

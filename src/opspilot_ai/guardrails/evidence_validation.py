@@ -15,16 +15,17 @@ telemetry can support it. Two functions:
 Design rules (why this does not just suppress uncertain diagnoses):
 
 * A claim is rejected only when its service shows **nothing abnormal in any
-  channel** (metrics, reachability, caller-observed failures, known log
-  signature), or when the system as a whole shows no customer-facing impact.
+  trusted channel** (metrics, reachability, caller-observed failures; a log
+  signature counts only when the service's own metrics are missing), or when the
+  system as a whole shows no customer-facing impact.
   Every failure mechanism in the catalogs, including the unseen ones, produces an
   anomaly at the root or at its callers, so a genuinely novel failure with no
   matching signature still passes: novelty is not penalized, absence of evidence
   is.
-* A log signature alone, on a system with no metric impact anywhere, never
-  supports an incident. Logs are untrusted (prompt-injection and benign noise
-  can contain alarming words); metrics and caller-observed failures are what make
-  an incident customer-facing.
+* A log signature alone never supports an incident at a service whose own metrics
+  are normal, even while another service is failing. Logs are untrusted
+  (prompt-injection and benign noise can contain alarming words); metrics and
+  caller-observed failures are what make an incident customer-facing.
 * Fault-type problems (uncorroborated or contradicted) never delete a supported
   service hypothesis; they cap its confidence so the remediation planner (which
   separately requires corroboration) will not act.
@@ -69,11 +70,21 @@ class ServiceAssessment:
 
     @property
     def abnormal(self) -> bool:
-        """Any channel shows something wrong at this service."""
+        """Any channel shows something wrong at this service (worth investigating)."""
         return (
             self.status in ("anomalous", "unreachable")
             or bool(self.implicated_by)
             or self.log_signature is not None
+        )
+
+    @property
+    def can_be_blamed(self) -> bool:
+        """Stricter than ``abnormal``: logs are untrusted, so a log signature counts
+        only when the service has no metrics that contradict it."""
+        return (
+            self.status in ("anomalous", "unreachable")
+            or bool(self.implicated_by)
+            or (self.status == "no_telemetry" and self.log_signature is not None)
         )
 
 
@@ -293,9 +304,9 @@ def validate_claim(
             f"no customer-facing impact in metrics or caller failures "
             f"(system_state={assessment.system_state})"
         )
-    elif not a.abnormal:
+    elif not a.can_be_blamed:
         v.passed = False
-        v.reasons.append(f"{service} shows nothing abnormal in metrics, callers or logs")
+        v.reasons.append(f"{service} shows nothing abnormal in metrics or caller reports")
 
     if a.explained_by_downstream is not None:
         v.reasons.append(

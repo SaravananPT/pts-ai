@@ -2,8 +2,8 @@
 
 > Read this first at the start of every session.
 
-**Current phase:** Phase 15 — A–J done (see docs/PHASE15_STATUS.md); live dev batch done (router_e, v4e); further live batches (v5e, router_e5, held-out, repeats) await approval (2026-12-14)
-**Last updated:** 2026-12-14
+**Current phase:** hardening after the public launch (2 January 2027)
+**Last updated:** 2027-01-02
 
 > Interview-prep: running errors-and-fixes log kept at
 > `~/Desktop/OpsPilot-AI-Errors-and-Fixes.md`.
@@ -19,6 +19,21 @@ provider for later. See ADR-0001 and ADR-0002.
 > is confirmed working. Model id is env-configurable.
 
 ## Completed
+
+### January 2027 — independent review, hardening, second held-out suite (2027-01-02)
+- **Review:** an independent model (Codex) reviewed the code read-only. Each server-side finding was reproduced with a
+  failing test before the fix (`tests/test_remediation_hardening.py`, `tests/test_evidence_gate.py`).
+- **Approval:** execution needs two different configured keys; one approval allows one restart; expiry is checked again
+  just before the restart; a state change and its audit record commit together.
+- **Execution:** a worker that stalls past its lease can no longer restart; telemetry errors no longer leave a proposal
+  stuck in `executing`; a failed recovery check is recorded as `unverified`.
+- **Recovery check:** restarts are detected from the process start time; every watched service is judged on every pass;
+  a failed health check always counts.
+- **Gate:** a log line alone cannot blame a service whose metrics are normal. No recorded answer changes.
+- **Console:** replay mode without a selected case can no longer send a live request; a proposal shows its own diagnosis.
+- **Data:** 150 new held-out cases, committed before any run. V1+ 123/150, V1 109/150.
+- **Note:** the code changed after the 54-case live run, so its freeze manifest no longer matches and the runner refuses
+  to add to that run. Its published results stay as recorded.
 
 ### Phase 15-J — live dev batch, cancellation/tracing, API protection + container, crash-safe remediation, operator console, interview walkthroughs (2026-12-14)
 - **Live dev batch** (approved ≤300 attempts; 271 used, 8 failed): router_e 48/54 = 88.9% [77.8, 94.8] at 1.09 calls/case;

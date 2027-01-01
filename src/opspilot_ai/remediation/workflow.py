@@ -18,7 +18,8 @@ Guarantees, each covered by a test:
   state='approved'``. Under concurrent execute requests exactly one wins; the
   others see a conflict. Durable, so a restart cannot re-run it.
 * **Separation of duties:** the approver identity must differ from the proposer's.
-* **Expiry:** proposals and approvals expire. Acting on an expired one fails.
+* **Expiry:** proposals and approvals expire. Acting on an expired one fails, and
+  the approval is checked again in the same statement that records the dispatch.
 * **Binding:** execution runs only the stored action (its ``action_id``), never
   parameters supplied at execute time.
 * **Pre-execution check:** the target is re-checked just before execution. If
@@ -26,7 +27,8 @@ Guarantees, each covered by a test:
   instead of restarting a healthy service.
 * **Post-execution verification:** system-level (``VerificationResult.outcome``);
   partial recovery is recorded as such.
-* **Audit:** every transition is appended to an audit table.
+* **Audit:** every transition and its audit record commit in ONE transaction, so
+  neither can exist without the other.
 * **Crash recovery (at-most-once, NOT exactly-once):** ``dispatched_at`` is
   committed immediately BEFORE the executor is called. A row left in
   ``executing`` past ``EXECUTION_LEASE`` is recovered by ``recover_interrupted``:
@@ -191,6 +193,19 @@ class RemediationWorkflow:
         finally:
             db.close()
 
+    @contextmanager
+    def _tx(self) -> Iterator[sqlite3.Connection]:
+        """One write transaction: a state change and its audit record commit together
+        or not at all."""
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                yield db
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+            db.execute("COMMIT")
+
     # --- audit ---------------------------------------------------------------
     def _audit(self, db: sqlite3.Connection, pid: str, actor: str, event: str, detail: str) -> None:
         db.execute(
@@ -261,7 +276,7 @@ class RemediationWorkflow:
         )
         if not expired:
             return p
-        with self._db() as db:
+        with self._tx() as db:
             cur = db.execute(
                 "UPDATE proposals SET state='expired' WHERE proposal_id=? AND state=?",
                 (p.proposal_id, p.state),
@@ -282,6 +297,7 @@ class RemediationWorkflow:
         idempotency_key: str | None,
     ) -> tuple[Proposal, bool]:
         """Returns (proposal, created). An existing key returns the original proposal."""
+        idempotency_key = idempotency_key or None  # an empty key is no key
         if idempotency_key:
             with self._db() as db:
                 row = db.execute(
@@ -295,7 +311,7 @@ class RemediationWorkflow:
         pid = uuid.uuid4().hex
         now = self._clock()
         try:
-            with self._db() as db:
+            with self._tx() as db:
                 db.execute(
                     "INSERT INTO proposals (proposal_id, idempotency_key, incident_id, "
                     "action_json, action_id, diagnosis_json, state, proposed_by, created_at, "
@@ -337,11 +353,11 @@ class RemediationWorkflow:
             raise WorkflowError("separation of duties: proposer cannot approve", status=403)
         new_state = "approved" if approve else "rejected"
         approval_expiry = (self._clock() + APPROVAL_TTL).isoformat() if approve else None
-        with self._db() as db:
+        with self._tx() as db:
             cur = db.execute(
                 "UPDATE proposals SET state=?, approved_by=?, approval_expires_at=? "
-                "WHERE proposal_id=? AND state='proposed'",
-                (new_state, approver, approval_expiry, proposal_id),
+                "WHERE proposal_id=? AND state='proposed' AND expires_at > ?",
+                (new_state, approver, approval_expiry, proposal_id, self._clock().isoformat()),
             )
             if cur.rowcount != 1:
                 raise WorkflowError("proposal changed concurrently; re-read and retry")
@@ -358,42 +374,51 @@ class RemediationWorkflow:
             return p
         if p.state != "approved":
             raise WorkflowError(f"cannot execute a proposal in state '{p.state}'")
-        with self._db() as db:
+        with self._tx() as db:
             # The single-execution guarantee: exactly one caller moves it out of
             # 'approved'. Every other concurrent caller gets rowcount 0.
+            now = self._clock().isoformat()
             cur = db.execute(
                 "UPDATE proposals SET state='executing', executing_since=? "
-                "WHERE proposal_id=? AND state='approved'",
-                (self._clock().isoformat(), proposal_id),
+                "WHERE proposal_id=? AND state='approved' AND approval_expires_at > ?",
+                (now, proposal_id, now),
             )
             if cur.rowcount != 1:
-                raise WorkflowError("already executing or executed (duplicate request)")
+                raise WorkflowError("already executing, executed or expired; re-read and retry")
             self._audit(db, proposal_id, actor, "executing", p.action.action_id)
 
         action = p.action  # the STORED, approved action, never caller input
-        if self._pre_check is not None:
-            still_needed, why = await self._pre_check(action)
-            if not still_needed:
-                return self._finish(proposal_id, actor, "failed", {"aborted": why})
         try:
+            if self._pre_check is not None:
+                still_needed, why = await self._pre_check(action)
+                if not still_needed:
+                    return self._finish(proposal_id, actor, "failed", {"aborted": why})
             baseline = await self._verifier.capture_baseline(action.target)
             watch = await self._verifier.capture_baselines(
                 [s for s in self._watch if s != action.target]
             )
-            # Durable intent marker, committed BEFORE the side effect, so crash
-            # recovery can tell "never ran" from "may have run".
-            with self._db() as db:
-                db.execute(
-                    "UPDATE proposals SET dispatched_at=? WHERE proposal_id=?",
-                    (self._clock().isoformat(), proposal_id),
+            if not self._dispatch(proposal_id, actor, action):
+                return self._finish(
+                    proposal_id,
+                    actor,
+                    "failed",
+                    {"aborted": "approval expired before dispatch; the action never ran"},
                 )
-                self._audit(db, proposal_id, actor, "dispatched", action.action_id)
             output = self._executor.execute(action)
+        except WorkflowError:
+            raise
         except Exception as exc:  # recorded and surfaced, never silently retried
             return self._finish(proposal_id, actor, "failed", {"error": type(exc).__name__})
-        verification = await self._verifier.verify(
-            action.target, baseline=baseline, watch=watch or None
-        )
+        try:
+            verification = await self._verifier.verify(
+                action.target, baseline=baseline, watch=watch or None
+            )
+        except Exception as exc:  # the restart DID run: say so, and claim no recovery
+            verification = VerificationResult(
+                recovered=False,
+                outcome="unverified",
+                detail=f"recovery check failed: {type(exc).__name__}. Check the service manually.",
+            )
         state = "executed"
         return self._finish(
             proposal_id,
@@ -402,13 +427,34 @@ class RemediationWorkflow:
             {"output": output, "verification": verification.model_dump()},
         )
 
+    def _dispatch(self, pid: str, actor: str, action: RemediationAction) -> bool:
+        """Durable intent marker, committed BEFORE the side effect, so crash recovery
+        can tell "never ran" from "may have run".
+
+        Returns False if the approval has expired. Raises if this worker no longer
+        owns the execution (it stalled past the lease and recovery closed it)."""
+        now = self._clock().isoformat()
+        with self._tx() as db:
+            cur = db.execute(
+                "UPDATE proposals SET dispatched_at=? WHERE proposal_id=? "
+                "AND state='executing' AND dispatched_at IS NULL AND approval_expires_at > ?",
+                (now, pid, now),
+            )
+            if cur.rowcount == 1:
+                self._audit(db, pid, actor, "dispatched", action.action_id)
+                return True
+            row = db.execute("SELECT state FROM proposals WHERE proposal_id=?", (pid,)).fetchone()
+        if row["state"] != "executing":
+            raise WorkflowError(f"execution was closed as '{row['state']}'; the action did not run")
+        return False
+
     def recover_interrupted(self, *, actor: str = "system:recovery") -> dict[str, list[str]]:
         """Resolve executions interrupted by a crash (rows in ``executing`` past
         the lease). Safe to run concurrently and repeatedly: each transition is
         a compare-and-set on ``state='executing'``. Run it at startup."""
         cutoff = (self._clock() - EXECUTION_LEASE).isoformat()
         out: dict[str, list[str]] = {"failed": [], "outcome_unknown": []}
-        with self._db() as db:
+        with self._tx() as db:  # holds the write lock, so no worker can dispatch meanwhile
             rows = db.execute(
                 "SELECT proposal_id, dispatched_at FROM proposals "
                 "WHERE state='executing' AND (executing_since IS NULL OR executing_since < ?)",
@@ -436,13 +482,16 @@ class RemediationWorkflow:
         return out
 
     def _finish(self, pid: str, actor: str, state: str, result: dict[str, Any]) -> Proposal:
-        with self._db() as db:
-            db.execute(
+        with self._tx() as db:
+            cur = db.execute(
                 "UPDATE proposals SET state=?, result_json=? WHERE proposal_id=? "
                 "AND state='executing'",
                 (state, json.dumps(result, default=str), pid),
             )
-            self._audit(db, pid, actor, state, json.dumps(result, default=str)[:500])
+            # Recovery may have closed the row meanwhile: keep the late result on the
+            # audit trail without claiming a transition that did not happen.
+            event = state if cur.rowcount == 1 else "late_result"
+            self._audit(db, pid, actor, event, json.dumps(result, default=str)[:500])
         return self.get(pid)
 
 

@@ -188,14 +188,14 @@ def create_app(
                 "see server logs by request id)",
             ) from exc
 
-    def _record(d: Diagnosis, req: DiagnoseRequest) -> None:
+    def _record(d: Diagnosis, req: DiagnoseRequest) -> str:
         import structlog
 
         rid = structlog.contextvars.get_contextvars().get("request_id")
         mode = f"replay:{req.fixture_case}" if req.fixture_case else "live"
         if req.telemetry_transport == "mcp":
             mode += "+mcp"
-        history.record(d, request_id=str(rid) if rid else None, mode=mode)
+        record_id = history.record(d, request_id=str(rid) if rid else None, mode=mode)
         top = d.top_hypothesis
         # Local, cloud-independent trace record of every diagnosis (request_id is
         # bound by the middleware); Langfuse, when enabled, adds per-LLM-call traces.
@@ -215,6 +215,7 @@ def create_app(
             a2a_calls=d.a2a_calls,
             a2a_failures=d.a2a_failures,
         )
+        return record_id
 
     topology = default_topology()
     authorizer = ActionAuthorizer({"restart_service"}, topology.names())
@@ -469,13 +470,17 @@ def create_app(
             ),
         )
         metrics.observe_diagnosis(diagnosis)
-        _record(diagnosis, req)
+        record_id = _record(diagnosis, req)
         plan = plan_remediation(diagnosis)
         if plan.action is None:
-            return {"proposal": None, "reason": plan.reason}
+            return {"proposal": None, "reason": plan.reason, "record_id": record_id}
         authz = authorizer.authorize(plan.action)
         if not authz.allowed:
-            return {"proposal": None, "reason": f"not authorized: {authz.reason}"}
+            return {
+                "proposal": None,
+                "reason": f"not authorized: {authz.reason}",
+                "record_id": record_id,
+            }
         try:
             proposal, created = wf.propose(
                 incident_id=req.incident_id,
@@ -493,7 +498,7 @@ def create_app(
         response.status_code = 201 if created else 200
         if created:
             metrics.remediation.labels("proposed").inc()
-        return {"proposal": proposal.public(), "created": created}
+        return {"proposal": proposal.public(), "created": created, "record_id": record_id}
 
     @app.get("/remediation/proposals/{proposal_id}")
     async def get_proposal(
@@ -527,9 +532,22 @@ def create_app(
                 detail="remediation execution over HTTP is disabled "
                 "(OPSPILOT_REMEDIATION_EXECUTION_ENABLED)",
             )
+        # Separation of duties needs two distinct credentials. Without an operator
+        # key, anyone (the approver included) could have proposed anonymously.
+        if operator_key is None or approver_key is None or _same(operator_key, approver_key):
+            raise HTTPException(
+                status_code=403,
+                detail="execution needs two different keys: OPSPILOT_API_KEY (operator) and "
+                "OPSPILOT_APPROVER_API_KEY (approver)",
+            )
         wf = get_workflow()
         try:
-            if wf.get(proposal_id).diagnosis.get("replay_case"):
+            stored = wf.get(proposal_id)
+            if stored.proposed_by != ROLE_OPERATOR:
+                raise HTTPException(
+                    status_code=403, detail="proposal was not made by an authenticated operator"
+                )
+            if stored.diagnosis.get("replay_case"):
                 raise HTTPException(
                     status_code=409,
                     detail="replay-mode proposal: diagnosed from recorded telemetry, so there "

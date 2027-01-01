@@ -8,6 +8,7 @@ a verifier confirms *recovery*. Every step is recorded for audit.
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 
@@ -72,12 +73,14 @@ class ApprovalDecision(BaseModel):
     The decision is *bound* (P0-4): it names the exact ``action_id`` and
     ``incident_id`` it authorizes and carries an ``expires_at`` deadline. The
     pipeline executes only if those match the action/incident in hand and the
-    decision has not expired — defeating replay and stale/cross-action approvals.
+    decision has not expired, and accepts each ``decision_id`` once — defeating
+    replay and stale/cross-action approvals.
     """
 
     approved: bool
     approver: str = "operator"
     note: str = ""
+    decision_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     # Binding: which action, which incident, until when. Empty/None means
     # "unbound" and the pipeline will refuse to execute on it.
     action_id: str = ""

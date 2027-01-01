@@ -78,89 +78,60 @@ class RecoveryVerifier:
         # and cleared ONLY by positive evidence: fresh, clean traffic. Silence
         # never clears it. (Found in the live browser demo: a recovered system
         # reported "partial" because restart-time errors were counted forever.)
-        windows: dict[str, ServiceMetrics] | None = None
-        partial: VerificationResult | None = None
+        base = {s: m for s, m in (watch or {}).items() if s != service}
+        flagged: set[str] = set()
+        was_flagged = False
         while True:
             result = await self._check(service, baseline)
-            if result.recovered and watch:
-                if partial is None:
-                    checked = await self._system_check(result, service, watch)
-                else:
-                    checked = await self._recheck(result, partial, windows or {})
-                if checked.recovered:
-                    return checked
-                if partial is None or windows is None:
-                    windows = await self.capture_baselines(checked.still_impaired)
-                else:  # slide only the windows that showed fresh, still-bad traffic
-                    for s in checked.still_impaired:
-                        r = await self._check(s, windows[s])
-                        if r.sample_requests >= self._min_requests or not r.reachable:
-                            windows[s] = await self._telemetry.fetch_metrics(s)
-                partial = checked
-                result = checked
+            if result.recovered and base:
+                # EVERY watched service is judged on every pass, so one that breaks
+                # while another is being re-checked still blocks "recovered".
+                await self._judge_dependants(base, flagged)
+                was_flagged = was_flagged or bool(flagged)
+                result = self._with_dependants(result, sorted(flagged), was_flagged)
             remaining = deadline - time.monotonic()
             if result.recovered or remaining <= 0:
                 return result
             await asyncio.sleep(min(self._poll_interval_s, remaining))
 
-    async def _recheck(
-        self,
-        target: VerificationResult,
-        partial: VerificationResult,
-        windows: dict[str, ServiceMetrics],
+    async def _judge_dependants(self, base: dict[str, ServiceMetrics], flagged: set[str]) -> None:
+        """Update ``flagged`` (services still impaired) from one look at each service.
+
+        A service is flagged only on positive evidence: unreachable, a failed health
+        check, or fresh traffic over the thresholds. No fresh traffic is unknown and
+        flags nothing. Once flagged, only fresh, clean traffic clears it. Its window
+        restarts whenever it shows bad evidence, so old errors are not counted forever."""
+        for name in base:
+            r = await self._check(name, base[name])
+            fresh = r.sample_requests >= self._min_requests
+            if not r.reachable or not r.health_ok or (fresh and not r.recovered):
+                flagged.add(name)
+                base[name] = await self._telemetry.fetch_metrics(name)
+            elif fresh:
+                flagged.discard(name)
+
+    @staticmethod
+    def _with_dependants(
+        target: VerificationResult, impaired: list[str], was_flagged: bool
     ) -> VerificationResult:
-        """Re-judge dependants flagged impaired: cleared only by fresh, clean
-        traffic since their window started; otherwise still impaired."""
-        impaired: list[str] = []
-        for other in partial.still_impaired:
-            base = windows.get(other)
-            r = await self._check(other, base)
-            clean = r.reachable and r.sample_requests >= self._min_requests and r.recovered
-            if not clean:
-                impaired.append(other)
-        if not impaired:
+        """The restarted service recovered. Is the SYSTEM recovered? (Phase 15)"""
+        if impaired:
+            return target.model_copy(
+                update={
+                    "recovered": False,
+                    "outcome": "partial",
+                    "still_impaired": impaired,
+                    "detail": f"{target.detail}; PARTIAL: still impaired: {', '.join(impaired)}",
+                }
+            )
+        if was_flagged:
             return target.model_copy(
                 update={
                     "detail": f"{target.detail}; dependants recovered on fresh traffic "
                     "after transient restart-time errors"
                 }
             )
-        return target.model_copy(
-            update={
-                "recovered": False,
-                "outcome": "partial",
-                "still_impaired": impaired,
-                "detail": f"{target.detail}; PARTIAL: still impaired: {', '.join(impaired)}",
-            }
-        )
-
-    async def _system_check(
-        self, target: VerificationResult, service: str, watch: dict[str, ServiceMetrics]
-    ) -> VerificationResult:
-        """The restarted service recovered. Is the SYSTEM recovered? (Phase 15)
-
-        A watched service counts as still impaired only on positive evidence:
-        unreachable, or fresh traffic over the thresholds. A service with no fresh
-        traffic is unknown, and is not counted either way."""
-        impaired: list[str] = []
-        for other, base in watch.items():
-            if other == service:
-                continue
-            r = await self._check(other, base)
-            if not r.reachable or (
-                r.sample_requests >= self._min_requests and r.outcome == "not_recovered"
-            ):
-                impaired.append(other)
-        if not impaired:
-            return target
-        return target.model_copy(
-            update={
-                "recovered": False,
-                "outcome": "partial",
-                "still_impaired": impaired,
-                "detail": f"{target.detail}; PARTIAL: still impaired: {', '.join(impaired)}",
-            }
-        )
+        return target
 
     async def _check(self, service: str, baseline: ServiceMetrics | None) -> VerificationResult:
         m = await self._telemetry.fetch_metrics(service)
@@ -226,8 +197,8 @@ class RecoveryVerifier:
         latency is *unmeasured*, never silently 0.0).
 
         Reset-aware: our safe remediation is a container **restart**, which zeroes
-        the cumulative Prometheus counters. When the current counter is *below* the
-        baseline a reset happened, so the post-restart counters themselves ARE the
+        the cumulative Prometheus counters. When a reset happened (see
+        :meth:`_restarted`), so the post-restart counters themselves ARE the
         fresh window (do not subtract the pre-restart baseline, which would yield a
         negative delta and wrongly read as "no fresh traffic")."""
         latency: float | None
@@ -235,7 +206,7 @@ class RecoveryVerifier:
             latency = m.avg_latency_s if m.total_requests else None
             return m.total_requests, m.error_rate, latency
 
-        counters_reset = m.total_requests < baseline.total_requests
+        counters_reset = self._restarted(m, baseline)
         if counters_reset:
             # A restart zeroed the counters; the post-restart counters ARE fresh, so
             # the current cumulative average is itself the fresh-traffic latency.
@@ -263,6 +234,21 @@ class RecoveryVerifier:
         else:
             latency = None
         return fresh_requests, error_rate, latency
+
+    @staticmethod
+    def _restarted(m: ServiceMetrics, baseline: ServiceMetrics) -> bool:
+        """Did the process restart (zeroing its counters) since the baseline?
+
+        The process start time is proof. Without it, any counter below its baseline
+        is: counters only grow. Totals alone are not enough, because traffic after
+        the restart can exceed the old total and hide the reset."""
+        if m.start_time_s is not None and baseline.start_time_s is not None:
+            return m.start_time_s != baseline.start_time_s
+        return (
+            m.total_requests < baseline.total_requests
+            or m.error_requests < baseline.error_requests
+            or m.latency_count < baseline.latency_count
+        )
 
     async def _health_ok(self, service: str) -> bool:
         """Call the telemetry source's health check if it has one.

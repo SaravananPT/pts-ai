@@ -121,7 +121,7 @@ export const api = {
     call<Topology>(fixture ? `/topology?fixture_case=${encodeURIComponent(fixture)}` : "/topology"),
   diagnose: (b: DiagnoseBody) => call<Diagnosis>("/diagnose", { method: "POST", body: b }),
   propose: (b: DiagnoseBody, idempotencyKey: string) =>
-    call<{ proposal: Proposal | null; created?: boolean; reason?: string }>("/remediation/proposals", {
+    call<{ proposal: Proposal | null; created?: boolean; reason?: string; record_id?: string }>("/remediation/proposals", {
       method: "POST", body: b, headers: { "Idempotency-Key": idempotencyKey },
     }),
   proposals: () => call<Proposal[]>("/remediation/proposals"),
