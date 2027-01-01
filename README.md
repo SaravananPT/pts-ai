@@ -65,16 +65,20 @@ raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run
 
 - **More agents did not win.** The original multi-agent design scored below one
   plain LLM call and below free rules.
-- **Letting agents say "healthy" mattered most.** V4 had to name a service, so all
-  17 healthy cases were scored wrong, although it wrote "none" in 9 of them. V4e
-  can answer "healthy" and gets an evidence summary computed by code. It went from
-  30 to 47 correct (exact McNemar p = 0.0015); both solved 30 of the 37 real
-  incidents. If "none" counts as healthy, V4 scores 39 and the gain is **not
-  significant** (p = 0.10).
+- **V4e beat V4 on healthy systems, not on incidents.** V4 had to name a service,
+  so all 17 healthy cases were scored wrong, although it wrote "none" in 9 of them.
+  V4e got all 17 right. Overall it went from 30 to 47 correct (exact McNemar
+  p = 0.0015); both solved 30 of the 37 real incidents. If "none" counts as
+  healthy, V4 scores 39 and the gain is **not significant** (p = 0.10). V4e changed
+  several things at once (a healthy option, prompts, an evidence summary, a final
+  check), so this run cannot say which one helped.
 - **The final code check rejected no healthy case in this run.** It rejected two V4e
   answers, both on real incidents, for citing evidence that does not exist.
 - **The LLM's added value is not proven.** The evidence router beat free rules by
-  2 cases (p = 0.63), which is not a significant difference.
+  2 cases (p = 0.63), which is not a significant difference. It gained 3 and lost
+  1. In 2 of those 3, two services had failed and the rules had named the other one.
+- **The critic's value is not proven.** In V4e it ran on all 37 incidents, asked for
+  more evidence twice, and neither request found anything new.
 
 **Limits:** synthetic telemetry, 54 cases, one held-out run, one model. Results
 may not carry over to real production incidents.
@@ -155,8 +159,8 @@ notes in [`docs/PRODUCTION_RESULTS.md`](docs/PRODUCTION_RESULTS.md):
 **The honest answer to "when does agentic AI win?"** On this behavioural suite,
 **only V4, and only on genuinely *unseen* mechanisms** (71% vs 47%). Everywhere
 else the deterministic `v1_log_rules` baseline wins on accuracy **and** cost **and**
-latency **and** safety: every LLM path fabricates a root cause on healthy systems
-(25–100% false positives) where deterministic abstains perfectly (0%). A single
+latency **and** safety: every LLM path was scored wrong on some healthy systems
+(25–100%; V3 and V4 had no "healthy" option) where deterministic abstains perfectly (0%). A single
 LLM call adds nothing over deterministic. This is exactly the case for an adaptive
 router that escalates to V4 *only* on likely-novel incidents. The held-out
 benchmark above measured that.

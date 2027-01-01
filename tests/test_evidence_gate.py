@@ -37,7 +37,7 @@ from opspilot_ai.guardrails.evidence_validation import (
     assess_evidence,
     validate_claim,
 )
-from opspilot_ai.schemas.incident import DiagnosisStatus, Incident, Verdict
+from opspilot_ai.schemas.incident import DiagnosisStatus, Evidence, Incident, Verdict
 from opspilot_ai.tools.topology import default_topology
 
 TOPO = default_topology()
@@ -381,3 +381,39 @@ async def test_v4_and_v5_send_byte_identical_prompts(profile: str, rca_schema: s
     assert len(inv4.calls) == d4.llm_calls == d5.llm_calls
     assert [h.model_dump() for h in d4.hypotheses] == [h.model_dump() for h in d5.hypotheses]
     assert d4.status == d5.status and d4.verdict == d5.verdict
+
+
+def _metrics(service: str, errors: int, requests: int = 100) -> Evidence:
+    return Evidence(
+        source=f"metrics:{service}",
+        observation="metrics",
+        data={
+            "service": service,
+            "total_requests": requests,
+            "error_requests": errors,
+            "avg_latency_s": 0.05,
+        },
+    )
+
+
+def _oom_log(service: str) -> Evidence:
+    return Evidence(
+        source=f"logs:{service}",
+        observation="logs",
+        data={"logs": ["OOMKilled: container exceeded memory limit"]},
+    )
+
+
+def test_log_line_on_healthy_service_cannot_take_blame_for_another_failure() -> None:
+    services = ["order-service", "payment-service"]
+    log = _oom_log("payment-service")
+    cited = ["logs:payment-service"]
+    failing = _metrics("order-service", 93)
+
+    healthy = assess_evidence([failing, _metrics("payment-service", 0), log], services)
+    assert healthy.services["payment-service"].log_signature == "memory"
+    assert not validate_claim("payment-service", "memory", healthy, cited=cited).passed
+
+    # Without metrics to contradict it, the log may still support the claim.
+    silent = assess_evidence([failing, _metrics("payment-service", 0, requests=0), log], services)
+    assert validate_claim("payment-service", "memory", silent, cited=cited).passed
