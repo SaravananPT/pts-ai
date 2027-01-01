@@ -79,21 +79,31 @@ def render_data_ts(report: BenchmarkReport) -> str:
 
 # Held-out display names, keyed by the ids used in the live campaign report.
 _HELDOUT_DISPLAY: dict[str, tuple[str, str]] = {
-    "v1": ("V1 · Deterministic", "no LLM · graph-walk RCA"),
-    "v1_log_rules": ("V1+ · Log rules", "no LLM · metrics + log signatures"),
-    "llm_single": ("LLM · single call", "one structured call · no tools/loop"),
-    "v2_single_agent": ("V2 · Single agent", "LangChain · tool loop"),
-    "v3_sequential": ("V3 · Sequential", "fixed specialist pipeline"),
-    "v4_langgraph": ("V4 · LangGraph", "parallel + critic, no evidence gate"),
-    "v4e_evidence_gated": ("V4e · Evidence-gated", "V4 + deterministic evidence gate"),
-    "v5_a2a": ("V5 · A2A agents", "V4 split across remote agents"),
-    "v5e_evidence_gated": ("V5e · Evidence-gated A2A", "V5 + deterministic evidence gate"),
-    "adaptive_router": ("Original router", "V1 → escalate when unsure"),
-    "adaptive_router_v4": ("Original router (V4)", "V1 → escalate to V4"),
-    "multi_tier_router": ("Original multi-tier router", "V1 → V3 → V4"),
-    "evidence_router": ("Evidence router", "V1+ → gate → one LLM call → V4e"),
-    "evidence_router_a2a": ("Evidence router (A2A)", "V1+ → gate → one LLM call → V5e"),
+    "evidence_router": ("PTS AI, final version", "free rules → one AI call → agent team"),
+    "v1_log_rules": ("Simple rules (V1+)", "no AI"),
+    "v4e_evidence_gated": ("Agent team + evidence check (V4e)", "used inside the final version"),
+    "llm_single": ("One AI call", "no tools, no agents"),
+    "v2_single_agent": ("One agent with tools (V2)", "no evidence check"),
+    "v4_langgraph": ("Agent team (V4)", "no evidence check"),
+    "v1": ("Basic rules (V1)", "no AI, metrics only"),
+    "v3_sequential": ("Agents in a fixed order (V3)", "no evidence check"),
+    "v5_a2a": ("Agent team as separate services (V5)", "V4 over the A2A protocol"),
+    "v5e_evidence_gated": ("V5 + evidence check (V5e)", "V4e over the A2A protocol"),
+    "evidence_router_a2a": ("Final version, using V5e", "agents run as separate services"),
+    "adaptive_router": ("Old router, using V2", "V1 first, then V2"),
+    "adaptive_router_v4": ("Old router, using V4", "V1 first, then V4"),
+    "multi_tier_router": ("Old router, 3 levels", "V1, then V3, then V4"),
 }
+
+# Shown by default on the page; the other rows are variants of these.
+_HELDOUT_MAIN = (
+    "evidence_router",
+    "v1_log_rules",
+    "v4e_evidence_gated",
+    "llm_single",
+    "v2_single_agent",
+    "v4_langgraph",
+)
 
 
 def heldout_rows(live: dict[str, Any], offline: dict[str, Any]) -> list[dict[str, object]]:
@@ -123,6 +133,7 @@ def heldout_rows(live: dict[str, Any], offline: dict[str, Any]) -> list[dict[str
                 "llmCalls": round(s.get("mean_llm_calls", 0.0), 2),
                 "costPerCase": round(s.get("total_cost_usd", 0.0) / n, 5),
                 "router": arch == "evidence_router",
+                "main": arch in _HELDOUT_MAIN,
             }
         )
     return sorted(rows, key=lambda r: (-int(str(r["correct"])), float(str(r["llmCalls"]))))

@@ -32,6 +32,7 @@ export interface HeldoutRow {
   llmCalls: number;
   costPerCase: number;
   router: boolean;
+  main: boolean;
 }
 
 export { heldoutRows };
@@ -89,7 +90,7 @@ export const archCards: ArchCard[] = [
   { tag: "V3", title: "Sequential", body: "A fixed assembly line of specialist steps, each with one narrow job.", control: "the pipeline (fixed)" },
   { tag: "V4", title: "LangGraph", body: "Parallel specialist agents + a critic that can send the team back to re-investigate.", control: "a stateful graph" },
   { tag: "V5", title: "A2A agents", body: "V4's specialists run as separate services and talk over the Agent2Agent protocol.", control: "a distributed graph" },
-  { tag: "Router ★", title: "Evidence router", body: "Starts with V1+. Calls an LLM only when the evidence does not settle the case, and the full agent team only as a last step.", control: "evidence-based routing", hero: true },
+  { tag: "Router ★", title: "Final version", body: "Starts with V1+. Calls an LLM only when the evidence does not settle the case, and the full agent team only as a last step.", control: "evidence-based routing", hero: true },
 ];
 
 export interface Step {
@@ -130,9 +131,9 @@ export interface Finding {
 
 export const findings: Finding[] = [
   { title: "More agents did not win", body: "The original multi-agent V4 got 30 of 54 right. One plain LLM call got 44. Free rules (V1+) got 49.", tone: "warn" },
-  { title: "Ungated agents raise false alarms", body: "V2 to V5 and the original routers blamed a service in all 17 healthy cases. With the evidence gate, V4e, V5e and both evidence routers did so in none.", tone: "warn" },
-  { title: "The evidence gate is what helped", body: "Adding it took V4 from 30 to 47 correct on the same 54 cases (exact McNemar p = 0.0015). All of that gain is false alarms removed: both versions solved 30 of the 37 real incidents.", tone: "good" },
-  { title: "The honest limit", body: "The evidence router beat free rules by only 2 cases (51 vs 49, p = 0.63). That is not a significant difference. The cases are synthetic, and held-out was run once.", tone: "warn" },
+  { title: "Ungated agents raise false alarms", body: "V2 to V5 and the original routers blamed a service in all 17 healthy cases. With the evidence gate, the versions that use it raised none.", tone: "warn" },
+  { title: "The evidence gate is what helped", body: "Adding it took the V4 agent team from 30 to 47 correct on the same 54 cases (exact McNemar p = 0.0015). All of that gain is false alarms removed: both versions solved 30 of the 37 real incidents.", tone: "good" },
+  { title: "The honest limit", body: "The final version beat free rules by only 2 cases (51 vs 49, p = 0.63). That is not a significant difference. The cases are synthetic, and held-out was run once.", tone: "warn" },
 ];
 
 export const topology = ["api-gateway", "order-service", "payment-service"];
