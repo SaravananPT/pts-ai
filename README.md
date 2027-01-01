@@ -39,7 +39,10 @@ overhead is measured, not assumed.
 > campaign finished on 2026-12-22. See [`docs/EVALUATION_INDEX.md`](docs/EVALUATION_INDEX.md)
 > for a component-by-component map.
 
-![Held-out benchmark on the dashboard](docs/images/dashboard.png)
+**[▶ Try an incident in your browser](https://saravananpt.github.io/pts-ai/)** (recorded
+benchmark answers, no setup)
+
+![Incident demo](docs/images/demo.png)
 
 ## Results: held-out benchmark
 
@@ -54,6 +57,8 @@ call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
 | Single LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
 | V2 single agent | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
 | V4 original multi-agent | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
+
+![Held-out benchmark](docs/images/dashboard.png)
 
 All 14 designs are on the [dashboard](https://saravananpt.github.io/pts-ai/);
 raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run1/).
@@ -88,9 +93,8 @@ npm run dev       # dev server
 npm run build     # static bundle -> frontend/dist/
 ```
 
-Theme-aware (light/dark). The public site shows results only; the operator
-console needs the local API. A no-build, single-file version
-is kept at `frontend/public/static.html`.
+Theme-aware (light/dark). The public site replays recorded incidents; the
+operator console needs the local API.
 
 ## Operator console (Phase 15, local)
 

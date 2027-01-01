@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from opspilot_ai.evaluation import demo_data
 from opspilot_ai.evaluation.frontend import render_data_ts, render_heldout_ts
 from opspilot_ai.evaluation.report import BenchmarkReport
 
@@ -63,3 +64,13 @@ def test_heldout_matches_committed_reports() -> None:
         "heldout.generated.ts drifted from the held-out reports; run `make frontend-data`"
     )
     assert "./heldout.generated" in _DATA_TS.read_text()
+
+
+def test_demo_replays_recorded_results() -> None:
+    cases = demo_data.build(_ROOT)
+    assert {c["id"] for c in cases} == set(demo_data.CASES)
+    assert any(not c["correct"] for c in cases)  # the demo must not hide misses
+    generated = _ROOT / "frontend" / "src" / "demo.generated.ts"
+    assert generated.read_text() == demo_data.render(_ROOT), (
+        "demo.generated.ts drifted; run `python -m opspilot_ai.evaluation.demo_data`"
+    )

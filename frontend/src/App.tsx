@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Console from "./Console";
+import Demo from "./Demo";
 import {
   benchmarkSets,
   heldoutRows,
@@ -322,13 +323,13 @@ export default function App() {
             ))}
           </nav>
           )}
-          <span className="mono text-[12px] flex items-center gap-2" style={{ color: C.muted }}>
-            <span
-              className="pulse w-2 h-2 rounded-full"
-              style={{ background: C.good, animation: "pulse 2.4s infinite" }}
-            />
-            live-benchmarked
-          </span>
+          <a
+            href="https://github.com/SaravananPT/pts-ai"
+            className="mono text-[12px] px-3 py-1.5"
+            style={{ color: C.accent }}
+          >
+            GitHub
+          </a>
           <button
             onClick={toggle}
             className="mono text-[12px] px-3 py-1.5 rounded-full border cursor-pointer"
@@ -358,57 +359,146 @@ export default function App() {
             <span style={{ color: C.accent }}>Fix it safely, with approval.</span>
           </h1>
           <p className="text-[15px] mt-3.5 max-w-[64ch]" style={{ color: C.muted }}>
-            OpsPilot investigates microservice incidents from metrics and logs, names the root cause
-            with its evidence, and proposes a service restart. A person approves it, and the system
-            checks that the service recovered. I tested 14 designs to choose how it should think:
-            more agents did not give better answers, but checking their evidence did.
+            When a service fails, OpsPilot reads the metrics and logs across connected services, names
+            the root cause with its evidence, and proposes a service restart. A person approves it,
+            and the system checks that the service recovered.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
-            {[
-              { k: "51 / 54", l: "correct with the evidence router · original multi-agent V4: 30", accent: true },
-              { k: "0 / 17", l: "false alarms on healthy systems · original V4: 17" },
-              { k: "1.06", l: "LLM calls per case · original V4: 4.19" },
-            ].map((t) => (
+          <a
+            href="#try"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("try")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="inline-block mt-5 text-[14px] font-semibold px-4 py-2 rounded-[8px]"
+            style={{ background: C.accent, color: "var(--surface)" }}
+          >
+            Try an incident
+          </a>
+        </section>
+
+        <Section
+          id="try"
+          title="Try an incident"
+          note="Pick an incident and watch the investigation. These are recorded answers from the held-out benchmark, hand-picked to show different paths. Nothing runs live on this page."
+        >
+          <Demo />
+        </Section>
+
+        {/* resolution */}
+        <Section
+          id="loop"
+          title="From alert to recovery"
+          note="The LLM only proposes. Authorization is deterministic and outside the model; a human approves; execution is least-privilege; recovery is verified from fresh telemetry."
+        >
+          <div className="flex flex-wrap gap-2">
+            {pipeline.map((s) => (
               <div
-                key={t.l}
-                className="rounded-[10px] border p-[18px]"
+                key={s.n}
+                className="flex-1 min-w-[130px] rounded-[10px] border p-3.5"
                 style={{
                   background: C.surface,
-                  borderColor: t.accent
-                    ? "color-mix(in srgb, var(--accent) 45%, var(--border))"
-                    : C.border,
+                  borderColor:
+                    s.kind === "gate"
+                      ? "color-mix(in srgb, var(--warn) 45%, var(--border))"
+                      : s.kind === "done"
+                        ? "color-mix(in srgb, var(--good) 45%, var(--border))"
+                        : C.border,
                 }}
               >
-                <div
-                  className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
-                  style={{ color: t.accent ? C.accent : C.ink }}
-                >
-                  {t.k}
+                <div className="mono text-[11px]" style={{ color: C.accent }}>
+                  {s.n}
                 </div>
-                <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
-                  {t.l}
+                <div className="font-semibold text-[14px] my-0.5">{s.title}</div>
+                <div className="text-[12px]" style={{ color: C.muted }}>
+                  {s.detail}
                 </div>
               </div>
             ))}
           </div>
-        </section>
+          <figure className="m-0 mt-4">
+            <img
+              src="./approved-fix.png"
+              alt="Operator console: a restart of payment-service, proposed by the operator, approved by a different person, executed, and verified as recovered"
+              width={1080}
+              height={385}
+              loading="lazy"
+              className="w-full h-auto rounded-[10px] border"
+              style={{ borderColor: C.border }}
+            />
+            <figcaption className="text-[12.5px] mt-2" style={{ color: C.muted }}>
+              A real run on my local simulation (14 Dec 2026): payment-service was broken on purpose,
+              the restart was approved, and recovery was confirmed from new traffic.
+            </figcaption>
+          </figure>
+        </Section>
 
-        {/* benchmark — three separate datasets, never merged (incomparable) */}
+        {/* topology */}
         <Section
-          id="bench"
-          title="Held-out benchmark"
-          note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
+          id="topo"
+          title="The environment it investigates"
+          note="A breakable microservice chain with runtime fault injection, emitting real logs, Prometheus metrics, and trace-ids."
         >
-          <HeldoutTable />
-          <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
-            A failed call counts as a wrong answer. Cost is the list price; the runs used the free
-            tier. Overlapping intervals are not proof of a difference: the evidence router (51) and
-            free rules (49) are statistically indistinguishable here.
-          </p>
-          <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>
-          {benchmarkSets.map((set) => (
-            <BenchmarkTable key={set.id} set={set} />
-          ))}
+          <div className="flex items-center gap-2.5 flex-wrap mono text-[13px]">
+            {topology.map((s, i) => (
+              <span key={s} className="flex items-center gap-2.5">
+                <span
+                  className="rounded-[10px] border px-3.5 py-2.5"
+                  style={{ background: C.surface, borderColor: C.border }}
+                >
+                  {s}
+                </span>
+                {i < topology.length - 1 && (
+                  <span style={{ color: C.accent }} className="font-bold">
+                    →
+                  </span>
+                )}
+              </span>
+            ))}
+            <span className="flex-1" />
+            {faults.map((f) => (
+              <span
+                key={f}
+                className="mono text-[11.5px] rounded-full border px-2.5 py-1"
+                style={{ background: C.surface2, borderColor: C.border, color: C.muted }}
+              >
+                {f}
+              </span>
+            ))}
+          </div>
+        </Section>
+
+        {/* scenarios */}
+        <Section
+          id="scenarios"
+          title="Failures you can inject"
+          note="Each scenario breaks a service on purpose. The real cause is known, so every answer can be checked."
+        >
+          <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            {scenarios.map((s) => {
+              const tone =
+                s.difficulty === "hard" ? C.crit : s.difficulty === "moderate" ? C.warn : C.good;
+              return (
+                <div
+                  key={s.id}
+                  className="rounded-[10px] border p-3.5 flex flex-col gap-1.5"
+                  style={{ background: C.surface, borderColor: C.border }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase"
+                      style={{ color: tone, borderColor: tone }}
+                    >
+                      {s.difficulty}
+                    </span>
+                    <span className="mono text-[12.5px]">{s.id}</span>
+                  </div>
+                  <span className="text-[12.5px]" style={{ color: C.muted }}>
+                    expected → <span className="mono">{s.expected}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </Section>
 
         {/* architectures */}
@@ -450,110 +540,54 @@ export default function App() {
           </div>
         </Section>
 
-        {/* resolution */}
+        {/* benchmark — three separate datasets, never merged (incomparable) */}
         <Section
-          id="loop"
-          title="Safe closed-loop resolution"
-          note="The LLM only proposes. Authorization is deterministic and outside the model; a human approves; execution is least-privilege; recovery is verified from fresh telemetry."
+          id="bench"
+          title="Proof: how well does it work?"
+          note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
         >
-          <div className="flex flex-wrap gap-2">
-            {pipeline.map((s) => (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
+            {[
+              { k: "51 / 54", l: "correct with the evidence router · original multi-agent V4: 30", accent: true },
+              { k: "0 / 17", l: "false alarms on healthy systems · original V4: 17" },
+              { k: "1.06", l: "LLM calls per case · original V4: 4.19" },
+            ].map((t) => (
               <div
-                key={s.n}
-                className="flex-1 min-w-[130px] rounded-[10px] border p-3.5"
+                key={t.l}
+                className="rounded-[10px] border p-[18px]"
                 style={{
                   background: C.surface,
-                  borderColor:
-                    s.kind === "gate"
-                      ? "color-mix(in srgb, var(--warn) 45%, var(--border))"
-                      : s.kind === "done"
-                        ? "color-mix(in srgb, var(--good) 45%, var(--border))"
-                        : C.border,
+                  borderColor: t.accent
+                    ? "color-mix(in srgb, var(--accent) 45%, var(--border))"
+                    : C.border,
                 }}
               >
-                <div className="mono text-[11px]" style={{ color: C.accent }}>
-                  {s.n}
+                <div
+                  className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
+                  style={{ color: t.accent ? C.accent : C.ink }}
+                >
+                  {t.k}
                 </div>
-                <div className="font-semibold text-[14px] my-0.5">{s.title}</div>
-                <div className="text-[12px]" style={{ color: C.muted }}>
-                  {s.detail}
+                <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
+                  {t.l}
                 </div>
               </div>
             ))}
           </div>
-        </Section>
-
-        {/* scenarios */}
-        <Section
-          id="scenarios"
-          title="Labeled incident scenarios"
-          note="The ground-truth answer key. Fault injected → known root cause → architectures scored against it."
-        >
-          <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
-            {scenarios.map((s) => {
-              const tone =
-                s.difficulty === "hard" ? C.crit : s.difficulty === "moderate" ? C.warn : C.good;
-              return (
-                <div
-                  key={s.id}
-                  className="rounded-[10px] border p-3.5 flex flex-col gap-1.5"
-                  style={{ background: C.surface, borderColor: C.border }}
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="mono text-[10.5px] px-2 py-[2px] rounded-full border uppercase"
-                      style={{ color: tone, borderColor: tone }}
-                    >
-                      {s.difficulty}
-                    </span>
-                    <span className="mono text-[12.5px]">{s.id}</span>
-                  </div>
-                  <span className="text-[12.5px]" style={{ color: C.muted }}>
-                    expected → <span className="mono">{s.expected}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </Section>
-
-        {/* topology */}
-        <Section
-          id="topo"
-          title="The environment it investigates"
-          note="A breakable microservice chain with runtime fault injection, emitting real logs, Prometheus metrics, and trace-ids."
-        >
-          <div className="flex items-center gap-2.5 flex-wrap mono text-[13px]">
-            {topology.map((s, i) => (
-              <span key={s} className="flex items-center gap-2.5">
-                <span
-                  className="rounded-[10px] border px-3.5 py-2.5"
-                  style={{ background: C.surface, borderColor: C.border }}
-                >
-                  {s}
-                </span>
-                {i < topology.length - 1 && (
-                  <span style={{ color: C.accent }} className="font-bold">
-                    →
-                  </span>
-                )}
-              </span>
-            ))}
-            <span className="flex-1" />
-            {faults.map((f) => (
-              <span
-                key={f}
-                className="mono text-[11.5px] rounded-full border px-2.5 py-1"
-                style={{ background: C.surface2, borderColor: C.border, color: C.muted }}
-              >
-                {f}
-              </span>
-            ))}
-          </div>
+          <HeldoutTable />
+          <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
+            A failed call counts as a wrong answer. Cost is the list price; the runs used the free
+            tier. Overlapping intervals are not proof of a difference: the evidence router (51) and
+            free rules (49) are statistically indistinguishable here.
+          </p>
+          <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>
+          {benchmarkSets.map((set) => (
+            <BenchmarkTable key={set.id} set={set} />
+          ))}
         </Section>
 
         {/* findings */}
-        <Section id="find" title="What the data actually says">
+        <Section id="find" title="What I learned">
           <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
             {findings.map((f) => (
               <div

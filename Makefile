@@ -100,6 +100,7 @@ security-check: ## Security regression gate: auth/JWT/replay/limits/workflow/can
 
 frontend-data: ## Regenerate dashboard benchmark data from benchmarks/report.json
 	uv run python -m opspilot_ai.evaluation.frontend
+	uv run python -m opspilot_ai.evaluation.demo_data
 
 A2A_COMPOSE := docker compose -f a2a-compose.yml
 
