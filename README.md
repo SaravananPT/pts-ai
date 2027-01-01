@@ -49,7 +49,7 @@ benchmark answers, no setup)
 54 synthetic cases (37 incidents, 17 healthy systems), frozen before any live
 call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
 
-| Design | Correct | 95% CI | False alarms (healthy) | LLM calls / case |
+| Design | Correct | 95% CI | Healthy cases missed | LLM calls / case |
 |---|---|---|---|---|
 | **Final version** (evidence router) | **51/54 (94.4%)** | 84.9–98.1 | **0/17** | **1.06** |
 | Simple rules, no AI (V1+) | 49/54 (90.7%) | 80.1–96.0 | 0/17 | 0 |
@@ -65,9 +65,14 @@ raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run
 
 - **More agents did not win.** The original multi-agent design scored below one
   plain LLM call and below free rules.
-- **The evidence gate made the difference.** V4 went from 30 to 47 correct (exact
-  McNemar p = 0.0015). All of that gain is false alarms removed: both versions
-  solved 30 of the 37 real incidents.
+- **Letting agents say "healthy" mattered most.** V4 had to name a service, so all
+  17 healthy cases were scored wrong, although it wrote "none" in 9 of them. V4e
+  can answer "healthy" and gets an evidence summary computed by code. It went from
+  30 to 47 correct (exact McNemar p = 0.0015); both solved 30 of the 37 real
+  incidents. If "none" counts as healthy, V4 scores 39 and the gain is **not
+  significant** (p = 0.10).
+- **The final code check rejected no healthy case in this run.** It rejected two V4e
+  answers, both on real incidents, for citing evidence that does not exist.
 - **The LLM's added value is not proven.** The evidence router beat free rules by
   2 cases (p = 0.63), which is not a significant difference.
 
@@ -75,7 +80,7 @@ raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run
 may not carry over to real production incidents.
 
 **Sample size:** using the observed differences, 54 paired cases give about 91%
-power for V4 vs V4e, but only about 3% for the evidence router vs V1+, which would
+power for V4 vs V4e as scored, but only about 3% for the evidence router vs V1+, which would
 need roughly 460 cases (exact McNemar, 5% level, 80% power). This was calculated
 after the run, so it is a planning guide. With 0 false alarms in 17 healthy cases,
 the true rate could still be as high as about 20%.
