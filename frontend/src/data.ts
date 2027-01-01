@@ -131,8 +131,8 @@ export interface Finding {
 
 export const findings: Finding[] = [
   { title: "More agents did not win", body: "The original multi-agent V4 got 30 of 54 right. One plain LLM call got 44. Free rules (V1+) got 49.", tone: "warn" },
-  { title: "Ungated agents raise false alarms", body: "V2 to V5 and the original routers blamed a service in all 17 healthy cases. With the evidence gate, the versions that use it raised none.", tone: "warn" },
-  { title: "The evidence gate is what helped", body: "Adding it took the V4 agent team from 30 to 47 correct on the same 54 cases (exact McNemar p = 0.0015). All of that gain is false alarms removed: both versions solved 30 of the 37 real incidents.", tone: "good" },
+  { title: "Agents need a way to say healthy", body: "V2 to V5 had to name a service, so all 17 healthy cases were scored wrong. In 9 of V4's 17, it wrote \"none\" as the service. In the other 8 it blamed a real one.", tone: "warn" },
+  { title: "What fixed it", body: "V4e can answer healthy and gets an evidence summary computed by code. It got all 17 healthy cases right, and V4 went from 30 to 47 (p = 0.0015). If \"none\" counts as healthy, V4 scores 39 and the gain is not significant (p = 0.10). The final code check rejected no healthy case in this run.", tone: "good" },
   { title: "The honest limit", body: "The final version beat free rules by only 2 cases (51 vs 49, p = 0.63). That is not a significant difference. The cases are synthetic, and held-out was run once.", tone: "warn" },
 ];
 

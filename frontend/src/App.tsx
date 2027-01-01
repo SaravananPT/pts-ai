@@ -194,7 +194,7 @@ function HeldoutTable() {
       <table className="w-full border-collapse min-w-[720px]">
         <thead>
           <tr>
-            {["Version", "Correct", "95% CI", "False alarms", "AI calls", "Cost / incident"].map((h) => (
+            {["Version", "Correct", "95% CI", "Healthy missed", "AI calls", "Cost / incident"].map((h) => (
               <th
                 key={h}
                 className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
@@ -561,7 +561,7 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
             {[
               { k: "51 / 54", l: "correct with the final version · agent team alone (V4): 30", accent: true },
-              { k: "0 / 17", l: "false alarms on healthy systems · V4: 17" },
+              { k: "0 / 17", l: "healthy systems marked wrong · V4: 17 (9 of them said 'none')" },
               { k: "1.06", l: "AI calls per case · V4: 4.19" },
             ].map((t) => (
               <div
@@ -590,7 +590,9 @@ export default function App() {
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
             A failed call counts as a wrong answer. Cost is the list price; the runs used the free
             tier. Overlapping intervals are not proof of a difference: the final version (51) and
-            free rules (49) are statistically indistinguishable here.
+            free rules (49) are statistically indistinguishable here. V2 to V5 and the old routers had
+            no way to answer &ldquo;healthy&rdquo;. V4 wrote &ldquo;none&rdquo; in 9 of its 17 misses and
+            V5 in 7; counting those as healthy, they score 39 and 38.
           </p>
           <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>
           {benchmarkSets.map((set) => (
