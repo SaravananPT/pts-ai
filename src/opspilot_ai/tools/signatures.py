@@ -98,8 +98,8 @@ def metrics_support(
 ) -> bool:
     """Do this service's *metrics* corroborate the claimed fault?
 
-    cpu/memory are intentionally NOT corroborated by these metrics — there is no
-    CPU/RSS gauge, so only a log signature can justify them (that is the point).
+    Memory is NOT corroborated here: services do not publish their limit, so only a log
+    signature can justify it. CPU is, when the service publishes its CPU time.
     """
     if fault == "crash":
         return not m.reachable
@@ -107,4 +107,26 @@ def metrics_support(
         return m.error_rate >= error_rate_threshold
     if fault == "latency":
         return m.avg_latency_s >= latency_threshold_s
+    if fault == "cpu":
+        return cpu_saturated(m) and m.avg_latency_s >= latency_threshold_s
     return False
+
+
+def starved_caller(caller: ServiceMetrics, dependency: ServiceMetrics) -> bool:
+    """Is the caller too busy to hear its dependency, rather than let down by it?
+
+    A service with no CPU left times out on perfectly good dependencies. Its own numbers
+    explain the failure when the dependency answers, is fast and returns no errors."""
+    return (
+        metrics_support("cpu", caller)
+        and dependency.reachable
+        and not dependency.unreadable
+        and not any(metrics_support(f, dependency) for f in ("error", "latency"))
+        and not dependency.dependency_failures
+    )
+
+
+def cpu_saturated(m: ServiceMetrics) -> bool:
+    """Most of a core or more. Only meaningful together with slow responses: a large
+    multi-core service can use this much while perfectly healthy."""
+    return m.cpu_cores is not None and m.cpu_cores >= 0.8

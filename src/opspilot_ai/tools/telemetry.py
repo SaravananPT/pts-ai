@@ -74,6 +74,10 @@ class ServiceMetrics(BaseModel):
     reachable: bool = True
     # It answered, but not with metrics we can read. Unknown, not healthy and not down.
     unreadable: bool = False
+    # Standard Prometheus process metric, and the cores used during the window. None when
+    # the service does not publish it or there was no window to measure over.
+    cpu_seconds: float | None = None
+    cpu_cores: float | None = None
     total_requests: int = 0
     error_requests: int = 0
     avg_latency_s: float = 0.0
@@ -108,10 +112,10 @@ class ServiceMetrics(BaseModel):
 
 _FAMILIES = frozenset({"http_requests", "http_requests_total", "http_request_duration_seconds"})
 # One window serves a whole diagnosis; a later re-check takes a fresh one.
-_WINDOW_REUSE_S = 5.0
+_WINDOW_REUSE_S = 15.0
 
 
-def _delta(before: ServiceMetrics, after: ServiceMetrics) -> ServiceMetrics:
+def _delta(before: ServiceMetrics, after: ServiceMetrics, elapsed_s: float = 0) -> ServiceMetrics:
     """What happened between two readings of the same service."""
     restarted = (
         after.total_requests < before.total_requests
@@ -138,12 +142,21 @@ def _delta(before: ServiceMetrics, after: ServiceMetrics) -> ServiceMetrics:
     }
     seconds = after.latency_sum_s - before.latency_sum_s
     count = after.latency_count - before.latency_count
+    cores = None
+    if (
+        elapsed_s > 0
+        and before is not after
+        and before.cpu_seconds is not None
+        and after.cpu_seconds is not None
+    ):
+        cores = max(0.0, after.cpu_seconds - before.cpu_seconds) / elapsed_s
     return after.model_copy(
         update={
             "total_requests": total,
             "error_requests": max(0, after.error_requests - before.error_requests),
             "latency_sum_s": seconds,
             "latency_count": count,
+            "cpu_cores": cores,
             "avg_latency_s": seconds / count if count > 0 else 0.0,
             "dependency_failures": failures,
         }
@@ -208,13 +221,18 @@ class TelemetryTool:
         async with self._lock:  # all services share one window, so N services wait once
             if self._recent is None or time.monotonic() - self._recent[0] > _WINDOW_REUSE_S:
                 names = list(self._endpoints)
+                started = time.monotonic()
                 before = await asyncio.gather(*(self._read(n) for n in names))
                 if any(m.reachable for m in before):
                     await asyncio.sleep(self._window)
+                elapsed = time.monotonic() - started
                 after = await asyncio.gather(*(self._read(n) for n in names))
                 self._recent = (
                     time.monotonic(),
-                    {n: _delta(a, b) for n, a, b in zip(names, before, after, strict=True)},
+                    {
+                        n: _delta(a, b, elapsed)
+                        for n, a, b in zip(names, before, after, strict=True)
+                    },
                 )
             return self._recent[1][service]
 
@@ -242,6 +260,7 @@ class TelemetryTool:
         latency_sum = 0.0
         latency_count = 0.0
         start_time: float | None = None
+        cpu_seconds: float | None = None
         dep_failures: dict[str, dict[str, int]] = {}
 
         seen = False
@@ -261,6 +280,8 @@ class TelemetryTool:
                     latency_sum += value
                 elif name == "http_request_duration_seconds_count" and business:
                     latency_count += value
+                elif name == "process_cpu_seconds_total":
+                    cpu_seconds = value
                 elif name == "process_start_time_seconds":
                     start_time = value
                 elif name == "dependency_requests_total" and labels.get("outcome") != "ok":
@@ -279,5 +300,6 @@ class TelemetryTool:
             latency_sum_s=latency_sum,
             latency_count=latency_count,
             start_time_s=start_time,
+            cpu_seconds=cpu_seconds,
             dependency_failures={d: o for d, o in dep_failures.items() if o},
         )

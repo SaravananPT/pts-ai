@@ -38,6 +38,8 @@ provider for later. See ADR-0001 and ADR-0002.
   map from a file, diagnosis-only by default.
 - **Live run on the 150 cases** (commit `6071745`, router_e only, 141 attempts of a 250 cap): 126/150 (125 first attempt,
   one 503 retried) vs V1+ 123/150, p = 0.45; 0/45 wrong on healthy; right service 100/105 vs 99/105.
+- **CPU:** the standard process CPU metric is read over the window, so a slow and busy service is named `cpu`, and a healthy
+  dependency is no longer blamed when its caller has no CPU left. Recorded cases have no CPU metric, so scores are unchanged.
 - **Live test on real processes:** found and fixed digits in timestamps read as error codes, and demo logs that named the
   injected fault (the recorded-case results do not read those logs).
 - **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.
