@@ -351,16 +351,17 @@ export default function App() {
             className="mono text-[11px] tracking-[0.14em] uppercase"
             style={{ color: C.muted }}
           >
-            Adaptive multi-agent AIOps · the result
+            AI incident response for DevOps
           </p>
           <h1 className="text-[clamp(26px,4vw,40px)] leading-[1.12] font-bold mt-3 text-balance">
-            More AI agents did not give better answers.{" "}
-            <span style={{ color: C.accent }}>Checking their evidence did.</span>
+            Find what broke.{" "}
+            <span style={{ color: C.accent }}>Fix it safely, with approval.</span>
           </h1>
           <p className="text-[15px] mt-3.5 max-w-[64ch]" style={{ color: C.muted }}>
-            OpsPilot finds the root cause of microservice incidents. It tries free rules first, calls
-            an LLM only when the evidence does not settle the case, and rejects any diagnosis the
-            evidence does not support. I tested 14 designs on the same 54 held-out cases.
+            OpsPilot investigates microservice incidents from metrics and logs, names the root cause
+            with its evidence, and proposes a service restart. A person approves it, and the system
+            checks that the service recovered. I tested 14 designs to choose how it should think:
+            more agents did not give better answers, but checking their evidence did.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
             {[
