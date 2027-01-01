@@ -1,0 +1,335 @@
+{
+ "incident_id": "INC-p15-heldout-034",
+ "architecture": "v5e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.54, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 54}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 54,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 54
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=1.00, avg_latency=0.11s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.113,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- entitlement check failing for all tenants\n- keepalive ping to peer ok\n- license server returned EXPIRED for checkout entitlement\n- feature license expired at 00:00 UTC; premium calls rejected\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "entitlement check failing for all tenants",
+     "keepalive ping to peer ok",
+     "license server returned EXPIRED for checkout entitlement",
+     "feature license expired at 00:00 UTC; premium calls rejected",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.54, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 54}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 54,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 54
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=1.00, avg_latency=0.11s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.113,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:logs:order-service",
+   "observation": "- entitlement check failing for all tenants\n- keepalive ping to peer ok\n- license server returned EXPIRED for checkout entitlement\n- feature license expired at 00:00 UTC; premium calls rejected\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "entitlement check failing for all tenants",
+     "keepalive ping to peer ok",
+     "license server returned EXPIRED for checkout entitlement",
+     "feature license expired at 00:00 UTC; premium calls rejected",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "insufficient_evidence",
+ "abstention_reason": "claim order-service/error rejected by evidence gate: cites non-existent evidence ['dependency', 'telemetry']",
+ "validation_notes": [
+  "system_state=anomalous",
+  "re-investigation stopped: re-collection found no new evidence",
+  "cites non-existent evidence ['dependency', 'telemetry']"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 12,
+ "tokens": 3336,
+ "cost_usd": 0.0017950000000000002,
+ "latency_s": 20.52740704198368,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 15.628017292008735,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 911291.192934083,
+   "duration_s": 10.309097,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 911291.192934083,
+   "duration_s": 0.31313
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 911291.192934083,
+   "duration_s": 0.000288
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 911291.192934083,
+   "duration_s": 9.943177
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 911291.192934083,
+   "duration_s": 9.878862
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 911291.192934083,
+   "duration_s": 0.945711,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 911291.192934083,
+   "duration_s": 8.931695
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 911291.192934083,
+   "duration_s": 0.064315
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 911291.289857625,
+   "duration_s": 5.318921,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 911291.289857625,
+   "duration_s": 0.119077
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 911291.289857625,
+   "duration_s": 0.000554
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 911291.289857625,
+   "duration_s": 5.104383
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 911291.289857625,
+   "duration_s": 4.996461
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 911291.289857625,
+   "duration_s": 1.144893,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 911291.289857625,
+   "duration_s": 3.847686
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-034",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 911291.289857625,
+   "duration_s": 0.107922
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 15.628018,
+  "discovery_s": 0.432207,
+  "client_setup_s": 0.000842,
+  "rpc_s": 15.04756,
+  "agent_server_s": 14.875323,
+  "agent_inference_s": 2.090604,
+  "agent_rate_wait_s": 12.779381,
+  "transport_s": 0.172237,
+  "wall_s": 10.309097,
+  "retry_s": 0.147409
+ }
+}

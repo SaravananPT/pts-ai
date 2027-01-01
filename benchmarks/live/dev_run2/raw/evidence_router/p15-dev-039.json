@@ -1,0 +1,110 @@
+{
+ "incident_id": "INC-p15-dev-039",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service is throwing TLS certificate expiration errors ('x509: certificate has expired'), leading to 5xx errors returned to api-gateway. payment-service is healthy. Therefore, order-service is the root cause with an error fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.07, avg_latency=0.13s, dependency_failures={'order-service': {'5xx': 7}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 0.13,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 7
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service intermittently slow/failing",
+   "data": {
+    "logs": [
+     "dependency call to order-service intermittently slow/failing"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.13, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 0.08,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- x509: certificate has expired or is not yet valid\n- TLS handshake failed: expired cert",
+   "data": {
+    "logs": [
+     "x509: certificate has expired or is not yet valid",
+     "TLS handshake failed: expired cert"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: single candidate, probe not confirmed",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Renew the expired TLS certificate on order-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 599,
+ "cost_usd": 0.0004195,
+ "latency_s": 4.709431166993454,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

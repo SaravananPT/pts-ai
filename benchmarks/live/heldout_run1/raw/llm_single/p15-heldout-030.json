@@ -1,0 +1,118 @@
+{
+ "incident_id": "INC-p15-heldout-030",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service is experiencing local port exhaustion (TIME_WAIT sockets, 'cannot assign requested address'), causing outbound calls and general failures resulting in a 0.59 error rate. api-gateway's failures are explained by order-service returning 5xx errors. payment-service is healthy (error_rate=0.00).",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.60, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 60}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 60
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.59, avg_latency=0.18s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 59,
+    "avg_latency_s": 0.177,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- local port range exhausted (28k sockets in TIME_WAIT)\n- outbound dial failing for new sessions only\n- connect: cannot assign requested address\n- GET /health 200 in 2ms\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "local port range exhausted (28k sockets in TIME_WAIT)",
+     "outbound dial failing for new sessions only",
+     "connect: cannot assign requested address",
+     "GET /health 200 in 2ms",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate connection pooling, socket recycling, or downstream connection leaks in order-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 672,
+ "cost_usd": 0.0004964,
+ "latency_s": 6.930536833941005,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

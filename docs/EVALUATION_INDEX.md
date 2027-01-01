@@ -5,9 +5,8 @@ it gives the problem, the original version and its weakness, the improvement,
 the exact code, the tests, how it was evaluated, what was measured and what is
 still missing. It links to the detailed records instead of repeating them.
 
-- **Snapshot:** branch `phase-15-audit-enhancement`, 2026-12-14. Stable snapshot
-  pushed while the approved live benchmark campaign is still running; anything
-  that campaign will produce is marked **[PENDING]**.
+- **Snapshot:** branch `phase-15-audit-enhancement`, updated 2027-01-02 with the
+  finished live campaign (completed 2026-12-22).
 - **Thesis:** prove when multi-agent beats single-agent or deterministic code, and
   when it does not (see [`../CLAUDE.md`](../CLAUDE.md)).
 - Every number below comes from a committed report, test run or document, and the
@@ -86,10 +85,10 @@ The 47-case and 54+54 results are **never compared to each other**.
 | Historical result | **[REAL-LLM, historical]** 47 cases ([`PRODUCTION_RESULTS.md`](PRODUCTION_RESULTS.md)): V1 66%, **V1+ 79%**, llm_single 68%, V3 53%, V4 68%; healthy FP V1/V1+ 0%, llm_single 25%, **V3/V4 100%**; unseen-mechanism accuracy V4 71% vs V1/V1+ 47%. Finding: the simpler architecture wins overall; V4 helps only on unseen mechanisms and pays with healthy false positives. |
 | Improvement | Evidence-gated profiles `v4e`/`v5e` (§2); historical v4/v5 kept **byte-identical** beside them. |
 | Phase 15 result | **[REAL-LLM]** dev, 1 run: v4e 43/54 = **79.6%** [67.1, 88.2], 0/17 healthy FP, 3.69 calls/case. Pilot v4e 10/10, v5e 9/9 (n=10, not conclusive). **[DETERMINISTIC]** V1 dev 77.8% / held-out 83.3%; V1+ dev 85.2% / held-out 90.7%. |
-| Pending | **[PENDING]** v5e, all historical architectures on dev; ≥3 dev runs of v4e/v5e/router_e/router_e5; one frozen held-out run of all 12. |
+| Held-out result | **[REAL-LLM]** 54 cases, 1 run: router_e and router_e5 51, v4e 47, llm_single 44, v5e 44, v2 34, v5 31, original routers 31, v4 30, v3 27. **[DETERMINISTIC]** V1+ 49, V1 45. v4 vs v4e p = 0.0015; the gain is entirely healthy false positives (17/17 → 0/17), both solved 30/37 incidents. |
 | Tests | `test_v1_deterministic` (6), `test_v1_log_rules` (3), `test_llm_single_call` (2), `test_v2_single_agent` (7), `test_v3_sequential` (2), `test_v4_langgraph` (16), `test_a2a_integration` (8), `test_architecture_version_freeze` (3) |
 | ADRs | 0004 (LangGraph over CrewAI/AutoGen), 0015 (V5 A2A), 0016 |
-| Limitations | Historical V2 is partial (29/47). One live run per arch so far; provider-load confounding between non-interleaved runs (the campaign interleaves). |
+| Limitations | Historical V2 is partial (29/47). Held-out has one live run per arch; provider-load confounding between non-interleaved runs (the campaign interleaves). |
 
 ## 2. Deterministic evidence gate
 
@@ -113,10 +112,10 @@ The 47-case and 54+54 results are **never compared to each other**.
 | Improvement | `routing/evidence_router.py` (`router_e` → v4e, `router_e5` → v5e): healthy check → V1+ probe confirmed by the evidence gate → single LLM call → heavy architecture. |
 | Evaluation | `evaluation/routing_eval.py` (CI gate); live via `evaluation/live_batch.py` |
 | Results | **[DETERMINISTIC]** routing accuracy held-out **51.8% → 74.1%** (dev 48.1% → 72.2%), 0 false-healthy, missed escalations 5 → 1, 0-LLM share 53.7% → 68.5% (`benchmarks/phase15/routing_eval.json`). **[REAL-LLM]** dev: router_e **48/54 = 88.9%** [77.8, 94.8] at **1.09 calls/case** vs v4e 79.6% at 3.69; exact McNemar p = 0.125, **not significant** (`benchmarks/live/analysis.json`). |
-| Pending | **[PENDING]** router_e5 live; repeats; held-out. |
+| Campaign result | **[REAL-LLM]** dev, 3 runs: router_e mean 91.4% (88.9–92.6), router_e5 92.0% (90.7–92.6), v4e 82.7% (79.6–85.2), v5e 84.6% (75.9–92.6). Held-out, 1 run: router_e **51/54 = 94.4%** [84.9, 98.1] at 1.06 calls/case; vs original router p < 0.001; vs V1+ (49/54) p = 0.63, **not significant**. |
 | Tests | `test_router` (7), `test_evidence_router` (5) |
 | Walkthrough / ADR | [`03_adaptive_routing.md`](interview/03_adaptive_routing.md); ADR-0010, 0017 |
-| Limitations | One live run; CIs overlap, so the supportable claim is "at least as accurate at ~30% of the LLM calls, on dev, in one run". |
+| Limitations | Held-out has one run on synthetic telemetry. No significant gain over the free V1+ rules is shown. |
 
 ## 4. LangChain / LiteLLM model layer and call accounting
 
@@ -136,7 +135,7 @@ The 47-case and 54+54 results are **never compared to each other**.
 | Security | JWT per call (aud/iss/exp/jti), shared replay cache (atomic across 8 processes), Agent Card origin pinning, cancellation with a fresh JWT. |
 | Tests | `test_a2a_auth` (16 functions / 27 cases), `test_a2a_cancel_trace` (5), `test_a2a_integration` (8), `test_a2a_specialists` (4) |
 | Walkthrough / ADR | [`04_a2a.md`](interview/04_a2a.md), [`06_jwt.md`](interview/06_jwt.md), [`07_replay_protection.md`](interview/07_replay_protection.md), [`12_tracing_cancellation.md`](interview/12_tracing_cancellation.md), [`14_docker_oom.md`](interview/14_docker_oom.md); ADR-0015, 0016 |
-| Pending / limits | **[PENDING]** live v5e/router_e5. Shared HMAC secret (no IdP, rotation, mTLS); unsigned Agent Cards; replay store single-host. |
+| Limits | Shared HMAC secret (no IdP, rotation, mTLS); unsigned Agent Cards; replay store single-host. |
 
 ## 6. MCP (server and client)
 
@@ -178,13 +177,13 @@ The 47-case and 54+54 results are **never compared to each other**.
 | Walkthrough | [`13_rate_limiting.md`](interview/13_rate_limiting.md), [`15_frontend.md`](interview/15_frontend.md), [`11_evaluation_framework.md`](interview/11_evaluation_framework.md) |
 | Limitations | Rate limiter process-local; two static role keys (no SSO); no OTel collector. |
 
-## 10. Live benchmark campaign (in progress)
+## 10. Live benchmark campaign (complete)
 
 | Field | Content |
 |---|---|
 | Code | `evaluation/campaign.py` (plan, lock, launchd), `live_batch.py`, `live_analysis.py`, `freeze.py`, `llm/quota_gate.py` |
 | Plan | dev run 1 completion (v5e, router_e5) → historical 8 on dev → dev runs 2–3 of v4e/v5e/router_e/router_e5 → held-out run 1 of all 12, case-major interleaved. Hard ceiling 9,714 attempts; ≤480/day. |
-| Status | **[PENDING]** see [`../benchmarks/live/PROGRESS.md`](../benchmarks/live/PROGRESS.md) |
+| Status | Complete 2026-12-22; 4,234 logged attempts, 87 failed. Paired tests: [`../benchmarks/live/analysis.json`](../benchmarks/live/analysis.json) |
 | Tests | `test_campaign` (10), `test_live_batch` (7), `test_pilot_and_resume` (4), `test_frozen_benchmarks` (9) |
 
 ## 11. Raw inputs, intermediate outputs, examples

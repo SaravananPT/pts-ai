@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p15-heldout-051",
+ "architecture": "v4_langgraph",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service fails completely (100% error rate, error_rate=1.00) due to a configuration/startup issue (missing PAYMENT_API_KEY environment variable), leading to 5xx errors returned to api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.64, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 64}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 64
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=1.00, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.077,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.07,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- invalid configuration: bind addr empty\n- FATAL: missing required env var PAYMENT_API_KEY\n- startup degraded: requests rejected\n- readiness probe ok\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "invalid configuration: bind addr empty",
+     "FATAL: missing required env var PAYMENT_API_KEY",
+     "startup degraded: requests rejected",
+     "readiness probe ok",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- liveness probe failed; restarting pod\n- OOMKilled: container exceeded memory limit\n- kernel: Out of memory: Killed process 4121 (java)\n- background compaction finished",
+   "data": {
+    "logs": [
+     "liveness probe failed; restarting pod",
+     "OOMKilled: container exceeded memory limit",
+     "kernel: Out of memory: Killed process 4121 (java)",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Provide the required PAYMENT_API_KEY environment variable to the order-service.",
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 2301,
+ "cost_usd": 0.0015175000000000002,
+ "latency_s": 28.666551249916665,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

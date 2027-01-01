@@ -1,0 +1,123 @@
+{
+ "incident_id": "INC-p15-dev-031",
+ "architecture": "router->v4_langgraph",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service is exhibiting high error rate and breaker oscillation without any downstream dependencies failing (payment-service is completely healthy). api-gateway is just timing out waiting for order-service.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.37, avg_latency=3.89s, dependency_failures={'order-service': {'timeout': 37}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 37,
+    "avg_latency_s": 3.894,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 37
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.35, avg_latency=1.44s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 35,
+    "avg_latency_s": 1.435,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- breaker half-open probe failed; reopening\n- fallback path degraded under partial failure\n- readiness probe ok\n- breaker state oscillating open/half-open",
+   "data": {
+    "logs": [
+     "breaker half-open probe failed; reopening",
+     "fallback path degraded under partial failure",
+     "readiness probe ok",
+     "breaker state oscillating open/half-open"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok",
+   "data": {
+    "logs": [
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "escalated to v4_langgraph: complexity 3 (threshold 2)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate order-service internal failures, database connections, or resource constraints.",
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 9,
+ "tokens": 2055,
+ "cost_usd": 0.0012897,
+ "latency_s": 19.64860362408217,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

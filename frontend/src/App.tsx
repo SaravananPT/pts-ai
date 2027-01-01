@@ -2,6 +2,7 @@ import { useState } from "react";
 import Console from "./Console";
 import {
   benchmarkSets,
+  heldoutRows,
   archCards,
   pipeline,
   scenarios,
@@ -79,7 +80,7 @@ function Section({
 function StatusChip({ status }: { status: BenchmarkSet["status"] }) {
   const meta = {
     current: { label: "current", color: C.good },
-    historical: { label: "historical · superseded", color: C.warn },
+    historical: { label: "earlier result", color: C.warn },
     pending: { label: "pending · not run", color: C.muted },
   }[status];
   return (
@@ -180,10 +181,88 @@ function BenchmarkTable({ set }: { set: BenchmarkSet }) {
   );
 }
 
+function HeldoutTable() {
+  return (
+    <div
+      className="overflow-x-auto rounded-[10px] border mb-3"
+      style={{ background: C.surface, borderColor: C.border }}
+    >
+      <table className="w-full border-collapse min-w-[720px]">
+        <thead>
+          <tr>
+            {["Architecture", "Correct", "95% CI", "False alarms", "LLM calls", "Cost / incident"].map((h) => (
+              <th
+                key={h}
+                className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
+                style={{ color: C.muted, borderColor: C.border }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {heldoutRows.map((r) => {
+            const pct = (r.correct / r.cases) * 100;
+            const cell = "px-3.5 py-2.5 border-b mono text-[13px] whitespace-nowrap";
+            return (
+              <tr
+                key={r.id}
+                style={{
+                  background: r.router
+                    ? "color-mix(in srgb, var(--accent) 8%, transparent)"
+                    : "transparent",
+                }}
+              >
+                <td className="px-3.5 py-2.5 border-b" style={{ borderColor: C.border }}>
+                  <div className="font-semibold text-[13.5px]">
+                    {r.router ? "★ " : ""}
+                    {r.name}
+                  </div>
+                  <div className="mono text-[11.5px]" style={{ color: C.muted }}>
+                    {r.sub}
+                  </div>
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  <div className="flex items-center gap-2.5">
+                    <span className="min-w-[104px]">
+                      {pct.toFixed(1)}% ({r.correct}/{r.cases})
+                    </span>
+                    <Bar pct={pct} color={r.router ? C.accent : C.muted} />
+                  </div>
+                </td>
+                <td className={cell} style={{ borderColor: C.border, color: C.muted }}>
+                  {r.ciLow}–{r.ciHigh}
+                </td>
+                <td
+                  className={cell}
+                  style={{ borderColor: C.border, color: r.falseAlarms ? C.crit : C.good }}
+                >
+                  {r.falseAlarms} / {r.healthyCases}
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  {r.llmCalls.toFixed(2)}
+                </td>
+                <td className={cell} style={{ borderColor: C.border }}>
+                  ${r.costPerCase.toFixed(4)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// The console needs the FastAPI backend, which only runs locally. A public build
+// opens on the results and does not offer a console that cannot connect.
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
   const [view, setView] = useState<"console" | "report">(
-    location.hash === "#report" ? "report" : "console",
+    !isLocal || location.hash === "#report" ? "report" : "console",
   );
   const show = (v: "console" | "report") => {
     history.replaceState(null, "", v === "report" ? "#report" : "#console");
@@ -224,6 +303,7 @@ export default function App() {
             Platform Troubleshooting &amp; Stability · Detect · Investigate · Resolve
           </span>
           <span className="flex-1" />
+          {isLocal && (
           <nav className="flex gap-1" aria-label="views">
             {(["console", "report"] as const).map((v) => (
               <button
@@ -237,10 +317,11 @@ export default function App() {
                   borderColor: C.border,
                 }}
               >
-                {v === "console" ? "console (live API)" : "historical report"}
+                {v === "console" ? "console (live API)" : "results"}
               </button>
             ))}
           </nav>
+          )}
           <span className="mono text-[12px] flex items-center gap-2" style={{ color: C.muted }}>
             <span
               className="pulse w-2 h-2 rounded-full"
@@ -264,13 +345,6 @@ export default function App() {
         </main>
       ) : (
       <main className="max-w-[1080px] mx-auto px-5">
-        <p
-          className="mono text-[12px] mt-5 rounded-md border px-3 py-2"
-          style={{ color: C.warn, borderColor: C.warn }}
-        >
-          Historical report (earlier phases, small n). Current Phase 15 results, including
-          the live dev-split benchmark, are in the console's benchmark panel.
-        </p>
         {/* verdict */}
         <section className="py-10 border-b" style={{ borderColor: C.border }}>
           <p
@@ -280,22 +354,19 @@ export default function App() {
             Adaptive multi-agent AIOps · the result
           </p>
           <h1 className="text-[clamp(26px,4vw,40px)] leading-[1.12] font-bold mt-3 text-balance">
-            The adaptive router matches an LLM agent's{" "}
-            <span style={{ color: C.accent }}>100% accuracy</span> at roughly{" "}
-            <span style={{ color: C.accent }}>one-third the latency and cost</span> of using the
-            LLM for everything.
+            More AI agents did not give better answers.{" "}
+            <span style={{ color: C.accent }}>Checking their evidence did.</span>
           </h1>
-          <p className="text-[15px] mt-3.5 max-w-[60ch]" style={{ color: C.muted }}>
-            OpsPilot runs cheap deterministic logic first and escalates to an LLM only when that
-            logic is unsure. Four execution architectures and the router were benchmarked against
-            identical labeled incidents on a live Gemini model — every number here is reproducible
-            from the repo.
+          <p className="text-[15px] mt-3.5 max-w-[64ch]" style={{ color: C.muted }}>
+            OpsPilot finds the root cause of microservice incidents. It tries free rules first, calls
+            an LLM only when the evidence does not settle the case, and rejects any diagnosis the
+            evidence does not support. I tested 14 designs on the same 54 held-out cases.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6">
             {[
-              { k: "100%", l: "router root-cause accuracy (3/3)", accent: true },
-              { k: "~1.2 s", l: "avg diagnose latency · vs ~3.9 s always-LLM" },
-              { k: "~$0.0005", l: "cost / incident · $0 on the easy ones" },
+              { k: "51 / 54", l: "correct with the evidence router · original multi-agent V4: 30", accent: true },
+              { k: "0 / 17", l: "false alarms on healthy systems · original V4: 17" },
+              { k: "1.06", l: "LLM calls per case · original V4: 4.19" },
             ].map((t) => (
               <div
                 key={t.l}
@@ -324,9 +395,16 @@ export default function App() {
         {/* benchmark — three separate datasets, never merged (incomparable) */}
         <Section
           id="bench"
-          title="Architecture benchmark"
-          note="Three separate result sets — current offline fixtures, a superseded historical live run, and the planned live run. They measure different things and are deliberately NOT merged into one table."
+          title="Held-out benchmark"
+          note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
         >
+          <HeldoutTable />
+          <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
+            A failed call counts as a wrong answer. Cost is the list price; the runs used the free
+            tier. Overlapping intervals are not proof of a difference: the evidence router (51) and
+            free rules (49) are statistically indistinguishable here.
+          </p>
+          <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>
           {benchmarkSets.map((set) => (
             <BenchmarkTable key={set.id} set={set} />
           ))}
@@ -335,8 +413,8 @@ export default function App() {
         {/* architectures */}
         <Section
           id="arch"
-          title="Four architectures, one contract"
-          note="Each takes an incident and returns a diagnosis — a fair comparison. What differs is who decides the steps."
+          title="The designs I compared"
+          note="Each takes an incident and returns a diagnosis, so the comparison is fair. What differs is who decides the steps."
         >
           <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
             {archCards.map((c) => (

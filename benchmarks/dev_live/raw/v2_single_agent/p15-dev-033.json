@@ -1,0 +1,129 @@
+{
+ "incident_id": "INC-p15-dev-033",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing high error rates and connection drops (TCP resets, packet loss, sporadic connection drops), causing order-service and api-gateway to fail when communicating with it.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 64, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'conn_error': 64}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 64
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 64, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'conn_error': 64}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 64
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': True, 'total_requests': 100, 'error_requests': 70, 'avg_latency_s': 1.559, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 70,
+    "avg_latency_s": 1.559,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- TCP resets observed intermittently, then recovery\n- readiness probe ok\n- packet loss 18% on peer link; reconnecting\n- sporadic connection drops to payment host (18% of calls)\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "TCP resets observed intermittently, then recovery",
+     "readiness probe ok",
+     "packet loss 18% on peer link; reconnecting",
+     "sporadic connection drops to payment host (18% of calls)",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: conn_error\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: conn_error",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  }
+ ],
+ "recommended_remediation": "Investigate network layer stability and pod health for payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 6,
+ "tool_calls": 7,
+ "tokens": 6198,
+ "cost_usd": 0.0023632,
+ "latency_s": 34.34171754203271,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

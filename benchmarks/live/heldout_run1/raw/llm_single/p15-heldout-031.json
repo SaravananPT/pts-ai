@@ -1,0 +1,122 @@
+{
+ "incident_id": "INC-p15-heldout-031",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "crash",
+   "confidence": 1.0,
+   "rationale": "payment-service has `nf_conntrack: table full, dropping packet` and `new inbound connections silently dropped at node`, causing connection errors (conn_error) up the call chain to order-service and api-gateway. Although payment-service's own process is technically running, its network stack is dropping inbound packets/connections due to the conntrack table exhaustion, which manifests as dropped inbound connections / crashes at the network/kernel interface.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.67, avg_latency=0.15s, dependency_failures={'order-service': {'conn_error': 67}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 67,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 67
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.60, avg_latency=0.15s, dependency_failures={'payment-service': {'conn_error': 60}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 60
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: conn_error\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: conn_error",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.07,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- SYN retransmits climbing on service port\n- GET /checkout 200 in 42ms\n- new inbound connections silently dropped at node\n- nf_conntrack: table full, dropping packet",
+   "data": {
+    "logs": [
+     "SYN retransmits climbing on service port",
+     "GET /checkout 200 in 42ms",
+     "new inbound connections silently dropped at node",
+     "nf_conntrack: table full, dropping packet"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Increase nf_conntrack_max or clear stale connection tracking entries.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 717,
+ "cost_usd": 0.0005495000000000001,
+ "latency_s": 5.102734792046249,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

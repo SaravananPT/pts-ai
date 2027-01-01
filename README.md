@@ -13,12 +13,13 @@ recovery. It is built to answer a hard engineering question honestly: **when is
 a multi-agent system actually better than a single agent or plain deterministic
 code — and when is it not?**
 
-To answer that, the platform implements and benchmarks **four execution
+To answer that, the platform implements and benchmarks **several execution
 architectures** against identical, labeled incident scenarios:
 
 | Version | Architecture | Intent |
 |---------|--------------|--------|
 | **V1** | Deterministic Python automation | Fast, free, exact — the baseline to beat |
+| **V1+** | V1 plus log-signature rules | The strongest free baseline |
 | **`llm_single`** | Non-agentic single LLM call | Control: is an agent even needed? |
 | **V2** | Single LangChain agent + tools | One reasoning loop, many tools |
 | **V3** | Sequential multi-agent | Specialist agents in a fixed pipeline |
@@ -33,10 +34,46 @@ discovers and delegates to over the wire — see [`docs/V5_A2A.md`](docs/V5_A2A.
 Its value is operational (distribution, fault isolation), not accuracy; the
 overhead is measured, not assumed.
 
-> **Status:** V1–V4 + adaptive router implemented and benchmarked live; safe
-> closed-loop auto-remediation (authorize → approve → execute → verify); FastAPI
-> backend; CI. See [`docs/PROGRESS.md`](docs/PROGRESS.md),
-> [`docs/EVALUATION.md`](docs/EVALUATION.md) (results), and [`docs/adr/`](docs/adr/).
+> **Status:** all architectures, evidence router, human-approved remediation,
+> FastAPI backend, operator console and CI gates are built. The live benchmark
+> campaign finished on 2026-12-22. See [`docs/EVALUATION_INDEX.md`](docs/EVALUATION_INDEX.md)
+> for a component-by-component map.
+
+![Held-out benchmark on the dashboard](docs/images/dashboard.png)
+
+## Results: held-out benchmark
+
+54 synthetic cases (37 incidents, 17 healthy systems), frozen before any live
+call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
+
+| Design | Correct | 95% CI | False alarms (healthy) | LLM calls / case |
+|---|---|---|---|---|
+| **Evidence router** | **51/54 (94.4%)** | 84.9–98.1 | **0/17** | **1.06** |
+| V1+ log rules (no LLM) | 49/54 (90.7%) | 80.1–96.0 | 0/17 | 0 |
+| V4e: V4 + evidence gate | 47/54 (87.0%) | 75.6–93.6 | 0/17 | 3.69 |
+| Single LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
+| V2 single agent | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
+| V4 original multi-agent | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
+
+All 14 designs are on the [dashboard](https://saravananpt.github.io/pts-ai/);
+raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run1/).
+
+- **More agents did not win.** The original multi-agent design scored below one
+  plain LLM call and below free rules.
+- **The evidence gate made the difference.** V4 went from 30 to 47 correct (exact
+  McNemar p = 0.0015). All of that gain is false alarms removed: both versions
+  solved 30 of the 37 real incidents.
+- **The LLM's added value is not proven.** The evidence router beat free rules by
+  2 cases (p = 0.63), which is not a significant difference.
+
+**Limits:** synthetic telemetry, 54 cases, one held-out run, one model. Results
+may not carry over to real production incidents.
+
+**Sample size:** using the observed differences, 54 paired cases give about 91%
+power for V4 vs V4e, but only about 3% for the evidence router vs V1+, which would
+need roughly 460 cases (exact McNemar, 5% level, 80% power). This was calculated
+after the run, so it is a planning guide. With 0 false alarms in 17 healthy cases,
+the true rate could still be as high as about 20%.
 
 ## Dashboard
 
@@ -51,16 +88,19 @@ npm run dev       # dev server
 npm run build     # static bundle -> frontend/dist/
 ```
 
-Theme-aware (light/dark), all real measured data. A no-build, single-file version
+Theme-aware (light/dark). The public site shows results only; the operator
+console needs the local API. A no-build, single-file version
 is kept at `frontend/public/static.html`.
 
 ## Operator console (Phase 15, local)
 
-The default view of `frontend/` is now an **operator console wired to the real
+Run locally, `frontend/` opens on an **operator console wired to the real
 FastAPI backend**. It covers health, the topology graph, incident diagnosis
 with any architecture, router decisions, evidence and confidence, remediation
 proposals with approve/reject/execute and an audit trail, history, and the
-benchmark tables. The historical report above stays at `#report`.
+benchmark tables. The results page is at `#report`.
+
+![Operator console](docs/images/console.png)
 
 ```bash
 # offline demo, $0 (mock LLM, replay fixtures)
@@ -74,24 +114,10 @@ Phase 15 status, live dev-batch results and limitations:
 [`docs/PHASE15_STATUS.md`](docs/PHASE15_STATUS.md). Interview walkthroughs:
 [`docs/interview/`](docs/interview/README.md).
 
-## Results (measured, live Gemini)
+## Earlier benchmarks (superseded)
 
-Four architectures + the adaptive router on identical labeled scenarios
-(simple → hard). Full detail and methodology in [`docs/EVALUATION.md`](docs/EVALUATION.md);
-raw numbers in `benchmarks/report.json`.
-
-| Architecture | Root-cause accuracy | Avg latency | Cost / incident |
-|---|---|---|---|
-| V1 deterministic | 67% (fails "soft" degradation) | **66 ms** | **$0** |
-| V2 single agent | 100% | ~3.5 s | ~$0.0017 |
-| V3 sequential | 100% | ~2.4 s | ~$0.0008 |
-| V4 LangGraph (parallel + critic) | 100% | ~3.9 s | ~$0.0016 |
-| **Adaptive router** | **100%** | **~1.2 s** | **~$0.0005** |
-
-**Takeaways:** (1) the router matches LLM accuracy at ~⅓ the latency/cost of
-always-on LLM by escalating only when cheap deterministic logic is unsure;
-(2) the most complex architecture (V4) added **no** accuracy on these incidents —
-*complexity must be earned, not assumed*.
+The first live run used only 3 scenarios and predates an answer-leakage fix, so
+its numbers are no longer quoted here; see [`docs/EVALUATION.md`](docs/EVALUATION.md).
 
 ### Production-like behavioural benchmark (Phase 13)
 
@@ -123,7 +149,8 @@ else the deterministic `v1_log_rules` baseline wins on accuracy **and** cost **a
 latency **and** safety: every LLM path fabricates a root cause on healthy systems
 (25–100% false positives) where deterministic abstains perfectly (0%). A single
 LLM call adds nothing over deterministic. This is exactly the case for an adaptive
-router that escalates to V4 *only* on likely-novel incidents (measured next).
+router that escalates to V4 *only* on likely-novel incidents. The held-out
+benchmark above measured that.
 
 ---
 

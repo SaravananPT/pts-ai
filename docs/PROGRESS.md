@@ -90,6 +90,10 @@ mypy strict and the `make eval-check` gate. **No live LLM calls.**
 - the multi-cause "unsafe remediation" scoring limitation;
 - the live in-container run.
 
+**Update 2027-01-02:** the live campaign finished (2026-12-22). Held-out and dev
+results are in `docs/EVALUATION_INDEX.md` §1, §3 and §10. The dashboard and README
+now lead with the held-out split; the public build hides the local-only console.
+
 ### Phase 14 — V5 distributed agents over the A2A protocol (2026-12-03)
 
 New architecture demonstrating production agent interoperability (ADR-0015,

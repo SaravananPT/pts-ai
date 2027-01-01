@@ -1,0 +1,1 @@
+{"arch": "v5e_evidence_gated", "case": "p15-dev-040", "family": "soft-degradation", "error": "DailyQuotaExhaustedError: daily cap 480 reached for Pacific day 2026-12-18", "attempts": 0, "failed_attempts": 0, "latency_s": 0.45, "at": "2026-12-18T14:27:53"}

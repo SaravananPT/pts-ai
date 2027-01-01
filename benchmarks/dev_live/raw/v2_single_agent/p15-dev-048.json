@@ -1,0 +1,129 @@
+{
+ "incident_id": "INC-p15-dev-048",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "crash",
+   "confidence": 0.95,
+   "rationale": "payment-service is unreachable (reachable: false) and its logs indicate it is down or crashing ('connection refused: upstream down', 'no healthy upstream endpoints'). order-service fails when calling payment-service, and api-gateway fails when calling order-service. payment-service is the root cause.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 60, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'conn_error': 60}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 60
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 73, 'avg_latency_s': 0.438, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'payment-service': {'conn_error': 63}}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 73,
+    "avg_latency_s": 0.438,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 63
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': False, 'total_requests': 0, 'error_requests': 0, 'avg_latency_s': 0.069, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.069,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- no healthy upstream endpoints\n- connection refused: upstream down\n- metrics scrape completed in 11ms\n- config checksum unchanged; no reload\n- circuit breaker open for payment-service",
+   "data": {
+    "logs": [
+     "no healthy upstream endpoints",
+     "connection refused: upstream down",
+     "metrics scrape completed in 11ms",
+     "config checksum unchanged; no reload",
+     "circuit breaker open for payment-service"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- scheduled reindex running; search widget degraded\n- reindex progress 40%",
+   "data": {
+    "logs": [
+     "scheduled reindex running; search widget degraded",
+     "reindex progress 40%"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  }
+ ],
+ "recommended_remediation": "Restart or redeploy payment-service to restore its availability.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 6,
+ "tool_calls": 7,
+ "tokens": 6146,
+ "cost_usd": 0.0023982,
+ "latency_s": 29.479890083079226,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,334 @@
+{
+ "incident_id": "INC-p15-dev-006",
+ "architecture": "v5_a2a",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.5,
+   "rationale": "All services exhibit normal baseline behavior with negligible error rates (1-2%) and low latencies, with no true system failure or incident occurring. However, payment-service has the highest error rate (2%) at the root of the dependency tree, so it is recorded as the primary service with minor error activity.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.01, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.053,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.01, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.052,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.02, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.041,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- config checksum unchanged; no reload\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- config checksum unchanged; no reload\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- background compaction finished\n- feature flag snapshot refreshed\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.01, avg_latency=0.05s, reachable=True, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.053,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:logs:api-gateway",
+   "observation": "- background compaction finished\n- config checksum unchanged; no reload\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "order-service: error_rate=0.01, avg_latency=0.05s, reachable=True, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.052,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- config checksum unchanged; no reload\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:metrics:payment-service",
+   "observation": "payment-service: error_rate=0.02, avg_latency=0.04s, reachable=True, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.041,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:logs:payment-service",
+   "observation": "- background compaction finished\n- feature flag snapshot refreshed\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "rejected",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 6,
+ "tool_calls": 12,
+ "tokens": 4094,
+ "cost_usd": 0.0024074,
+ "latency_s": 30.673943166970275,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 16.573902541887946,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 551269.992556916,
+   "duration_s": 10.920387,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 551269.992556916,
+   "duration_s": 0.656749
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 551269.992556916,
+   "duration_s": 0.000402
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 551269.992556916,
+   "duration_s": 10.101906
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 551269.992556916,
+   "duration_s": 9.986874
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 551269.992556916,
+   "duration_s": 1.685175,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 551269.992556916,
+   "duration_s": 8.258159
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 551269.992556916,
+   "duration_s": 0.115032
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 551270.373078875,
+   "duration_s": 5.653516,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 551270.373078875,
+   "duration_s": 0.438044
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 551270.373078875,
+   "duration_s": 0.000158
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 551270.373078875,
+   "duration_s": 5.164891
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 551270.373078875,
+   "duration_s": 5.106328
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 551270.373078875,
+   "duration_s": 1.902903,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 551270.373078875,
+   "duration_s": 3.19149
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-006",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 551270.373078875,
+   "duration_s": 0.058563
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 16.573903,
+  "discovery_s": 1.094793,
+  "client_setup_s": 0.00056,
+  "rpc_s": 15.266797,
+  "agent_server_s": 15.093202,
+  "agent_inference_s": 3.588078,
+  "agent_rate_wait_s": 11.449649,
+  "transport_s": 0.173595,
+  "wall_s": 10.920387,
+  "retry_s": 0.211753
+ }
+}

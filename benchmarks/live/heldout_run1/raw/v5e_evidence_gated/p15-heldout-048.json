@@ -1,0 +1,343 @@
+{
+ "incident_id": "INC-p15-heldout-048",
+ "architecture": "v5e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.58, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'conn_error': 58}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 58,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 58
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.73, avg_latency=0.31s, reachable=True, requests=100, dependency_failures={'payment-service': {'conn_error': 62}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 73,
+    "avg_latency_s": 0.308,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 62
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.07s, reachable=False, requests=0, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.068,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- scheduled reindex running; search widget degraded\n- reindex progress 40%",
+   "data": {
+    "logs": [
+     "scheduled reindex running; search widget degraded",
+     "reindex progress 40%"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- connection refused: upstream down\n- circuit breaker open for payment-service\n- no healthy upstream endpoints",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "connection refused: upstream down",
+     "circuit breaker open for payment-service",
+     "no healthy upstream endpoints"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.58, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'conn_error': 58}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 58,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 58
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.73, avg_latency=0.31s, reachable=True, requests=100, dependency_failures={'payment-service': {'conn_error': 62}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 73,
+    "avg_latency_s": 0.308,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 62
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:logs:order-service",
+   "observation": "- scheduled reindex running; search widget degraded\n- reindex progress 40%",
+   "data": {
+    "logs": [
+     "scheduled reindex running; search widget degraded",
+     "reindex progress 40%"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "recollect:metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.07s, reachable=False, requests=0, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.068,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- connection refused: upstream down\n- circuit breaker open for payment-service\n- no healthy upstream endpoints",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "connection refused: upstream down",
+     "circuit breaker open for payment-service",
+     "no healthy upstream endpoints"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "insufficient_evidence",
+ "abstention_reason": "claim payment-service/crash rejected by evidence gate: cites non-existent evidence ['dependency', 'telenettribe']",
+ "validation_notes": [
+  "system_state=anomalous",
+  "re-investigation stopped: re-collection found no new evidence",
+  "cites non-existent evidence ['dependency', 'telenettribe']"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 12,
+ "tokens": 3468,
+ "cost_usd": 0.0018808000000000002,
+ "latency_s": 23.94212649995461,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 14.753119708038867,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 952575.388350208,
+   "duration_s": 10.157344,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 952575.388350208,
+   "duration_s": 0.209132
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 952575.388350208,
+   "duration_s": 0.000316
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 952575.388350208,
+   "duration_s": 9.879092
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 952575.388350208,
+   "duration_s": 9.845732
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 952575.388350208,
+   "duration_s": 1.86938,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 952575.388350208,
+   "duration_s": 7.975543
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 952575.388350208,
+   "duration_s": 0.03336
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 952575.46556925,
+   "duration_s": 4.595776,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 952575.46556925,
+   "duration_s": 0.070548
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 952575.46556925,
+   "duration_s": 0.000312
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 952575.46556925,
+   "duration_s": 4.465124
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 952575.46556925,
+   "duration_s": 4.34986
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 952575.46556925,
+   "duration_s": 1.495616,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 952575.46556925,
+   "duration_s": 2.853473
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-048",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 952575.46556925,
+   "duration_s": 0.115264
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 14.75312,
+  "discovery_s": 0.27968,
+  "client_setup_s": 0.000628,
+  "rpc_s": 14.344216,
+  "agent_server_s": 14.195592,
+  "agent_inference_s": 3.364996,
+  "agent_rate_wait_s": 10.829016,
+  "transport_s": 0.148624,
+  "wall_s": 10.157344,
+  "retry_s": 0.128596
+ }
+}

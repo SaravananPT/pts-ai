@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from opspilot_ai.evaluation.report import BenchmarkReport
 
 _REPORT_PATH = Path("benchmarks/report.json")
 _OUTPUT_PATH = Path("frontend/src/benchmark.generated.ts")
+_HELDOUT_REPORT_PATH = Path("benchmarks/live/heldout_run1/report.json")
+_OFFLINE_EVAL_PATH = Path("benchmarks/phase15/offline_eval.json")
+_HELDOUT_OUTPUT_PATH = Path("frontend/src/heldout.generated.ts")
 
 # Display metadata per architecture id (presentation only — never measured data).
 _DISPLAY: dict[str, tuple[str, str, bool]] = {
@@ -73,7 +77,77 @@ def render_data_ts(report: BenchmarkReport) -> str:
     )
 
 
+# Held-out display names, keyed by the ids used in the live campaign report.
+_HELDOUT_DISPLAY: dict[str, tuple[str, str]] = {
+    "v1": ("V1 · Deterministic", "no LLM · graph-walk RCA"),
+    "v1_log_rules": ("V1+ · Log rules", "no LLM · metrics + log signatures"),
+    "llm_single": ("LLM · single call", "one structured call · no tools/loop"),
+    "v2_single_agent": ("V2 · Single agent", "LangChain · tool loop"),
+    "v3_sequential": ("V3 · Sequential", "fixed specialist pipeline"),
+    "v4_langgraph": ("V4 · LangGraph", "parallel + critic, no evidence gate"),
+    "v4e_evidence_gated": ("V4e · Evidence-gated", "V4 + deterministic evidence gate"),
+    "v5_a2a": ("V5 · A2A agents", "V4 split across remote agents"),
+    "v5e_evidence_gated": ("V5e · Evidence-gated A2A", "V5 + deterministic evidence gate"),
+    "adaptive_router": ("Original router", "V1 → escalate when unsure"),
+    "adaptive_router_v4": ("Original router (V4)", "V1 → escalate to V4"),
+    "multi_tier_router": ("Original multi-tier router", "V1 → V3 → V4"),
+    "evidence_router": ("Evidence router", "V1+ → gate → one LLM call → V4e"),
+    "evidence_router_a2a": ("Evidence router (A2A)", "V1+ → gate → one LLM call → V5e"),
+}
+
+
+def heldout_rows(live: dict[str, Any], offline: dict[str, Any]) -> list[dict[str, object]]:
+    """Held-out split: live LLM architectures plus the deterministic baselines."""
+    found: list[tuple[str, dict[str, Any], int, float]] = []
+    for arch in ("v1", "v1_log_rules"):
+        s = offline["deterministic_baselines"][f"heldout/{arch}"]
+        found.append((arch, s, int(s["runs"]), float(s["accuracy"])))
+    for arch, entry in live["architectures"].items():
+        # End-to-end success: an operational failure counts as a wrong answer.
+        n = int(entry["attempted_cases"])
+        found.append((arch, entry["summary"], n, float(entry["end_to_end_success"])))
+    rows: list[dict[str, object]] = []
+    for arch, s, n, accuracy in found:
+        name, sub = _HELDOUT_DISPLAY.get(arch, (arch, ""))
+        rows.append(
+            {
+                "id": arch,
+                "name": name,
+                "sub": sub,
+                "correct": round(accuracy * n),
+                "cases": n,
+                "ciLow": round(s["accuracy_ci"][0] * 100, 1),
+                "ciHigh": round(s["accuracy_ci"][1] * 100, 1),
+                "falseAlarms": s["false_positives"],
+                "healthyCases": s["healthy_count"],
+                "llmCalls": round(s.get("mean_llm_calls", 0.0), 2),
+                "costPerCase": round(s.get("total_cost_usd", 0.0) / n, 5),
+                "router": arch == "evidence_router",
+            }
+        )
+    return sorted(rows, key=lambda r: (-int(str(r["correct"])), float(str(r["llmCalls"]))))
+
+
+def render_heldout_ts(live: dict[str, Any], offline: dict[str, Any]) -> str:
+    """Render the held-out results as a typed ``HeldoutRow[]`` module."""
+    body = ",\n".join(
+        "  { " + ", ".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in r.items()) + " }"
+        for r in heldout_rows(live, offline)
+    )
+    return (
+        f"// AUTO-GENERATED from {_HELDOUT_REPORT_PATH} and {_OFFLINE_EVAL_PATH} by\n"
+        "// `python -m opspilot_ai.evaluation.frontend`. Do not edit by hand.\n"
+        "import type { HeldoutRow } from './data';\n\n"
+        f"export const heldout: HeldoutRow[] = [\n{body}\n];\n"
+    )
+
+
 def main() -> int:
+    if _HELDOUT_REPORT_PATH.exists():
+        live = json.loads(_HELDOUT_REPORT_PATH.read_text())
+        offline = json.loads(_OFFLINE_EVAL_PATH.read_text())
+        _HELDOUT_OUTPUT_PATH.write_text(render_heldout_ts(live, offline))
+        print(f"wrote {_HELDOUT_OUTPUT_PATH}")
     if not _REPORT_PATH.exists():
         print(f"no report at {_REPORT_PATH}; run `make bench ARCH=all` first")
         return 1

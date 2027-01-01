@@ -1,0 +1,123 @@
+{
+ "incident_id": "INC-p15-dev-046",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing database lock wait timeouts and high query latency (p95 query time 3.2s, slow query 3.4s). This causes timeouts in its callers (order-service times out calling payment-service, and api-gateway times out calling order-service). Therefore, payment-service is the root cause with a latency/database issue.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.33, avg_latency=4.01s, dependency_failures={'order-service': {'timeout': 33}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 4.01,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.77, avg_latency=0.49s, dependency_failures={'payment-service': {'timeout': 36}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 77,
+    "avg_latency_s": 0.491,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- deprecated API version v1 called by legacy client\n- returning 410 Gone to old app",
+   "data": {
+    "logs": [
+     "deprecated API version v1 called by legacy client",
+     "returning 410 Gone to old app"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.08, avg_latency=2.94s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 2.939,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- metrics scrape completed in 11ms\n- lock wait timeout exceeded on orders table\n- GET /checkout 200 in 42ms\n- db p95 query time 3.2s (was 90ms)\n- slow query 3.4s: SELECT ... FOR UPDATE",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "lock wait timeout exceeded on orders table",
+     "GET /checkout 200 in 42ms",
+     "db p95 query time 3.2s (was 90ms)",
+     "slow query 3.4s: SELECT ... FOR UPDATE"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize slow queries and inspect database locking contention on the orders table in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 717,
+ "cost_usd": 0.0005253,
+ "latency_s": 8.098150750040077,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

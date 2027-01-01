@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p15-heldout-051",
+ "architecture": "v3_sequential",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "order-service explicitly failed to start due to missing configuration (FATAL: missing required env var PAYMENT_API_KEY, invalid configuration: bind addr empty), meaning order-service itself failed at startup due to its own internal configuration error rather than downstream failures. payment-service is healthy (0% error rate). Therefore, order-service is the root cause due to a configuration/startup error. Wait, let's look closer at order-service logs: 'FATAL: missing required env var PAYMENT_API_KEY', error_rate=1.00. This is an error/configuration fault in order-service. Wait, the fault types are: latency, error, cpu, memory, crash. Missing env var / startup failure is an error or crash. Let's record error or crash? Wait, let's review the fault_type options: latency, error, cpu, memory, crash. order-service failed with configuration/startup error, which falls under error.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.64, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 64}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 64
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=1.00, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.077,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- invalid configuration: bind addr empty\n- FATAL: missing required env var PAYMENT_API_KEY\n- startup degraded: requests rejected\n- readiness probe ok\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "invalid configuration: bind addr empty",
+     "FATAL: missing required env var PAYMENT_API_KEY",
+     "startup degraded: requests rejected",
+     "readiness probe ok",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.07,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- liveness probe failed; restarting pod\n- OOMKilled: container exceeded memory limit\n- kernel: Out of memory: Killed process 4121 (java)\n- background compaction finished",
+   "data": {
+    "logs": [
+     "liveness probe failed; restarting pod",
+     "OOMKilled: container exceeded memory limit",
+     "kernel: Out of memory: Killed process 4121 (java)",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 2,
+ "tool_calls": 6,
+ "tokens": 1315,
+ "cost_usd": 0.0011007,
+ "latency_s": 11.804145875037648,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

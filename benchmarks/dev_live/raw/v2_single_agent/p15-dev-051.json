@@ -1,0 +1,127 @@
+{
+ "incident_id": "INC-p15-dev-051",
+ "architecture": "v2_single_agent",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "crash",
+   "confidence": 1.0,
+   "rationale": "Order-service is experiencing a startup/crash failure due to a missing required environment variable (PAYMENT_API_KEY) and invalid configuration, causing it to return 5xx errors to api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "get_services({})",
+   "observation": "['api-gateway', 'order-service', 'payment-service']",
+   "data": {},
+   "service": null
+  },
+  {
+   "source": "metrics:api-gateway",
+   "observation": "{'service': 'api-gateway', 'reachable': True, 'total_requests': 100, 'error_requests': 56, 'avg_latency_s': 0.15, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {'order-service': {'5xx': 56}}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 56,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 56
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "{'service': 'order-service', 'reachable': True, 'total_requests': 100, 'error_requests': 100, 'avg_latency_s': 0.065, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.065,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "{'service': 'payment-service', 'reachable': False, 'total_requests': 0, 'error_requests': 0, 'avg_latency_s': 0.061, 'latency_sum_s': 0.0, 'latency_count': 0.0, 'dependency_failures': {}}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.061,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- startup degraded: requests rejected\n- metrics scrape completed in 11ms\n- FATAL: missing required env var PAYMENT_API_KEY\n- invalid configuration: bind addr empty",
+   "data": {
+    "logs": [
+     "startup degraded: requests rejected",
+     "metrics scrape completed in 11ms",
+     "FATAL: missing required env var PAYMENT_API_KEY",
+     "invalid configuration: bind addr empty"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- liveness probe failed; restarting pod\n- OOMKilled: container exceeded memory limit\n- kernel: Out of memory: Killed process 4121 (java)\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "liveness probe failed; restarting pod",
+     "OOMKilled: container exceeded memory limit",
+     "kernel: Out of memory: Killed process 4121 (java)",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  }
+ ],
+ "recommended_remediation": "Set the missing PAYMENT_API_KEY environment variable and fix the configuration for order-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 5,
+ "tool_calls": 7,
+ "tokens": 5102,
+ "cost_usd": 0.002052,
+ "latency_s": 25.03466074995231,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

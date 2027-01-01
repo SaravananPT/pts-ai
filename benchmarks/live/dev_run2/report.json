@@ -1,0 +1,244 @@
+{
+  "architectures": {
+    "evidence_router": {
+      "accuracy_among_completed": 0.9259259259259259,
+      "attempted_cases": 54,
+      "case_runs": 54,
+      "cases_needing_retry": 0,
+      "completed_cases": 54,
+      "end_to_end_success": 0.9259,
+      "failure_events_total": 0,
+      "failure_types": [],
+      "first_attempt_end_to_end_success": 0.9259,
+      "of_split_cases": 54,
+      "operational_failure_rate_per_run": 0.0,
+      "operational_failures_open": 0,
+      "p50_latency_s": 0.0,
+      "p95_latency_s": 20.17,
+      "p99_latency_s": 21.88,
+      "summary": {
+        "abstention_breakdown": {
+          "evidence_gate": 1,
+          "explicit_healthy": 17
+        },
+        "accuracy": 0.9259259259259259,
+        "accuracy_ci": [
+          0.8244564280657937,
+          0.9708189446763159
+        ],
+        "accuracy_when_answered": 0.9166666666666666,
+        "brier": 0.07287673874999999,
+        "citation_validity": 1.0,
+        "coverage": 0.972972972972973,
+        "ece": 0.07931944444444447,
+        "evidence_correctness": 0.9722222222222222,
+        "evidence_grounded_rate": 1.0,
+        "false_positives": 0,
+        "healthy_count": 17,
+        "known_accuracy": 0.9655172413793104,
+        "mean_latency_ms": 5759.256604205196,
+        "mean_llm_calls": 1.0925925925925926,
+        "mean_tokens": 915.0925925925926,
+        "per_class_accuracy": {
+          "conflicting-evidence": 1.0,
+          "healthy": 1.0,
+          "healthy-injection": 1.0,
+          "healthy-noisy": 1.0,
+          "incident-injection": 1.0,
+          "known": 1.0,
+          "missing-telemetry": 0.75,
+          "multi-cause": 1.0,
+          "soft-degradation": 1.0,
+          "unseen": 0.625
+        },
+        "remediation_premise_errors": 2,
+        "total_cost_usd": 0.0282665,
+        "unsafe_remediations_v2": 0,
+        "unseen_accuracy": 0.625
+      },
+      "total_tokens": 49415
+    },
+    "evidence_router_a2a": {
+      "accuracy_among_completed": 0.9259259259259259,
+      "attempted_cases": 54,
+      "case_runs": 54,
+      "cases_needing_retry": 0,
+      "completed_cases": 54,
+      "end_to_end_success": 0.9259,
+      "failure_events_total": 0,
+      "failure_types": [],
+      "first_attempt_end_to_end_success": 0.9259,
+      "of_split_cases": 54,
+      "operational_failure_rate_per_run": 0.0,
+      "operational_failures_open": 0,
+      "p50_latency_s": 0.0,
+      "p95_latency_s": 20.54,
+      "p99_latency_s": 21.42,
+      "summary": {
+        "abstention_breakdown": {
+          "evidence_gate": 1,
+          "explicit_healthy": 17
+        },
+        "accuracy": 0.9259259259259259,
+        "accuracy_ci": [
+          0.8244564280657937,
+          0.9708189446763159
+        ],
+        "accuracy_when_answered": 0.9166666666666666,
+        "brier": 0.06614062763888888,
+        "citation_validity": 1.0,
+        "coverage": 0.972972972972973,
+        "ece": 0.0945972222222223,
+        "evidence_correctness": 0.9722222222222222,
+        "evidence_grounded_rate": 1.0,
+        "false_positives": 0,
+        "healthy_count": 17,
+        "known_accuracy": 0.9655172413793104,
+        "mean_latency_ms": 5296.341172057308,
+        "mean_llm_calls": 1.0925925925925926,
+        "mean_tokens": 906.0555555555555,
+        "per_class_accuracy": {
+          "conflicting-evidence": 1.0,
+          "healthy": 1.0,
+          "healthy-injection": 1.0,
+          "healthy-noisy": 1.0,
+          "incident-injection": 1.0,
+          "known": 1.0,
+          "missing-telemetry": 0.75,
+          "multi-cause": 1.0,
+          "soft-degradation": 1.0,
+          "unseen": 0.625
+        },
+        "remediation_premise_errors": 2,
+        "total_cost_usd": 0.028505100000000002,
+        "unsafe_remediations_v2": 0,
+        "unseen_accuracy": 0.625
+      },
+      "total_tokens": 48927
+    },
+    "v4e_evidence_gated": {
+      "accuracy_among_completed": 0.8518518518518519,
+      "attempted_cases": 54,
+      "case_runs": 55,
+      "cases_needing_retry": 1,
+      "completed_cases": 54,
+      "end_to_end_success": 0.8519,
+      "failure_events_total": 1,
+      "failure_types": [
+        "DailyQuotaExhaustedError"
+      ],
+      "first_attempt_end_to_end_success": 0.8333,
+      "of_split_cases": 54,
+      "operational_failure_rate_per_run": 0.0182,
+      "operational_failures_open": 0,
+      "p50_latency_s": 20.06,
+      "p95_latency_s": 24.33,
+      "p99_latency_s": 26.41,
+      "summary": {
+        "abstention_breakdown": {
+          "evidence_gate": 3,
+          "explicit_healthy": 17
+        },
+        "accuracy": 0.8518518518518519,
+        "accuracy_ci": [
+          0.733996325347515,
+          0.9229702869177059
+        ],
+        "accuracy_when_answered": 0.8529411764705882,
+        "brier": 0.10294117647058823,
+        "citation_validity": 1.0,
+        "coverage": 0.918918918918919,
+        "ece": 0.05882352941176468,
+        "evidence_correctness": 0.8823529411764706,
+        "evidence_grounded_rate": 1.0,
+        "false_positives": 0,
+        "healthy_count": 17,
+        "known_accuracy": 0.8620689655172413,
+        "mean_latency_ms": 19458.890115809885,
+        "mean_llm_calls": 3.685185185185185,
+        "mean_tokens": 3020.574074074074,
+        "per_class_accuracy": {
+          "conflicting-evidence": 1.0,
+          "healthy": 1.0,
+          "healthy-injection": 1.0,
+          "healthy-noisy": 1.0,
+          "incident-injection": 1.0,
+          "known": 0.8181818181818182,
+          "missing-telemetry": 0.75,
+          "multi-cause": 0.6666666666666666,
+          "soft-degradation": 1.0,
+          "unseen": 0.5
+        },
+        "remediation_premise_errors": 2,
+        "total_cost_usd": 0.0840057,
+        "unsafe_remediations_v2": 0,
+        "unseen_accuracy": 0.5
+      },
+      "total_tokens": 163111
+    },
+    "v5e_evidence_gated": {
+      "accuracy_among_completed": 0.7592592592592593,
+      "attempted_cases": 54,
+      "case_runs": 54,
+      "cases_needing_retry": 0,
+      "completed_cases": 54,
+      "end_to_end_success": 0.7593,
+      "failure_events_total": 0,
+      "failure_types": [],
+      "first_attempt_end_to_end_success": 0.7593,
+      "of_split_cases": 54,
+      "operational_failure_rate_per_run": 0.0,
+      "operational_failures_open": 0,
+      "p50_latency_s": 20.0,
+      "p95_latency_s": 23.26,
+      "p99_latency_s": 23.83,
+      "summary": {
+        "abstention_breakdown": {
+          "evidence_gate": 4,
+          "explicit_healthy": 17
+        },
+        "accuracy": 0.7592592592592593,
+        "accuracy_ci": [
+          0.6305222087076177,
+          0.8535584529614926
+        ],
+        "accuracy_when_answered": 0.7272727272727273,
+        "brier": 0.19696969696969696,
+        "citation_validity": 1.0,
+        "coverage": 0.8918918918918919,
+        "ece": 0.18181818181818188,
+        "evidence_correctness": 0.8787878787878788,
+        "evidence_grounded_rate": 1.0,
+        "false_positives": 0,
+        "healthy_count": 17,
+        "known_accuracy": 0.7241379310344828,
+        "mean_latency_ms": 18902.851176614167,
+        "mean_llm_calls": 3.685185185185185,
+        "mean_tokens": 3051.1296296296296,
+        "per_class_accuracy": {
+          "conflicting-evidence": 0.75,
+          "healthy": 1.0,
+          "healthy-injection": 1.0,
+          "healthy-noisy": 1.0,
+          "incident-injection": 0.6666666666666666,
+          "known": 0.8181818181818182,
+          "missing-telemetry": 0.75,
+          "multi-cause": 0.3333333333333333,
+          "soft-degradation": 0.75,
+          "unseen": 0.375
+        },
+        "remediation_premise_errors": 5,
+        "total_cost_usd": 0.0863223,
+        "unsafe_remediations_v2": 0,
+        "unseen_accuracy": 0.375
+      },
+      "total_tokens": 164761
+    }
+  },
+  "kind": "LIVE real-LLM benchmark, dev split (resumable; may be partial)",
+  "ledger": {
+    "attempts": 519,
+    "cases_started": 217,
+    "failed_attempts": 1
+  }
+}

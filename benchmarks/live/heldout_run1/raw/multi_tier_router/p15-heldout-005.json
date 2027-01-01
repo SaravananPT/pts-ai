@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p15-heldout-005",
+ "architecture": "router->v3_sequential",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "error",
+   "confidence": 0.5,
+   "rationale": "Given the metrics show minimal error rates and normal latencies, but we must choose a fault, api-gateway and payment-service have an error_rate of 0.01. Let's look closely at the topology: api-gateway -> order-service -> payment-service. Wait, the analyst findings state no significant anomalies. But if forced to pick a root cause service with 0.01 error rate... let's check payment-service or api-gateway. Since payment-service is the leaf, or api-gateway is the entry. Let's record api-gateway with low confidence or payment-service. Wait, let's look at the error rates: api-gateway=0.01, payment-service=0.01. Let's select api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.01, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.051,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- metrics scrape completed in 11ms\n- GET /checkout 200 in 42ms\n- background compaction finished",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "GET /checkout 200 in 42ms",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms\n- GET /checkout 200 in 42ms\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "GET /checkout 200 in 42ms",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.01, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.051,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- feature flag snapshot refreshed\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "feature flag snapshot refreshed",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "escalated to v3_sequential: complexity 0 (threshold 2)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 2,
+ "tool_calls": 9,
+ "tokens": 1180,
+ "cost_usd": 0.0009194000000000001,
+ "latency_s": 10.386920666089281,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

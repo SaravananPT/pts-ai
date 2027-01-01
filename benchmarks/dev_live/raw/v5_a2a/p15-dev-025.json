@@ -1,0 +1,256 @@
+{
+ "incident_id": "INC-p15-dev-025",
+ "architecture": "v5_a2a",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.9,
+   "rationale": "Although api-gateway reports connection errors calling order-service, order-service's logs clearly indicate it is failing due to a DNS resolution failure ('lookup payment-service: no such host' / 'Temporary failure in name resolution') when trying to reach payment-service. This underlying DNS/network resolution issue for payment-service causes cascading connection failures upstream.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.55, avg_latency=0.15s, dependency_failures={'order-service': {'conn_error': 55}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 55,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 55
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.072,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- config checksum unchanged; no reload\n- dial tcp: dns resolution failed\n- lookup payment-service: no such host\n- Temporary failure in name resolution",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "config checksum unchanged; no reload",
+     "dial tcp: dns resolution failed",
+     "lookup payment-service: no such host",
+     "Temporary failure in name resolution"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 2501,
+ "cost_usd": 0.0017777000000000001,
+ "latency_s": 53.98628637508955,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 45.1366092908429,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 592351.392468875,
+   "duration_s": 15.596705,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 592351.392468875,
+   "duration_s": 5.760788
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 592351.392468875,
+   "duration_s": 0.00025
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 592351.392468875,
+   "duration_s": 9.790365
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 592351.392468875,
+   "duration_s": 8.204433
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 592351.392468875,
+   "duration_s": 6.961527,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 2,
+   "llm_failed": 1
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 592351.392468875,
+   "duration_s": 0.639584
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 592351.392468875,
+   "duration_s": 1.585932
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 592354.677047541,
+   "duration_s": 29.539904,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 592354.677047541,
+   "duration_s": 2.191785
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 592354.677047541,
+   "duration_s": 0.000765
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 592354.677047541,
+   "duration_s": 26.993136
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 592354.677047541,
+   "duration_s": 25.299499
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 592354.677047541,
+   "duration_s": 14.94264,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 2,
+   "llm_failed": 1
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 592354.677047541,
+   "duration_s": 9.752848
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-025",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 592354.677047541,
+   "duration_s": 1.693637
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 45.136609,
+  "discovery_s": 7.952573,
+  "client_setup_s": 0.001015,
+  "rpc_s": 36.783501,
+  "agent_server_s": 33.503932,
+  "agent_inference_s": 21.904167,
+  "agent_rate_wait_s": 10.392432,
+  "transport_s": 3.279569,
+  "wall_s": 32.824483,
+  "retry_s": 0.39952
+ }
+}

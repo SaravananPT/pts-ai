@@ -1,0 +1,256 @@
+{
+ "incident_id": "INC-p15-heldout-038",
+ "architecture": "v5_a2a",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "The telemetry logs show that payment-service is experiencing an x509 certificate expiration error (TLS verification failure) leading to 5xx errors, which propagate upstream to order-service and api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.08, avg_latency=0.13s, dependency_failures={'order-service': {'5xx': 8}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 0.13,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 8
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.04, avg_latency=0.13s, dependency_failures={'payment-service': {'5xx': 4}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 4,
+    "avg_latency_s": 0.13,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 4
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.14, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 14,
+    "avg_latency_s": 0.08,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service intermittently slow/failing",
+   "data": {
+    "logs": [
+     "dependency call to order-service intermittently slow/failing"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service intermittently slow/failing",
+   "data": {
+    "logs": [
+     "dependency call to payment-service intermittently slow/failing"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- x509: certificate has expired or is not yet valid\n- upstream TLS verify failed",
+   "data": {
+    "logs": [
+     "x509: certificate has expired or is not yet valid",
+     "upstream TLS verify failed"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Renew or update the SSL/TLS certificate on the payment-service.",
+ "status": "validated",
+ "verdict": null,
+ "abstention_reason": null,
+ "validation_notes": [],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 1971,
+ "cost_usd": 0.0012733,
+ "latency_s": 21.974866208038293,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 19.138228332973085,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 911988.420583166,
+   "duration_s": 7.055197,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 911988.420583166,
+   "duration_s": 0.271907
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 911988.420583166,
+   "duration_s": 0.000231
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 911988.420583166,
+   "duration_s": 6.715868
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 911988.420583166,
+   "duration_s": 6.666764
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 911988.420583166,
+   "duration_s": 3.927176,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 911988.420583166,
+   "duration_s": 2.73733
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 911988.420583166,
+   "duration_s": 0.049104
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 911988.512696208,
+   "duration_s": 12.083031,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 911988.512696208,
+   "duration_s": 0.113293
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 911988.512696208,
+   "duration_s": 0.000735
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 911988.512696208,
+   "duration_s": 11.905389
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 911988.512696208,
+   "duration_s": 11.798336
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 911988.512696208,
+   "duration_s": 4.015704,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 911988.512696208,
+   "duration_s": 7.779203
+  },
+  {
+   "trace_id": "inc-INC-p15-heldout-038",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 911988.512696208,
+   "duration_s": 0.107053
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 19.138228,
+  "discovery_s": 0.3852,
+  "client_setup_s": 0.000966,
+  "rpc_s": 18.621257,
+  "agent_server_s": 18.4651,
+  "agent_inference_s": 7.94288,
+  "agent_rate_wait_s": 10.516533,
+  "transport_s": 0.156157,
+  "wall_s": 12.175144,
+  "retry_s": 0.130805
+ }
+}

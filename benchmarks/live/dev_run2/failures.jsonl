@@ -1,0 +1,1 @@
+{"arch": "v4e_evidence_gated", "case": "p15-dev-044", "family": "missing-telemetry", "error": "DailyQuotaExhaustedError: daily cap 480 reached for Pacific day 2026-12-17", "attempts": 2, "failed_attempts": 0, "latency_s": 8.02, "at": "2026-12-17T14:28:09"}

@@ -3,11 +3,12 @@ consistent with the machine-readable benchmark report."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
-from opspilot_ai.evaluation.frontend import render_data_ts
+from opspilot_ai.evaluation.frontend import render_data_ts, render_heldout_ts
 from opspilot_ai.evaluation.report import BenchmarkReport
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -51,3 +52,14 @@ def test_generated_matches_report() -> None:
         "frontend/src/benchmark.generated.ts drifted from benchmarks/report.json; "
         "run `make frontend-data`"
     )
+
+
+def test_heldout_matches_committed_reports() -> None:
+    # Both inputs are versioned, so this drift check always runs (never skips).
+    live = json.loads((_ROOT / "benchmarks/live/heldout_run1/report.json").read_text())
+    offline = json.loads((_ROOT / "benchmarks/phase15/offline_eval.json").read_text())
+    generated = _ROOT / "frontend" / "src" / "heldout.generated.ts"
+    assert generated.read_text() == render_heldout_ts(live, offline), (
+        "heldout.generated.ts drifted from the held-out reports; run `make frontend-data`"
+    )
+    assert "./heldout.generated" in _DATA_TS.read_text()

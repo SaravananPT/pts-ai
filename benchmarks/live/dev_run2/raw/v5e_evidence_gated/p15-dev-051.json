@@ -1,0 +1,265 @@
+{
+ "incident_id": "INC-p15-dev-051",
+ "architecture": "v5e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "crash",
+   "confidence": 0.5,
+   "rationale": "order-service is failing with an error rate of 1.00 due to a startup crash/configuration error (FATAL: missing required env var PAYMENT_API_KEY), causing upstream failures at api-gateway.",
+   "supporting_evidence": [
+    "metrics:order-service",
+    "logs:order-service"
+   ],
+   "model_confidence": 0.95
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.56, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 56}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 56,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 56
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=1.00, avg_latency=0.07s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.065,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.06s, reachable=False, requests=0, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.061,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- startup degraded: requests rejected\n- metrics scrape completed in 11ms\n- FATAL: missing required env var PAYMENT_API_KEY\n- invalid configuration: bind addr empty",
+   "data": {
+    "logs": [
+     "startup degraded: requests rejected",
+     "metrics scrape completed in 11ms",
+     "FATAL: missing required env var PAYMENT_API_KEY",
+     "invalid configuration: bind addr empty"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- liveness probe failed; restarting pod\n- OOMKilled: container exceeded memory limit\n- kernel: Out of memory: Killed process 4121 (java)\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "liveness probe failed; restarting pod",
+     "OOMKilled: container exceeded memory limit",
+     "kernel: Out of memory: Killed process 4121 (java)",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "validation_notes": [
+  "system_state=anomalous",
+  "fault 'crash' at order-service not deterministically corroborated"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 6,
+ "tokens": 3977,
+ "cost_usd": 0.0023393,
+ "latency_s": 19.852311832946725,
+ "a2a_calls": 2,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 15.321471251081675,
+ "a2a_tasks_completed": 2,
+ "spans": [
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "a2a.round_trip",
+   "start": 782972.624201833,
+   "duration_s": 5.074535,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "a2a.discovery",
+   "start": 782972.624201833,
+   "duration_s": 0.18638
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "a2a.client_setup",
+   "start": 782972.624201833,
+   "duration_s": 0.000421
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "a2a.rpc",
+   "start": 782972.624201833,
+   "duration_s": 4.797097
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "agent.execute",
+   "start": 782972.624201833,
+   "duration_s": 4.65315
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "agent.llm",
+   "start": 782972.624201833,
+   "duration_s": 1.204374,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "agent.rate_wait",
+   "start": 782972.624201833,
+   "duration_s": 3.399629
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "dependency",
+   "name": "a2a.transport",
+   "start": 782972.624201833,
+   "duration_s": 0.143947
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "a2a.round_trip",
+   "start": 782972.710024708,
+   "duration_s": 10.246936,
+   "retries": 0,
+   "timeouts": 0,
+   "error": null,
+   "cancel_sent": false
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "a2a.discovery",
+   "start": 782972.710024708,
+   "duration_s": 0.190814
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "a2a.client_setup",
+   "start": 782972.710024708,
+   "duration_s": 0.000148
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "a2a.rpc",
+   "start": 782972.710024708,
+   "duration_s": 9.992011
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "agent.execute",
+   "start": 782972.710024708,
+   "duration_s": 9.941714
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "agent.llm",
+   "start": 782972.710024708,
+   "duration_s": 1.504855,
+   "model": "gemini/gemini-flash-lite-latest",
+   "llm_attempts": 1,
+   "llm_failed": 0
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "agent.rate_wait",
+   "start": 782972.710024708,
+   "duration_s": 8.434258
+  },
+  {
+   "trace_id": "inc-INC-p15-dev-051",
+   "agent": "telemetry",
+   "name": "a2a.transport",
+   "start": 782972.710024708,
+   "duration_s": 0.050297
+  }
+ ],
+ "a2a_timing": {
+  "round_trip_s": 15.321471,
+  "discovery_s": 0.377194,
+  "client_setup_s": 0.000569,
+  "rpc_s": 14.789108,
+  "agent_server_s": 14.594864,
+  "agent_inference_s": 2.709229,
+  "agent_rate_wait_s": 11.833887,
+  "transport_s": 0.194244,
+  "wall_s": 10.332759,
+  "retry_s": 0.1546
+ }
+}
