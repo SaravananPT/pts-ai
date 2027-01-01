@@ -89,6 +89,21 @@ need roughly 460 cases (exact McNemar, 5% level, 80% power). This was calculated
 after the run, so it is a planning guide. With 0 false alarms in 17 healthy cases,
 the true rate could still be as high as about 20%.
 
+### A second, larger test set (150 cases)
+
+The first 54 cases never fail `api-gateway` and have only 2 CPU and 3 memory cases.
+A new set of 150 (45 healthy, 105 incidents) covers every fault type on every
+service, with ten new failure types. It was committed before anything was run on it.
+
+| Design | Correct | Wrong on healthy |
+|---|---|---|
+| Simple rules, no AI (V1+) | 123/150 (82.0%) | 0/45 |
+| Basic rules (V1) | 109/150 (72.7%) | 0/45 |
+
+The rules drop from 90.7% to 82.0% here: they missed 15 of
+18 CPU cases and 6 of 12 memory cases. **The AI versions, including the final one, have not been run on this set
+yet.** Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/).
+
 ## Dashboard
 
 **▶ Live: https://saravananpt.github.io/pts-ai/**

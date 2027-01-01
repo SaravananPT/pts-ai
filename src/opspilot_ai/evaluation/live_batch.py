@@ -41,6 +41,8 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from opspilot_ai.evaluation import heldout_v2
+from opspilot_ai.evaluation.devops_catalog import DevOpsCase
 from opspilot_ai.evaluation.live_store import LiveResultStore
 from opspilot_ai.evaluation.report import aggregate
 from opspilot_ai.evaluation.runner import label_outcome, score_diagnosis
@@ -75,6 +77,11 @@ _QUOTA = re.compile(r"\b429\b|RESOURCE_EXHAUSTED|RateLimitError|quota", re.IGNOR
 # A case that has failed this many times is abandoned (it stays an operational
 # failure in end-to-end success) so a deterministic failure cannot loop daily.
 MAX_CASE_FAILURES = 3
+
+
+def cases_for(split: str) -> list[DevOpsCase]:
+    """``heldout2`` is the 150-case suite; the others are the Phase-15 splits."""
+    return heldout_v2.build_cases() if split == "heldout2" else build_split(split)
 
 
 def failure_counts(out: Path) -> dict[tuple[str, str], int]:
@@ -224,6 +231,9 @@ async def run_batch(
             for prob in problems[:20]:
                 print("  -", prob)
             return 3
+    if split == "heldout2" and heldout_v2.DATA_PATH.read_text() != heldout_v2.render_cases():
+        print("refusing: the 150 cases differ from the committed snapshot")
+        return 3
     out = out_dir(split, run)
     out.mkdir(parents=True, exist_ok=True)
     store = LiveResultStore(out / "outcomes.jsonl")
@@ -234,7 +244,7 @@ async def run_batch(
     used_now = 0
     consecutive = 0
     fail_counts = failure_counts(out)
-    for case in build_split(split):  # case-major: interleave the architectures
+    for case in cases_for(split):  # case-major: interleave the architectures
         for arch_id in archs:
             if stop_file is not None and stop_file.exists():
                 print("STOP requested: exiting after the last completed case", flush=True)
@@ -326,7 +336,7 @@ def write_report(out: Path | None = None, split: str = "dev") -> dict[str, Any]:
         if (out / "failures.jsonl").exists()
         else []
     )
-    split_ids = {c.id for c in build_split(split)}
+    split_ids = {c.id for c in cases_for(split)}
     report: dict[str, Any] = {
         "kind": f"LIVE real-LLM benchmark, {split} split (resumable; may be partial)",
         "ledger": ledger,
@@ -389,7 +399,7 @@ def all_runs() -> list[tuple[str, int, Path]]:
         runs.append(("dev", 1, out_dir("dev", 1)))
     if LIVE.exists():
         for d in sorted(LIVE.iterdir()):
-            m = re.fullmatch(r"(dev|heldout)_run(\d+)", d.name)
+            m = re.fullmatch(r"(dev|heldout2?)_run(\d+)", d.name)
             if m and (d / "outcomes.jsonl").exists():
                 runs.append((m.group(1), int(m.group(2)), d))
     return runs
@@ -398,7 +408,7 @@ def all_runs() -> list[tuple[str, int, Path]]:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--archs", default="v4e,router_e")
-    p.add_argument("--split", choices=("dev", "heldout"), default="dev")
+    p.add_argument("--split", choices=("dev", "heldout", "heldout2"), default="dev")
     p.add_argument("--run", type=int, default=1)
     p.add_argument("--budget", type=int, default=300, help="max attempts for this (split, run)")
     p.add_argument("--session-cap", type=int, default=10_000, help="max attempts this invocation")
