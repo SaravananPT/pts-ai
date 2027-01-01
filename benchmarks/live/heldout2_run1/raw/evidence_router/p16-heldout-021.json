@@ -1,0 +1,119 @@
+{
+ "incident_id": "INC-p16-heldout-021",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.02, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.045,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.01, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.041,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.02, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.044,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- readiness probe ok\n- config checksum unchanged; no reload\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "readiness probe ok",
+     "config checksum unchanged; no reload",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- GET /checkout 200 in 42ms\n- readiness probe ok\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "readiness probe ok",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok\n- GET /health 200 in 2ms\n- config checksum unchanged; no reload\n- autoscaler evaluated: no change\n- cpu throttled for 40ms during image pull",
+   "data": {
+    "logs": [
+     "readiness probe ok",
+     "GET /health 200 in 2ms",
+     "config checksum unchanged; no reload",
+     "autoscaler evaluated: no change",
+     "cpu throttled for 40ms during image pull"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "healthy",
+ "abstention_reason": "model and evidence agree: healthy",
+ "validation_notes": [
+  "system_state=healthy"
+ ],
+ "llm_calls": 3,
+ "tool_calls": 15,
+ "tokens": 2163,
+ "cost_usd": 0.0012275,
+ "latency_s": 15.490539958002046,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

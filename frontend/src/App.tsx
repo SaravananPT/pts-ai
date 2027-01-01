@@ -586,6 +586,15 @@ export default function App() {
               </div>
             ))}
           </div>
+          <p
+            className="text-[13.5px] mb-5 max-w-[76ch] rounded-[10px] border p-[15px]"
+            style={{ background: C.surface, borderColor: C.border }}
+          >
+            <b>Then I made the test harder.</b> On 150 new cases the final version got 126 right
+            (84%) and free rules got 123 (82%), again too close to call. Neither was wrong on any of
+            the 45 healthy systems. It named the right service in 100 of 105 incidents; most misses
+            called a CPU or memory problem &ldquo;latency&rdquo;.
+          </p>
           <HeldoutTable />
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
             A failed call counts as a wrong answer. Cost is the list price; the runs used the free

@@ -95,14 +95,25 @@ The first 54 cases never fail `api-gateway` and have only 2 CPU and 3 memory cas
 A new set of 150 (45 healthy, 105 incidents) covers every fault type on every
 service, with ten new failure types. It was committed before anything was run on it.
 
-| Design | Correct | Wrong on healthy |
-|---|---|---|
-| Simple rules, no AI (V1+) | 123/150 (82.0%) | 0/45 |
-| Basic rules (V1) | 109/150 (72.7%) | 0/45 |
+| Design | Correct | Right service (105 incidents) | Wrong on healthy | LLM calls / case |
+|---|---|---|---|---|
+| **Final version** (evidence router) | **126/150 (84.0%)** | 100/105 | 0/45 | 0.93 |
+| Simple rules, no AI (V1+) | 123/150 (82.0%) | 99/105 | 0/45 | 0 |
+| Basic rules (V1) | 109/150 (72.7%) | – | 0/45 | 0 |
 
-The rules drop from 90.7% to 82.0% here: they missed 15 of
-18 CPU cases and 6 of 12 memory cases. **The AI versions, including the final one, have not been run on this set
-yet.** Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/).
+- **The harder set lowered every score, and the AI still shows no proven gain.** The
+  final version gained 5 cases and lost 2 (exact McNemar p = 0.45).
+- On the first attempt it scored 125: one case failed on a provider outage (503) and
+  was right when retried once. Both records are kept.
+- **Finding the service works; naming CPU or memory does not.** 19 of its 24 misses
+  name the right service with the wrong fault type, mostly "latency" for a CPU or memory
+  problem. The test data has no CPU or memory gauge, only slow responses and logs.
+- Only the final version was run with AI on this set. 108 of 150 cases used no LLM call.
+- The run used the code at commit `6071745`, before the changes listed under "Hard
+  questions" below.
+
+Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/). Raw outputs:
+[`benchmarks/live/heldout2_run1/`](benchmarks/live/heldout2_run1/).
 
 ### Ten services, with branches and shared dependencies (75 cases)
 

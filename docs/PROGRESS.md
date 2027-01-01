@@ -36,6 +36,8 @@ provider for later. See ADR-0001 and ADR-0002.
   restart cooldown, hourly limit and one-at-a-time; a crashed service no longer breaks a live diagnosis; metrics read
   over a window instead of since startup; unreadable services reported as unknown; second failures listed; own service
   map from a file, diagnosis-only by default.
+- **Live run on the 150 cases** (commit `6071745`, router_e only, 141 attempts of a 250 cap): 126/150 (125 first attempt,
+  one 503 retried) vs V1+ 123/150, p = 0.45; 0/45 wrong on healthy; right service 100/105 vs 99/105.
 - **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.
 - **Note:** the code changed after the 54-case live run, so its freeze manifest no longer matches and the runner refuses
   to add to that run. Its published results stay as recorded.
