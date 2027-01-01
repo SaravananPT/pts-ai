@@ -43,7 +43,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from opspilot_ai.schemas.incident import Evidence
-from opspilot_ai.tools.signatures import classify_logs, metrics_support
+from opspilot_ai.tools.signatures import classify_logs, metrics_support, starved_caller
 from opspilot_ai.tools.telemetry import ServiceMetrics
 
 ANOMALY_ERROR_RATE = 0.05
@@ -195,10 +195,15 @@ def assess_evidence(evidence: list[Evidence], services: list[str]) -> EvidenceAs
             metrics=m,
         )
 
-    # Caller-observed failures implicate the downstream (cause vs symptom).
+    def starved(caller: str, dep: str) -> bool:
+        seen = metrics.get(dep)
+        return seen is not None and starved_caller(metrics[caller], seen)
+
+    # Caller-observed failures implicate the downstream (cause vs symptom), unless the
+    # caller had no CPU left to hear a dependency that is fine.
     for caller, m in metrics.items():
         for dep, outcomes in (m.dependency_failures or {}).items():
-            if dep in result and sum(outcomes.values()) > 0:
+            if dep in result and sum(outcomes.values()) > 0 and not starved(caller, dep):
                 result[dep].implicated_by.append(caller)
 
     for caller, m in metrics.items():
@@ -209,6 +214,7 @@ def assess_evidence(evidence: list[Evidence], services: list[str]) -> EvidenceAs
                 and sum(outcomes.values()) > 0
                 and dep_a is not None
                 and dep_a.status != "normal"
+                and not starved(caller, dep)
             ):
                 result[caller].explained_by_downstream = dep
 

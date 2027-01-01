@@ -195,3 +195,84 @@ async def test_no_traffic_is_not_called_healthy() -> None:
     )
     assert d.verdict == "insufficient_evidence"
     assert "no requests seen" in (d.abstention_reason or "")
+
+
+def _usage(cpu_seconds: float, latency_sum: float, count: int) -> str:
+    return (
+        f"# TYPE process_cpu_seconds_total counter\nprocess_cpu_seconds_total {cpu_seconds}\n"
+        f'# TYPE http_requests_total counter\nhttp_requests_total{{status="200"}} {count}\n'
+        "# TYPE http_request_duration_seconds summary\n"
+        f"http_request_duration_seconds_sum {latency_sum}\n"
+        f"http_request_duration_seconds_count {count}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("cpu_used", "latency", "expected"),
+    [(0.2, 2.0, "cpu"), (0.0, 2.0, "latency"), (0.2, 0.1, None)],
+    ids=["slow-and-busy", "slow-but-idle-cpu", "busy-but-fast"],
+)
+async def test_cpu_is_named_only_when_slow_and_busy(
+    monkeypatch: pytest.MonkeyPatch, cpu_used: float, latency: float, expected: str | None
+) -> None:
+    replies = [_usage(500, 50, 1000), _usage(500 + cpu_used, 50 + 10 * latency, 1010)]
+    _serve(
+        monkeypatch,
+        lambda r: httpx.Response(
+            200, text=replies.pop(0) if r.url.path == "/metrics" else '{"logs": []}'
+        ),
+    )
+    topo = Topology.model_validate({"services": [{"name": "a", "url": "http://a.test"}]})
+    tel = TelemetryTool(topo.endpoints(), window_s=0.1)
+    d = await EvidenceRouter(
+        tel, topo, V1PlusLogRules(tel, topo), V1PlusLogRules(tel, topo)
+    ).investigate(Incident(incident_id="I", description="x"))
+    top = d.top_hypothesis
+    assert (top.fault_type if top else None) == expected
+
+
+@pytest.mark.parametrize(
+    ("order_cores", "payment_latency", "expected"),
+    [
+        (0.9, 0.0, ("order-service", "cpu")),  # too busy to hear a healthy dependency
+        (0.9, 4.0, ("payment-service", "latency")),  # the dependency really is slow
+        (None, 0.0, ("payment-service", "latency")),  # CPU unknown: behaviour unchanged
+    ],
+)
+async def test_an_overloaded_caller_does_not_get_its_dependency_blamed(
+    order_cores: float | None, payment_latency: float, expected: tuple[str, str]
+) -> None:
+    def metrics(name: str, **kw: Any) -> ServiceMetrics:
+        return ServiceMetrics(service=name, **{"total_requests": 10, **kw})
+
+    readings = {
+        "api-gateway": metrics(
+            "api-gateway",
+            error_requests=10,
+            avg_latency_s=3.0,
+            dependency_failures={"order-service": {"timeout": 10}},
+        ),
+        "order-service": metrics(
+            "order-service",
+            error_requests=10,
+            avg_latency_s=6.4,
+            cpu_cores=order_cores,
+            dependency_failures={"payment-service": {"timeout": 10}},
+        ),
+        "payment-service": metrics("payment-service", avg_latency_s=payment_latency),
+    }
+
+    class _Source:
+        async def fetch_metrics(self, service: str) -> ServiceMetrics:
+            return readings[service]
+
+        async def fetch_logs(self, service: str, limit: int = 100) -> list[dict[str, Any]]:
+            return []
+
+    topo, tel = default_topology(), _Source()
+    rules = V1PlusLogRules(tel, topo)
+    d = await EvidenceRouter(tel, topo, rules, rules).investigate(
+        Incident(incident_id="I", description="x")
+    )
+    assert d.top_hypothesis is not None
+    assert (d.top_hypothesis.service, d.top_hypothesis.fault_type) == expected

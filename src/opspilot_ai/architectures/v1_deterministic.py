@@ -17,12 +17,15 @@ import time
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
+from opspilot_ai.tools.signatures import cpu_saturated, starved_caller
 from opspilot_ai.tools.telemetry import ServiceMetrics
 from opspilot_ai.tools.topology import Topology
 
 _REMEDIATION = {
     "latency": "Investigate {svc} latency (slow downstream provider or resource "
     "saturation); consider scaling or restarting {svc}.",
+    "cpu": "{svc} is slow and using a full CPU core or more; look for a hot loop or a traffic "
+    "spike, then scale or restart {svc}.",
     "error": "Roll back the most recent {svc} change and/or restart {svc}; inspect its error logs.",
     "crash": "Restart {svc} and review crash logs / resource limits.",
     "unknown": "Escalate: {svc} shows anomalies that do not match a known pattern.",
@@ -110,7 +113,11 @@ class V1Deterministic(Architecture):
             m = metrics.get(current)
             if m is None:
                 break
-            failing = [(d, c) for d, c in m.failing_dep_totals().items() if c > 0 and d in metrics]
+            failing = [
+                (d, c)
+                for d, c in m.failing_dep_totals().items()
+                if c > 0 and d in metrics and not starved_caller(m, metrics[d])
+            ]
             if failing:
                 # Symptom here is explained by a downstream dependency; follow it,
                 # remembering *how* it failed (timeout vs 5xx) to classify later.
@@ -149,6 +156,8 @@ class V1Deterministic(Architecture):
             return "crash", 0.8
         high_latency = m.avg_latency_s >= self._latency_threshold
         high_errors = m.error_rate >= self._error_threshold
+        if high_latency and cpu_saturated(m):
+            return "cpu", 0.75
         if high_latency and not high_errors:
             return "latency", min(0.9, 0.6 + m.avg_latency_s / 20.0)
         if high_errors:

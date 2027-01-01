@@ -334,15 +334,17 @@ def get_profile(name: str) -> ReasoningProfile:
 
 
 def _metrics_line(service: str, m: Any, with_id: bool) -> str:
+    # Added only when measured, so recorded cases keep their exact prompts.
+    cpu = f", cpu_cores={m.cpu_cores:.2f}" if m.cpu_cores is not None else ""
     if not with_id:
         return (
             f"- {service}: error_rate={m.error_rate:.2f}, avg_latency={m.avg_latency_s:.2f}s, "
-            f"dependency_failures={m.dependency_failures or '{}'}"
+            f"dependency_failures={m.dependency_failures or '{}'}{cpu}"
         )
     return (
         f"- [metrics:{service}] error_rate={m.error_rate:.2f}, "
         f"avg_latency={m.avg_latency_s:.2f}s, reachable={m.reachable}, "
-        f"requests={m.total_requests}, dependency_failures={m.dependency_failures or '{}'}"
+        f"requests={m.total_requests}, dependency_failures={m.dependency_failures or '{}'}{cpu}"
     )
 
 

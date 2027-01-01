@@ -152,6 +152,7 @@ does not yet read from Datadog, CloudWatch, Loki or Kubernetes.
 | Can it restart a service over and over? | One restart at a time, 10 minutes between restarts of a service, at most 2 per hour. Each needs its own human approval. |
 | Will last week's errors confuse it? | Live diagnosis looks at what changed in the last few seconds, not at totals since startup. With no traffic in that time it says it cannot judge. |
 | What if it cannot read a service? | It says which one, instead of calling it healthy or crashed. |
+| Is it slow, or out of CPU? | If a service publishes the standard `process_cpu_seconds_total`, a slow service using most of a core is reported as a CPU problem. Memory problems are still recognised only from logs. |
 | Two things broke at once? | It names one cause and lists the other suspects under "also check". |
 
 ## Dashboard
