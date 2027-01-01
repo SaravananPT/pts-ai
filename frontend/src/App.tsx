@@ -183,7 +183,10 @@ function BenchmarkTable({ set }: { set: BenchmarkSet }) {
 }
 
 function HeldoutTable() {
+  const [all, setAll] = useState(false);
+  const rows = all ? heldoutRows : heldoutRows.filter((r) => r.main);
   return (
+    <>
     <div
       className="overflow-x-auto rounded-[10px] border mb-3"
       style={{ background: C.surface, borderColor: C.border }}
@@ -191,7 +194,7 @@ function HeldoutTable() {
       <table className="w-full border-collapse min-w-[720px]">
         <thead>
           <tr>
-            {["Architecture", "Correct", "95% CI", "False alarms", "LLM calls", "Cost / incident"].map((h) => (
+            {["Version", "Correct", "95% CI", "False alarms", "AI calls", "Cost / incident"].map((h) => (
               <th
                 key={h}
                 className="text-left px-3.5 py-3 mono text-[11px] tracking-wider uppercase font-semibold border-b"
@@ -203,7 +206,7 @@ function HeldoutTable() {
           </tr>
         </thead>
         <tbody>
-          {heldoutRows.map((r) => {
+          {rows.map((r) => {
             const pct = (r.correct / r.cases) * 100;
             const cell = "px-3.5 py-2.5 border-b mono text-[13px] whitespace-nowrap";
             return (
@@ -253,6 +256,15 @@ function HeldoutTable() {
         </tbody>
       </table>
     </div>
+      <button
+        onClick={() => setAll(!all)}
+        aria-expanded={all}
+        className="mb-4 text-[13px] px-3 py-1.5 rounded-[8px] border cursor-pointer"
+        style={{ background: C.surface2, color: C.ink, borderColor: C.border }}
+      >
+        {all ? "Show the main 6" : `Show all ${heldoutRows.length} versions`}
+      </button>
+    </>
   );
 }
 
@@ -504,7 +516,7 @@ export default function App() {
         {/* architectures */}
         <Section
           id="arch"
-          title="The designs I compared"
+          title="The building blocks I tested"
           note="Each takes an incident and returns a diagnosis, so the comparison is fair. What differs is who decides the steps."
         >
           <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
@@ -548,9 +560,9 @@ export default function App() {
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
             {[
-              { k: "51 / 54", l: "correct with the evidence router · original multi-agent V4: 30", accent: true },
-              { k: "0 / 17", l: "false alarms on healthy systems · original V4: 17" },
-              { k: "1.06", l: "LLM calls per case · original V4: 4.19" },
+              { k: "51 / 54", l: "correct with the final version · agent team alone (V4): 30", accent: true },
+              { k: "0 / 17", l: "false alarms on healthy systems · V4: 17" },
+              { k: "1.06", l: "AI calls per case · V4: 4.19" },
             ].map((t) => (
               <div
                 key={t.l}
@@ -577,7 +589,7 @@ export default function App() {
           <HeldoutTable />
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
             A failed call counts as a wrong answer. Cost is the list price; the runs used the free
-            tier. Overlapping intervals are not proof of a difference: the evidence router (51) and
+            tier. Overlapping intervals are not proof of a difference: the final version (51) and
             free rules (49) are statistically indistinguishable here.
           </p>
           <h3 className="text-[15px] font-semibold mb-3">Earlier benchmarks</h3>

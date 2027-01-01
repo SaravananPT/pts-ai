@@ -51,12 +51,12 @@ call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
 
 | Design | Correct | 95% CI | False alarms (healthy) | LLM calls / case |
 |---|---|---|---|---|
-| **Evidence router** | **51/54 (94.4%)** | 84.9–98.1 | **0/17** | **1.06** |
-| V1+ log rules (no LLM) | 49/54 (90.7%) | 80.1–96.0 | 0/17 | 0 |
-| V4e: V4 + evidence gate | 47/54 (87.0%) | 75.6–93.6 | 0/17 | 3.69 |
-| Single LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
-| V2 single agent | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
-| V4 original multi-agent | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
+| **Final version** (evidence router) | **51/54 (94.4%)** | 84.9–98.1 | **0/17** | **1.06** |
+| Simple rules, no AI (V1+) | 49/54 (90.7%) | 80.1–96.0 | 0/17 | 0 |
+| Agent team + evidence check (V4e) | 47/54 (87.0%) | 75.6–93.6 | 0/17 | 3.69 |
+| One LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
+| One agent with tools (V2) | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
+| Agent team, no evidence check (V4) | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
 
 ![Held-out benchmark](docs/images/dashboard.png)
 
