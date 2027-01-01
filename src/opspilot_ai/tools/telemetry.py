@@ -18,17 +18,36 @@ import httpx
 from prometheus_client.parser import text_string_to_metric_families
 from pydantic import BaseModel, Field
 
-from opspilot_ai.guardrails.redaction import redact
+from opspilot_ai.guardrails.redaction import redact, redact_value
 
 # Operational endpoints that aren't business traffic; excluded from the metrics
 # an architecture reasons over.
 _INFRA_PATHS = frozenset({"/health", "/ready", "/metrics", "/_control/fault", "/_debug/logs"})
 
 
+_LOG_METADATA = frozenset(
+    {"timestamp", "time", "ts", "trace_id", "span_id", "request_id", "level", "service", "logger"}
+)
+
+
+def _log_text(entry: object) -> str:
+    """The readable part of a log entry. Structured entries without a ``message`` are
+    shown as ``event key=value``; ids and timestamps are left out, because their random
+    digits can look like an error code."""
+    if not isinstance(entry, dict):
+        return str(entry)
+    if "message" in entry:
+        return str(entry["message"])
+    fields = [
+        f"{k}={v}" for k, v in entry.items() if k != "event" and str(k).lower() not in _LOG_METADATA
+    ]
+    return " ".join([str(entry.get("event", "")), *fields]).strip()
+
+
 def log_messages(logs: list[Any]) -> list[str]:
     """Extract raw log message strings from log entries (dicts or plain strings),
     for deterministic signature matching. Secrets and personal data are removed."""
-    return [redact(str(e.get("message", e)) if isinstance(e, dict) else str(e)) for e in logs]
+    return [redact(_log_text(e)) for e in logs]
 
 
 def format_log_lines(
@@ -41,9 +60,8 @@ def format_log_lines(
     smuggling multi-line injected instructions. Logs are untrusted data."""
     out: list[str] = []
     for entry in logs[:max_lines]:
-        msg = entry.get("message", "") if isinstance(entry, dict) else entry
         # Redact before cutting, so a secret cannot survive as a half-matched prefix.
-        clean = " ".join(redact(str(msg)).split())[:max_len]
+        clean = " ".join(redact(_log_text(entry)).split())[:max_len]
         if clean:
             out.append(f"- {clean}")
     return "\n".join(out)
@@ -88,6 +106,7 @@ class ServiceMetrics(BaseModel):
         return max(outcomes, key=lambda k: outcomes[k])
 
 
+_FAMILIES = frozenset({"http_requests", "http_requests_total", "http_request_duration_seconds"})
 # One window serves a whole diagnosis; a later re-check takes a fresh one.
 _WINDOW_REUSE_S = 5.0
 
@@ -99,8 +118,12 @@ def _delta(before: ServiceMetrics, after: ServiceMetrics) -> ServiceMetrics:
         or after.latency_count < before.latency_count
         or (before.start_time_s is not None and before.start_time_s != after.start_time_s)
     )
-    if not (before.reachable and after.reachable) or after.unreadable or restarted:
-        return after  # down, just back, or counters began again: nothing to subtract
+    if not after.reachable or after.unreadable:
+        return after
+    if before.reachable and not before.unreadable and restarted:
+        return after  # counters began again, so they ARE recent
+    if not before.reachable or before.unreadable:
+        before = after  # no baseline: old totals must not pass for recent failures
     total = after.total_requests - before.total_requests
     failures = {
         dep: changed
@@ -113,8 +136,6 @@ def _delta(before: ServiceMetrics, after: ServiceMetrics) -> ServiceMetrics:
             }
         )
     }
-    if total <= 0 and not failures:
-        return after  # no traffic in the window: the totals are all we know
     seconds = after.latency_sum_s - before.latency_sum_s
     count = after.latency_count - before.latency_count
     return after.model_copy(
@@ -164,7 +185,22 @@ class TelemetryTool:
             except (httpx.HTTPError, ValueError):
                 return []  # a crashed service cannot serve its logs; that must not stop us
         logs = body.get("logs", []) if isinstance(body, dict) else []
-        return logs if isinstance(logs, list) else []
+        if not isinstance(logs, list):
+            return []
+        # Redacted here, where logs enter, so no consumer (rules, LLM, MCP, storage) can
+        # see a secret. The simulation's fault-control lines name the injected fault,
+        # which is the answer key, so they are dropped like its gauge is.
+        return [
+            redact_value(e)
+            for e in logs
+            if not (
+                isinstance(e, dict)
+                and (
+                    str(e.get("event", "")).startswith("fault.")
+                    or e.get("path") == "/_control/fault"
+                )
+            )
+        ]
 
     async def fetch_metrics(self, service: str) -> ServiceMetrics:
         if self._window <= 0:
@@ -208,7 +244,9 @@ class TelemetryTool:
         start_time: float | None = None
         dep_failures: dict[str, dict[str, int]] = {}
 
+        seen = False
         for family in text_string_to_metric_families(text):
+            seen = seen or family.name.removeprefix("sim_") in _FAMILIES
             for sample in family.samples:
                 name = sample.name.removeprefix("sim_")  # the simulation's own prefix
                 labels, value = sample.labels, sample.value
@@ -234,6 +272,7 @@ class TelemetryTool:
         avg_latency = latency_sum / latency_count if latency_count else 0.0
         return ServiceMetrics(
             service=service,
+            unreadable=not seen,  # valid text, but none of the metrics we need
             total_requests=total,
             error_requests=errors,
             avg_latency_s=avg_latency,

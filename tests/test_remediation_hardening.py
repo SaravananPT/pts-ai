@@ -244,6 +244,20 @@ async def test_restart_cooldown_and_hourly_limit(tmp_path: Path) -> None:
     assert ex.calls == 4
 
 
+async def test_a_worker_that_outlives_its_lease_does_not_restart(tmp_path: Path) -> None:
+    clock, ex = _Clock(), _Exec()
+
+    class _Stalls(_Verifier):
+        async def capture_baseline(self, service: str) -> Any:
+            clock.now += timedelta(seconds=301)
+
+    wf, pid = _approved(tmp_path, ex, clock, verifier=_Stalls())
+    with pytest.raises(WorkflowError, match="did not run"):
+        await wf.execute(pid, actor="approver")
+    assert ex.calls == 0
+    assert wf.get(pid).state == "failed"
+
+
 async def test_restart_timeout_is_recorded_as_unknown(tmp_path: Path) -> None:
     class _Hangs(_Exec):
         def execute(self, action: RemediationAction) -> str:

@@ -44,3 +44,23 @@ async def test_monitoring_outage_never_proposes_a_restart() -> None:
     dark = {n: ServiceSignal(service=n, reachable=False, total_requests=0) for n in TOPO.names()}
     diagnosis = await _run(case.model_copy(update={"signals": dark}))
     assert plan_remediation(diagnosis).action is None
+
+
+async def test_completed_calls_are_still_charged_when_a_later_one_fails() -> None:
+    class _WeakAnswer(Architecture):
+        name = "weak"
+
+        async def investigate(self, incident: Incident) -> Diagnosis:
+            return Diagnosis(
+                incident_id="I", architecture="weak", llm_calls=1, tokens=1200, cost_usd=0.02
+            )
+
+    charged = 0
+    for case in build_split("dev"):
+        tel = FixtureTelemetry(case)
+        router = EvidenceRouter(tel, TOPO, V1PlusLogRules(tel, TOPO), _Down(), mid=_WeakAnswer())
+        d = await router.investigate(Incident(incident_id="I", description="x"))
+        if d.degraded_reason and router.last_decision and router.last_decision.tier == "mid":
+            charged += 1
+            assert (d.llm_calls, d.tokens, d.cost_usd) == (1, 1200, 0.02)
+    assert charged > 0

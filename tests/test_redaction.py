@@ -9,7 +9,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from opspilot_ai.architectures.langchain_model import LLMInvoker
-from opspilot_ai.guardrails.redaction import redact
+from opspilot_ai.guardrails.redaction import redact, redact_value
 from opspilot_ai.tools.telemetry import format_log_lines, log_messages
 
 # Fake values, built from parts so the repository secret scan stays strict.
@@ -29,6 +29,10 @@ _PEM = "RSA PRIVATE" + " KEY-----"
         ("jwt eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl rejected", "eyJzdWIiOi"),
         ("using sk-live-abcdef1234567890", "abcdef1234567890"),
         (f"aws {FAKE_AWS_KEY} denied", FAKE_AWS_KEY),
+        ("Cookie: a=x; b=Hunter2Pass", "Hunter2Pass"),
+        ("Set-Cookie: sid=Hunter2Pass; Path=/", "Hunter2Pass"),
+        ("Authorization: Bearer abc123", "abc123"),
+        ("accessToken=abc123 sent", "abc123"),
         ("charge failed for jane.doe@example.com", "jane.doe"),
         ("card 4111 1111 1111 1111 declined", "4111 1111"),
         (f"-----BEGIN {_PEM}\nMIIEow\n-----END {_PEM}", "MIIEow"),
@@ -45,6 +49,10 @@ def test_secrets_are_removed(text: str, secret: str) -> None:
         "FATAL: missing required env var PAYMENT_API_KEY",
         "password authentication failed for user svc_app",
         "x509: certificate has expired or is not yet valid",
+        "tokenizer: timeout",
+        "tokens: 500 of 1000 used",
+        "password: missing required env var PAYMENT_API_KEY",
+        "token: expired",
         "401 from token issuer; cannot refresh",
         "HikariPool-1 timeout acquiring connection after 3000ms",
         "order 1234567890123456 failed: No space left on device",
@@ -80,3 +88,13 @@ async def test_every_llm_request_is_redacted() -> None:
         _Model(), [HumanMessage(content="password=Hunter2Pass"), HumanMessage(content=blocks)]
     )
     assert "Hunter2Pass" not in str([m.content for m in sent])
+
+
+def test_structured_fields_are_redacted_by_name_at_any_depth() -> None:
+    entry = {"event": "login", "token": "abc", "ctx": {"db_password": "x1", "user": "svc"}, "n": 3}
+    assert redact_value(entry) == {
+        "event": "login",
+        "token": "<redacted>",
+        "ctx": {"db_password": "<redacted>", "user": "svc"},
+        "n": 3,
+    }

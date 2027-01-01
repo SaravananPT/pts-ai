@@ -19,8 +19,8 @@ class ServiceNode(BaseModel):
     name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
     url: str = Field(pattern=r"^https?://")
     depends_on: list[str] = Field(default_factory=list)
-    # Only services marked here can ever be restarted. Off unless stated, so a new
-    # system starts as diagnosis only.
+    # Only the built-in demo services can be restarted: the executor restarts local
+    # demo containers, never the systems listed in a custom file.
     restartable: bool = False
 
 
@@ -70,7 +70,13 @@ def configured_topology() -> Topology:
     path = get_settings().topology_file
     if not path:
         return default_topology()
-    return Topology.model_validate_json(Path(path).read_text())
+    topology = Topology.model_validate_json(Path(path).read_text())
+    if topology.restartable():
+        raise ValueError(
+            "restartable is not supported in a topology file: there is no executor for your "
+            "own infrastructure yet, so custom services are diagnosis-only"
+        )
+    return topology
 
 
 def default_topology(host: str = "localhost", port_offset: int | None = None) -> Topology:

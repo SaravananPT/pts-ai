@@ -445,8 +445,9 @@ class RemediationWorkflow:
         now = self._clock()
         busy = db.execute(
             "SELECT json_extract(action_json, '$.target') AS target FROM proposals "
-            "WHERE state='executing' AND executing_since >= ? AND proposal_id != ?",
-            ((now - EXECUTION_LEASE).isoformat(), p.proposal_id),
+            "WHERE state='executing' AND (executing_since >= ? OR dispatched_at >= ?) "
+            "AND proposal_id != ?",
+            (*[(now - EXECUTION_LEASE).isoformat()] * 2, p.proposal_id),
         ).fetchone()
         if busy is not None:
             raise WorkflowError(f"another execution is in progress ({busy['target']}); wait for it")
@@ -476,7 +477,17 @@ class RemediationWorkflow:
         Returns False if the approval has expired. Raises if this worker no longer
         owns the execution (it stalled past the lease and recovery closed it)."""
         now = self._clock().isoformat()
+        lease_start = (self._clock() - EXECUTION_LEASE).isoformat()
         with self._tx() as db:
+            # The lease is what keeps other executions out. Once it has passed, another
+            # one may be running, so this worker must not act any more.
+            late = db.execute(
+                "UPDATE proposals SET state='failed' WHERE proposal_id=? AND state='executing' "
+                "AND dispatched_at IS NULL AND executing_since < ?",
+                (pid, lease_start),
+            )
+            if late.rowcount == 1:
+                self._audit(db, pid, actor, "failed", "stalled before dispatch; it never ran")
             cur = db.execute(
                 "UPDATE proposals SET dispatched_at=? WHERE proposal_id=? "
                 "AND state='executing' AND dispatched_at IS NULL AND approval_expires_at > ?",

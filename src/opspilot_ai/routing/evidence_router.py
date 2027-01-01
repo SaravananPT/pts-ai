@@ -121,10 +121,19 @@ class EvidenceRouter(Architecture):
         assessment = assess_evidence(evidence, self._topology.names())
 
         blind = [e.service for e in evidence if e.service and e.data.get("unreadable")]
-        if blind and not root_candidates(assessment):
+        idle = not any(
+            e.data.get("total_requests")
+            for e in evidence
+            if (e.source or "").startswith("metrics:")
+        )
+        if (blind or idle) and not root_candidates(assessment):
             # Nothing looks wrong in what we can see, but we cannot see everything. No
             # model can fix missing data, so do not pay one to guess.
-            reason = f"cannot read metrics from: {', '.join(blind)}"
+            reason = (
+                f"cannot read metrics from: {', '.join(blind)}"
+                if blind
+                else "no requests seen in the measured period, so health cannot be judged"
+            )
             self.last_decision = RouteDecision(TIER_NO_DATA, reason)
             return Diagnosis(
                 incident_id=incident.incident_id,
@@ -160,10 +169,13 @@ class EvidenceRouter(Architecture):
             diag.verdict = Verdict.INCIDENT
             diag.tool_calls += tool_calls
         else:
+            spent: list[Diagnosis] = []
             try:
-                diag = await self._escalate(incident, decision, assessment)
+                diag = await self._escalate(incident, decision, assessment, spent)
             except Exception as exc:  # provider outage, quota, timeout, agent failure
                 diag = self._degraded(incident, probe, evidence, type(exc).__name__)
+                for finished in spent:  # calls that did complete were still paid for
+                    _fold(diag, finished)
             diag.tool_calls += tool_calls
             if probe is not None:
                 _fold(diag, probe)
@@ -199,7 +211,11 @@ class EvidenceRouter(Architecture):
         )
 
     async def _escalate(
-        self, incident: Incident, decision: RouteDecision, assessment: EvidenceAssessment
+        self,
+        incident: Incident,
+        decision: RouteDecision,
+        assessment: EvidenceAssessment,
+        spent: list[Diagnosis],
     ) -> Diagnosis:
         if decision.tier == TIER_MID and self._mid is not None:
             mid = await self._mid.investigate(incident)
@@ -214,6 +230,7 @@ class EvidenceRouter(Architecture):
                 mid.architecture = f"{self.name}->{self._mid.name}"
                 return mid
             # Mid answer unsupported by evidence: escalate once to heavy.
+            spent.append(mid)
             heavy = await self._heavy.investigate(incident)
             heavy.architecture = f"{self.name}->{self._mid.name}->{self._heavy.name}"
             _fold(heavy, mid)

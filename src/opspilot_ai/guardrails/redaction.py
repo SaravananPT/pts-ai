@@ -15,10 +15,18 @@ the diagnosis needs it.
 from __future__ import annotations
 
 import re
+from typing import Any
 
+# A field name ENDING in one of these: "db_password", "PAYMENT_API_KEY", "accessToken",
+# but not "tokenizer" or "tokens".
 _NAMES = (
-    r"(?:[\w.-]{0,40}(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key"
-    r"|authorization|credential|session[_-]?id|cookie)[\w.-]{0,40})"
+    r"[\w.-]{0,40}(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key(?:[_-]?id)?"
+    r"|private[_-]?key|secret[_-]?key|credentials?|session[_-]?id)"
+)
+# Ordinary words after "password:" describe a failure; the diagnosis needs them.
+_PROSE = (
+    r"(?:missing|invalid|expired|required|incorrect|rejected|denied|not|failed|failure|timeout"
+    r"|unauthorized|is|was|has|cannot|must|null|none|empty|authentication)(?![\w!@#$%^&*-])"
 )
 
 _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -33,6 +41,12 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"(\b[a-z][a-z0-9+.-]{0,20}://[^\s:/@]{0,200}):[^\s@]{1,500}@", re.I),
         r"\1:<redacted>@",
     ),
+    # Whole cookie headers: any cookie can be a session.
+    (re.compile(r"(\b(?:set-)?cookie[\"']?\s*[:=]\s*)[^\r\n]+", re.I), r"\1<redacted>"),
+    (
+        re.compile(r"(\bauthorization[\"']?\s*[:=]\s*[\"']?(?:[A-Za-z]+\s+)?)[^\s\"',;]+", re.I),
+        r"\1<redacted>",
+    ),
     (re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}", re.I), r"\1 <redacted>"),
     (re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]*"), "<redacted:jwt>"),
     (
@@ -46,7 +60,7 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # name=value, name: value and "name": "value"
     (
         re.compile(
-            rf"""(\b{_NAMES}["']?\s*[:=]\s*)(?!["']?<redacted|["']?(?:Bearer|Basic)\s)"""
+            rf"""(\b{_NAMES}["']?\s*[:=]\s*)(?!["']?<redacted|["']?{_PROSE})"""
             r"""("[^"]*"|'[^']*'|[^\s,;&}]+)""",
             re.I,
         ),
@@ -54,6 +68,7 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\b[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}\b"), "<redacted:email>"),
 )
+_SENSITIVE_KEY = re.compile(rf"(?:{_NAMES}|authorization|(?:set-)?cookie)", re.I)
 _CARD = re.compile(r"(?<![\w.-])\d(?:[ -]?\d){12,18}(?![\w-])")
 
 
@@ -75,3 +90,16 @@ def redact(text: str) -> str:
     for pattern, replacement in _RULES:
         text = pattern.sub(replacement, text)
     return _CARD.sub(_card, text)
+
+
+def redact_value(value: Any, key: str = "") -> Any:
+    """``redact`` for structured data: also hides values whose field name is sensitive."""
+    if isinstance(value, dict):
+        return {k: redact_value(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_value(v, key) for v in value]
+    if isinstance(value, str):
+        if _SENSITIVE_KEY.fullmatch(key) and value:
+            return "<redacted>"
+        return redact(value)
+    return value

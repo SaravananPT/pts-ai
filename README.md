@@ -138,7 +138,7 @@ and set `OPSPILOT_TOPOLOGY_FILE`. Each service must serve Prometheus `/metrics` 
 `http_requests_total` and `http_request_duration_seconds`; adding
 `dependency_requests_total{dependency,outcome}` lets it follow a failure between
 services. Logs are read from `/_debug/logs` when present. Every service is
-diagnosis-only unless you mark it `"restartable": true`.
+diagnosis-only: restarts work only on the built-in demo services for now.
 
 This has been tested with stand-in services, not in a company's production system. It
 does not yet read from Datadog, CloudWatch, Loki or Kubernetes.
@@ -150,7 +150,7 @@ does not yet read from Datadog, CloudWatch, Loki or Kubernetes.
 | The AI provider is down. Now what? | The free rules still answer, marked unconfirmed. Nothing is restarted on that answer. |
 | Do my passwords reach the AI? | Recognisable secrets, emails and card numbers are removed from logs before storage and again before every AI request. This is pattern-based, so it cannot catch everything. |
 | Can it restart a service over and over? | One restart at a time, 10 minutes between restarts of a service, at most 2 per hour. Each needs its own human approval. |
-| Will last week's errors confuse it? | Live diagnosis looks at what changed in the last few seconds, not at totals since startup. With no traffic in that time it falls back to totals. |
+| Will last week's errors confuse it? | Live diagnosis looks at what changed in the last few seconds, not at totals since startup. With no traffic in that time it says it cannot judge. |
 | What if it cannot read a service? | It says which one, instead of calling it healthy or crashed. |
 | Two things broke at once? | It names one cause and lists the other suspects under "also check". |
 

@@ -14,6 +14,7 @@ executed or interpreted as instructions.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from opspilot_ai.tools.telemetry import ServiceMetrics
@@ -22,7 +23,14 @@ from opspilot_ai.tools.telemetry import ServiceMetrics
 # specificity when classifying (memory/cpu/crash are more specific than the
 # generic error/latency buckets).
 LOG_SIGNATURES: dict[str, tuple[str, ...]] = {
-    "memory": ("oom", "out of memory", "oomkilled", "heap", "gc overhead", "memory limit"),
+    "memory": (
+        "oom",
+        "oomkill",
+        "out of memory",
+        "heap",
+        "gc overhead",
+        "memory limit",
+    ),
     "cpu": ("cpu throttl", "cfs_throttled", "load average", "cpu pressure"),
     "crash": (
         "no such host",
@@ -65,14 +73,18 @@ LOG_SIGNATURES: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Too short to match inside other text ("room", or "429" inside a longer number).
+_WHOLE_WORDS = frozenset({"oom", "429"})
+
 _CLASSIFY_ORDER = ("memory", "cpu", "crash", "latency", "error")
 
 
 def classify_logs(logs: Iterable[str]) -> str | None:
     """Return the fault_type whose signature appears in the logs, or None."""
     text = " ".join(logs).lower()
+    words = set(re.findall(r"[a-z0-9]+", text))
     for fault in _CLASSIFY_ORDER:
-        if any(sig in text for sig in LOG_SIGNATURES[fault]):
+        if any(sig in (words if sig in _WHOLE_WORDS else text) for sig in LOG_SIGNATURES[fault]):
             return fault
     return None
 

@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from mcp.server.mcpserver import MCPServer
 
+from opspilot_ai.guardrails.redaction import redact_value
 from opspilot_ai.knowledge.runbooks import default_runbooks
 from opspilot_ai.tools.telemetry import TelemetryTool
 from opspilot_ai.tools.topology import Topology, configured_topology
@@ -54,7 +55,7 @@ def build_mcp_server(
     @server.tool()
     async def get_service_logs(service: str, limit: int = 40) -> list[dict[str, Any]]:
         """Recent structured log lines for a service."""
-        return await backend.fetch_logs(service, limit)
+        return [redact_value(e) for e in await backend.fetch_logs(service, limit)]
 
     @server.tool()
     async def get_runbook(fault_type: str, query: str = "") -> dict[str, Any]:
