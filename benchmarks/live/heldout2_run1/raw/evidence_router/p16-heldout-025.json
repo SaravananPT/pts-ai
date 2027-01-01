@@ -1,0 +1,119 @@
+{
+ "incident_id": "INC-p16-heldout-025",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.02, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.051,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.01, avg_latency=0.04s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.043,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.01, avg_latency=0.06s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.055,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- keepalive ping to peer ok\n- background compaction finished\n- readiness probe ok\n- deprecated TLS 1.1 client refused\n- cpu throttled for 40ms during image pull",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "background compaction finished",
+     "readiness probe ok",
+     "deprecated TLS 1.1 client refused",
+     "cpu throttled for 40ms during image pull"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished\n- GET /health 200 in 2ms\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "GET /health 200 in 2ms",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed\n- GET /checkout 200 in 42ms\n- background compaction finished",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "GET /checkout 200 in 42ms",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "inconclusive",
+ "verdict": "healthy",
+ "abstention_reason": "model and evidence agree: healthy",
+ "validation_notes": [
+  "system_state=healthy"
+ ],
+ "llm_calls": 3,
+ "tool_calls": 15,
+ "tokens": 2032,
+ "cost_usd": 0.0009594,
+ "latency_s": 18.33926641599828,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

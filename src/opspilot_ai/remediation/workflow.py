@@ -17,6 +17,9 @@ Guarantees, each covered by a test:
 * **Single execution:** ``approved → executing`` is one ``UPDATE ... WHERE
   state='approved'``. Under concurrent execute requests exactly one wins; the
   others see a conflict. Durable, so a restart cannot re-run it.
+* **No restart storms:** one execution at a time across the system, a cooldown per
+  service, and an hourly limit per service. If restarting did not help twice, a
+  person has to find out why.
 * **Separation of duties:** the approver identity must differ from the proposer's.
 * **Expiry:** proposals and approvals expire. Acting on an expired one fails, and
   the approval is checked again in the same statement that records the dispatch.
@@ -47,6 +50,7 @@ planner, and only allowlisted actions on simulated services are executed.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import uuid
@@ -57,6 +61,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
+from opspilot_ai.remediation.executor import ExecutionTimeoutError
 from opspilot_ai.schemas.remediation import RemediationAction, VerificationResult
 
 PROPOSAL_TTL = timedelta(minutes=15)
@@ -64,6 +69,9 @@ APPROVAL_TTL = timedelta(minutes=10)
 # A healthy execution finishes well within this (restart + verification);
 # only rows stuck longer are treated as interrupted by a crash.
 EXECUTION_LEASE = timedelta(minutes=5)
+# Same-service limits. A refused request stays approved and can be retried later.
+RESTART_COOLDOWN = timedelta(minutes=10)
+MAX_RESTARTS_PER_HOUR = 2
 _MIGRATIONS = {"executing_since": "TEXT", "dispatched_at": "TEXT"}
 
 _SCHEMA = """
@@ -377,6 +385,7 @@ class RemediationWorkflow:
         with self._tx() as db:
             # The single-execution guarantee: exactly one caller moves it out of
             # 'approved'. Every other concurrent caller gets rowcount 0.
+            self._check_restart_limits(db, p)
             now = self._clock().isoformat()
             cur = db.execute(
                 "UPDATE proposals SET state='executing', executing_since=? "
@@ -404,9 +413,12 @@ class RemediationWorkflow:
                     "failed",
                     {"aborted": "approval expired before dispatch; the action never ran"},
                 )
-            output = self._executor.execute(action)
+            # In a thread: a slow restart must not freeze every other API request.
+            output = await asyncio.to_thread(self._executor.execute, action)
         except WorkflowError:
             raise
+        except ExecutionTimeoutError as exc:  # it may still have happened
+            return self._finish(proposal_id, actor, "outcome_unknown", {"error": str(exc)})
         except Exception as exc:  # recorded and surfaced, never silently retried
             return self._finish(proposal_id, actor, "failed", {"error": type(exc).__name__})
         try:
@@ -427,6 +439,37 @@ class RemediationWorkflow:
             {"output": output, "verification": verification.model_dump()},
         )
 
+    def _check_restart_limits(self, db: sqlite3.Connection, p: Proposal) -> None:
+        """Refuse an execution that overlaps or repeats another. Runs inside the same
+        write transaction as the claim, so two requests cannot both pass."""
+        now = self._clock()
+        busy = db.execute(
+            "SELECT json_extract(action_json, '$.target') AS target FROM proposals "
+            "WHERE state='executing' AND (executing_since >= ? OR dispatched_at >= ?) "
+            "AND proposal_id != ?",
+            (*[(now - EXECUTION_LEASE).isoformat()] * 2, p.proposal_id),
+        ).fetchone()
+        if busy is not None:
+            raise WorkflowError(f"another execution is in progress ({busy['target']}); wait for it")
+        recent = [
+            datetime.fromisoformat(r["dispatched_at"])
+            for r in db.execute(
+                "SELECT dispatched_at FROM proposals WHERE dispatched_at >= ? "
+                "AND json_extract(action_json, '$.target') = ?",
+                ((now - timedelta(hours=1)).isoformat(), p.action.target),
+            )
+        ]
+        if len(recent) >= MAX_RESTARTS_PER_HOUR:
+            raise WorkflowError(
+                f"{p.action.target} was already restarted {len(recent)} times in the last hour; "
+                "restarting is not fixing it, investigate manually"
+            )
+        if recent and now - max(recent) < RESTART_COOLDOWN:
+            raise WorkflowError(
+                f"{p.action.target} was restarted less than "
+                f"{int(RESTART_COOLDOWN.total_seconds() // 60)} minutes ago; let it settle first"
+            )
+
     def _dispatch(self, pid: str, actor: str, action: RemediationAction) -> bool:
         """Durable intent marker, committed BEFORE the side effect, so crash recovery
         can tell "never ran" from "may have run".
@@ -434,7 +477,17 @@ class RemediationWorkflow:
         Returns False if the approval has expired. Raises if this worker no longer
         owns the execution (it stalled past the lease and recovery closed it)."""
         now = self._clock().isoformat()
+        lease_start = (self._clock() - EXECUTION_LEASE).isoformat()
         with self._tx() as db:
+            # The lease is what keeps other executions out. Once it has passed, another
+            # one may be running, so this worker must not act any more.
+            late = db.execute(
+                "UPDATE proposals SET state='failed' WHERE proposal_id=? AND state='executing' "
+                "AND dispatched_at IS NULL AND executing_since < ?",
+                (pid, lease_start),
+            )
+            if late.rowcount == 1:
+                self._audit(db, pid, actor, "failed", "stalled before dispatch; it never ran")
             cur = db.execute(
                 "UPDATE proposals SET dispatched_at=? WHERE proposal_id=? "
                 "AND state='executing' AND dispatched_at IS NULL AND approval_expires_at > ?",

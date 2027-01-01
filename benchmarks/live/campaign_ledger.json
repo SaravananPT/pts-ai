@@ -35,6 +35,10 @@
     "2026-12-22": {
       "attempts": 405,
       "failed": 15
+    },
+    "2027-01-01": {
+      "attempts": 141,
+      "failed": 1
     }
   },
   "by_run": {
@@ -50,11 +54,15 @@
       "attempts": 520,
       "failed": 4
     },
+    "heldout2_run1": {
+      "attempts": 141,
+      "failed": 1
+    },
     "heldout_run1": {
       "attempts": 1683,
       "failed": 22
     }
   },
-  "total_attempts": 4234,
-  "total_failed": 87
+  "total_attempts": 4375,
+  "total_failed": 88
 }

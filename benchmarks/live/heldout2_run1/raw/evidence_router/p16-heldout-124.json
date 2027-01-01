@@ -1,0 +1,134 @@
+{
+ "incident_id": "INC-p16-heldout-124",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "order-service has a high error rate (0.94) and throws 5xx errors to api-gateway due to authentication/token and secret issues, while its downstream dependency payment-service is completely healthy.",
+   "supporting_evidence": [
+    "metrics:order-service",
+    "logs:order-service"
+   ],
+   "model_confidence": 1.0
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.56, avg_latency=0.15s, reachable=True, requests=100, dependency_failures={'order-service': {'5xx': 56}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 56,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 56
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.94, avg_latency=0.10s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 94,
+    "avg_latency_s": 0.101,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- 401 from token issuer; cannot refresh\n- metrics scrape completed in 11ms\n- password authentication failed for user svc_app\n- secret version 12 revoked; still mounted in pod\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "401 from token issuer; cannot refresh",
+     "metrics scrape completed in 11ms",
+     "password authentication failed for user svc_app",
+     "secret version 12 revoked; still mounted in pod",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- background compaction finished\n- OOMKilled: container exceeded memory limit\n- restored from snapshot of 12 March",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "OOMKilled: container exceeded memory limit",
+     "restored from snapshot of 12 March"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "validation_notes": [
+  "system_state=anomalous"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 16,
+ "tokens": 3468,
+ "cost_usd": 0.0017598000000000002,
+ "latency_s": 20.626368458004436,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

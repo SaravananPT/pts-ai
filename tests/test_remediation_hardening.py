@@ -20,7 +20,7 @@ from opspilot_ai.api.app import create_app
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.config.settings import Settings
 from opspilot_ai.guardrails.authorization import ActionAuthorizer
-from opspilot_ai.remediation.executor import DockerRestartExecutor
+from opspilot_ai.remediation.executor import DockerRestartExecutor, ExecutionTimeoutError
 from opspilot_ai.remediation.pipeline import ResolutionPipeline
 from opspilot_ai.remediation.workflow import (
     APPROVAL_TTL,
@@ -194,6 +194,77 @@ def test_empty_idempotency_key_means_no_key(tmp_path: Path) -> None:
         for _ in range(2)
     }
     assert len(ids) == 2
+
+
+def _approve_another(wf: RemediationWorkflow, target: str = "payment-service") -> str:
+    p, _ = wf.propose(
+        incident_id="INC-N",
+        action=RemediationAction(action_type="restart_service", target=target),
+        diagnosis={},
+        proposed_by="operator",
+        idempotency_key=None,
+    )
+    wf.decide(p.proposal_id, approve=True, approver="approver")
+    return p.proposal_id
+
+
+async def test_simultaneous_approved_requests_restart_once(tmp_path: Path) -> None:
+    class _Slow(_Verifier):
+        async def capture_baseline(self, service: str) -> Any:
+            await asyncio.sleep(0.02)
+
+    ex = _Exec()
+    wf, first = _approved(tmp_path, ex, _Clock(), verifier=_Slow())
+    ids = [first, *(_approve_another(wf) for _ in range(4)), _approve_another(wf, "order-service")]
+    results = await asyncio.gather(
+        *(wf.execute(i, actor="approver") for i in ids), return_exceptions=True
+    )
+    assert ex.calls == 1
+    assert sum(isinstance(r, WorkflowError) for r in results) == 5
+
+
+async def test_restart_cooldown_and_hourly_limit(tmp_path: Path) -> None:
+    ex, clock = _Exec(), _Clock()
+    wf, first = _approved(tmp_path, ex, clock)
+    await wf.execute(first, actor="approver")
+
+    again = _approve_another(wf)
+    with pytest.raises(WorkflowError, match="let it settle"):
+        await wf.execute(again, actor="approver")
+    other = _approve_another(wf, "order-service")  # a different service is not blocked
+    await wf.execute(other, actor="approver")
+
+    clock.now += timedelta(minutes=10)
+    await wf.execute(_approve_another(wf), actor="approver")
+    clock.now += timedelta(minutes=11)
+    with pytest.raises(WorkflowError, match="not fixing it"):
+        await wf.execute(_approve_another(wf), actor="approver")
+    clock.now += timedelta(hours=1)
+    await wf.execute(_approve_another(wf), actor="approver")
+    assert ex.calls == 4
+
+
+async def test_a_worker_that_outlives_its_lease_does_not_restart(tmp_path: Path) -> None:
+    clock, ex = _Clock(), _Exec()
+
+    class _Stalls(_Verifier):
+        async def capture_baseline(self, service: str) -> Any:
+            clock.now += timedelta(seconds=301)
+
+    wf, pid = _approved(tmp_path, ex, clock, verifier=_Stalls())
+    with pytest.raises(WorkflowError, match="did not run"):
+        await wf.execute(pid, actor="approver")
+    assert ex.calls == 0
+    assert wf.get(pid).state == "failed"
+
+
+async def test_restart_timeout_is_recorded_as_unknown(tmp_path: Path) -> None:
+    class _Hangs(_Exec):
+        def execute(self, action: RemediationAction) -> str:
+            raise ExecutionTimeoutError("no answer")
+
+    wf, pid = _approved(tmp_path, _Hangs(), _Clock())
+    assert (await wf.execute(pid, actor="approver")).state == "outcome_unknown"
 
 
 # --- recovery verification --------------------------------------------------------

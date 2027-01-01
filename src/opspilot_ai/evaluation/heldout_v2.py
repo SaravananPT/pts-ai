@@ -52,7 +52,7 @@ from opspilot_ai.evaluation.scenarios import RootCause
 from opspilot_ai.guardrails.evidence_validation import assess_evidence
 from opspilot_ai.routing.evidence_router import decide_route
 from opspilot_ai.schemas.incident import Incident
-from opspilot_ai.tools.topology import default_topology
+from opspilot_ai.tools.topology import Topology, default_topology
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA_PATH = ROOT / "evaluation_data" / "heldout_v2" / "cases.jsonl"
@@ -415,22 +415,22 @@ def build_cases() -> list[DevOpsCase]:
     return cases
 
 
+def to_jsonl(cases: list[DevOpsCase]) -> str:
+    return "".join(json.dumps(c.model_dump(mode="json"), sort_keys=True) + "\n" for c in cases)
+
+
 def render_cases() -> str:
-    return "".join(
-        json.dumps(c.model_dump(mode="json"), sort_keys=True) + "\n" for c in build_cases()
-    )
+    return to_jsonl(build_cases())
 
 
-async def evaluate() -> dict[str, Any]:
+async def evaluate(cases: list[DevOpsCase], topo: Topology) -> dict[str, Any]:
     """Free, deterministic results: both rule baselines, and where the final router
     would send each case (which fixes how many LLM calls a live run needs)."""
-    topo = default_topology()
-    cases = build_cases()
     report: dict[str, Any] = {
         "kind": "deterministic offline evaluation (no LLM calls)",
         "cases": len(cases),
         "healthy": sum(c.expected_healthy for c in cases),
-        "sha256": hashlib.sha256(render_cases().encode()).hexdigest(),
+        "sha256": hashlib.sha256(to_jsonl(cases).encode()).hexdigest(),
         "baselines": {},
     }
     for name, cls in (("v1", V1Deterministic), ("v1_log_rules", V1PlusLogRules)):
@@ -465,13 +465,14 @@ async def evaluate() -> dict[str, Any]:
     return report
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_cli(name: str, data: Path, report: Path, cases: list[DevOpsCase], topo: Topology) -> int:
+    """Write the snapshot and its report, or with ``--check`` fail if they are stale."""
+    parser = argparse.ArgumentParser(description=f"{name}: free, deterministic evaluation")
     parser.add_argument("--check", action="store_true", help="fail if the files are stale")
     args = parser.parse_args()
     outputs = {
-        DATA_PATH: render_cases(),
-        REPORT_PATH: json.dumps(asyncio.run(evaluate()), indent=2) + "\n",
+        data: to_jsonl(cases),
+        report: json.dumps(asyncio.run(evaluate(cases, topo)), indent=2) + "\n",
     }
     for path, text in outputs.items():
         if args.check:
@@ -481,8 +482,12 @@ def main() -> int:
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
-    print("OK: heldout_v2 reproduces committed results" if args.check else "wrote heldout_v2")
+    print(f"OK: {name} reproduces committed results" if args.check else f"wrote {name}")
     return 0
+
+
+def main() -> int:
+    return run_cli("heldout_v2", DATA_PATH, REPORT_PATH, build_cases(), default_topology())
 
 
 if __name__ == "__main__":

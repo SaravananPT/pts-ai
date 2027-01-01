@@ -26,8 +26,20 @@ class ExecutionError(Exception):
     """An authorized action failed to execute."""
 
 
+class ExecutionTimeoutError(ExecutionError):
+    """No answer in time. The action MAY have happened: check the service."""
+
+
+_TIMEOUT_S = 90.0
+
+
 def _subprocess_runner(argv: list[str]) -> tuple[int, str]:
-    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=_TIMEOUT_S)
+    except subprocess.TimeoutExpired as exc:
+        raise ExecutionTimeoutError(
+            f"no answer after {_TIMEOUT_S:.0f}s; the restart may have happened"
+        ) from exc
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 

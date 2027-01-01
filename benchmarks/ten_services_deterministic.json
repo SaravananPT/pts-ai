@@ -1,0 +1,80 @@
+{
+  "kind": "deterministic offline evaluation (no LLM calls)",
+  "cases": 75,
+  "healthy": 15,
+  "sha256": "12ab26f28d8f343250d769f95ad99ff74e0276d8c2456ceb8d8688109835945e",
+  "baselines": {
+    "v1": {
+      "correct": 48,
+      "by_family": {
+        "healthy": "15/15",
+        "single": "21/35",
+        "shared-dependency": "9/15",
+        "two-failures": "3/10"
+      },
+      "missed": [
+        "ten-018",
+        "ten-019",
+        "ten-023",
+        "ten-024",
+        "ten-028",
+        "ten-029",
+        "ten-033",
+        "ten-034",
+        "ten-038",
+        "ten-039",
+        "ten-043",
+        "ten-044",
+        "ten-048",
+        "ten-049",
+        "ten-053",
+        "ten-054",
+        "ten-058",
+        "ten-059",
+        "ten-063",
+        "ten-064",
+        "ten-066",
+        "ten-067",
+        "ten-068",
+        "ten-069",
+        "ten-071",
+        "ten-073",
+        "ten-075"
+      ]
+    },
+    "v1_log_rules": {
+      "correct": 58,
+      "by_family": {
+        "healthy": "15/15",
+        "single": "28/35",
+        "shared-dependency": "12/15",
+        "two-failures": "3/10"
+      },
+      "missed": [
+        "ten-019",
+        "ten-023",
+        "ten-029",
+        "ten-033",
+        "ten-039",
+        "ten-043",
+        "ten-049",
+        "ten-053",
+        "ten-059",
+        "ten-063",
+        "ten-066",
+        "ten-067",
+        "ten-068",
+        "ten-069",
+        "ten-071",
+        "ten-073",
+        "ten-075"
+      ]
+    }
+  },
+  "final_router_first_tier": {
+    "deterministic_healthy": 10,
+    "deterministic_probe": 49,
+    "heavy": 15,
+    "mid": 1
+  }
+}

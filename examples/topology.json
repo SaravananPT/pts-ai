@@ -1,0 +1,8 @@
+{
+  "services": [
+    { "name": "web", "url": "http://localhost:9001", "depends_on": ["orders", "users"] },
+    { "name": "orders", "url": "http://localhost:9002", "depends_on": ["db-proxy"] },
+    { "name": "users", "url": "http://localhost:9003", "depends_on": ["db-proxy"] },
+    { "name": "db-proxy", "url": "http://localhost:9004" }
+  ]
+}

@@ -141,6 +141,12 @@ class Diagnosis(BaseModel):
     # Explicit verdict + abstention (Phase 15). None = not reported (historical archs).
     verdict: Verdict | None = None
     abstention_reason: str | None = None
+    # Set when the LLM was unavailable and only the free rules answered. Such an answer
+    # is shown to a person and never turned into a restart proposal.
+    degraded_reason: str | None = None
+    # Other services that look broken on their own, not because of something they call.
+    # More than one thing can fail at once; the top hypothesis names only one.
+    also_check: list[str] = Field(default_factory=list)
     # Deterministic evidence-validation notes recorded for the audit trail.
     validation_notes: list[str] = Field(default_factory=list)
     # Instrumentation for benchmarking (filled by the runner/clients).

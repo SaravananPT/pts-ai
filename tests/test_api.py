@@ -107,9 +107,7 @@ def test_app_reuses_one_shared_invoker_across_requests(monkeypatch: pytest.Monke
     # thus one process-wide rate limiter), not a fresh one per request.
     captured: list[object] = []
 
-    def fake_build(
-        name: str, *, llm_settings: object = None, shared_invoker: object = None
-    ) -> object:
+    def fake_build(name: str, *, shared_invoker: object = None, **_: object) -> object:
         captured.append(shared_invoker)
         return _StubArch()
 
