@@ -1,22 +1,46 @@
-"""Service dependency graph for the simulated environment.
+"""Service dependency graph: the built-in simulation, or your own services from a file.
 
 Used for cascade reasoning (which failures are causes vs. symptoms) and to know
-each service's HTTP endpoint. Static for now; a later phase can discover it.
+each service's HTTP endpoint. Set ``OPSPILOT_TOPOLOGY_FILE`` to a JSON file shaped like
+``Topology`` to diagnose other services (see ``examples/topology.json``).
 """
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pathlib import Path
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ServiceNode(BaseModel):
-    name: str
-    url: str
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+    url: str = Field(pattern=r"^https?://")
     depends_on: list[str] = Field(default_factory=list)
+    # Only services marked here can ever be restarted. Off unless stated, so a new
+    # system starts as diagnosis only.
+    restartable: bool = False
 
 
 class Topology(BaseModel):
-    services: list[ServiceNode]
+    model_config = ConfigDict(extra="forbid")
+
+    services: list[ServiceNode] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        names = [s.name for s in self.services]
+        if len(names) != len(set(names)):
+            raise ValueError("duplicate service name")
+        unknown = sorted({d for s in self.services for d in s.depends_on} - set(names))
+        if unknown:
+            raise ValueError(f"depends_on names unknown services: {unknown}")
+        return self
+
+    def restartable(self) -> list[str]:
+        return [s.name for s in self.services if s.restartable]
 
     def names(self) -> list[str]:
         return [s.name for s in self.services]
@@ -36,6 +60,19 @@ class Topology(BaseModel):
         return [s.name for s in self.services if s.name not in depended_on]
 
 
+def configured_topology() -> Topology:
+    """The operator's services when a file is configured, else the simulation.
+
+    Used by the running product. Evaluations call ``default_topology`` directly, so
+    their results never depend on local configuration."""
+    from opspilot_ai.config.settings import get_settings
+
+    path = get_settings().topology_file
+    if not path:
+        return default_topology()
+    return Topology.model_validate_json(Path(path).read_text())
+
+
 def default_topology(host: str = "localhost", port_offset: int | None = None) -> Topology:
     """The Phase-2 simulation: api-gateway -> order-service -> payment-service.
 
@@ -51,12 +88,19 @@ def default_topology(host: str = "localhost", port_offset: int | None = None) ->
                 name="api-gateway",
                 url=f"http://{host}:{p}",
                 depends_on=["order-service"],
+                restartable=True,
             ),
             ServiceNode(
                 name="order-service",
                 url=f"http://{host}:{p + 1}",
                 depends_on=["payment-service"],
+                restartable=True,
             ),
-            ServiceNode(name="payment-service", url=f"http://{host}:{p + 2}", depends_on=[]),
+            ServiceNode(
+                name="payment-service",
+                url=f"http://{host}:{p + 2}",
+                depends_on=[],
+                restartable=True,
+            ),
         ]
     )

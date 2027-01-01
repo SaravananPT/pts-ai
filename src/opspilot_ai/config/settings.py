@@ -157,6 +157,11 @@ class Settings(BaseSettings):
     # Host-port offset of the simulation (8080+offset ... 8082+offset), for hosts
     # where 8080-8082 are taken by something else. Must match the compose env.
     sim_port_offset: int = Field(default=0, ge=0, le=50_000)
+    # JSON file describing your own services; unset = the built-in simulation.
+    topology_file: str | None = None
+    # Live diagnosis looks at what changed during this many seconds, not at counters
+    # since each service started. 0 reads the raw counters.
+    telemetry_window_s: float = Field(default=5.0, ge=0, le=60)
     # Read-only directory of committed benchmark results served to the console.
     benchmarks_dir: str = "benchmarks"
     # Browser origins allowed to call the API (the Vite dev server by default).

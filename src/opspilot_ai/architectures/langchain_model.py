@@ -40,6 +40,7 @@ from tenacity import (
 )
 
 from opspilot_ai.config.settings import LLMSettings
+from opspilot_ai.guardrails.redaction import redact
 from opspilot_ai.llm.provider import get_provider_spec, resolve_model
 from opspilot_ai.llm.quota_gate import QuotaGate
 from opspilot_ai.llm.rate_limiter import RateLimiter
@@ -59,6 +60,22 @@ TRANSIENT_EXCEPTIONS: tuple[type[BaseException], ...] = (
     ServiceUnavailableError,
     asyncio.TimeoutError,
 )
+
+
+def _redacted(message: BaseMessage) -> BaseMessage:
+    content = message.content
+    if isinstance(content, str):
+        clean: Any = redact(content)
+    else:  # content blocks
+        clean = [
+            {**b, "text": redact(b["text"])}
+            if isinstance(b, dict) and isinstance(b.get("text"), str)
+            else redact(b)
+            if isinstance(b, str)
+            else b
+            for b in content
+        ]
+    return message if clean == content else message.model_copy(update={"content": clean})
 
 
 class LLMInvoker:
@@ -114,7 +131,10 @@ class LLMInvoker:
         )
 
     async def ainvoke(self, model: Any, messages: list[BaseMessage]) -> Any:
-        """Invoke a LangChain chat model under the shared policy."""
+        """Invoke a LangChain chat model under the shared policy.
+
+        Every LLM request in the project passes here, so secrets are removed here."""
+        messages = [_redacted(m) for m in messages]
         gate = self._quota_gate
         # With the global quota gate on, a provider 429 means another workload or
         # the provider's own window is exhausted: never retry it (that would burn

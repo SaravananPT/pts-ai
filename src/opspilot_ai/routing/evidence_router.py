@@ -37,12 +37,14 @@ from opspilot_ai.guardrails.evidence_validation import (
     assess_evidence,
     validate_claim,
 )
+from opspilot_ai.logging import get_logger
 from opspilot_ai.remediation.planner import evidence_corroborates
-from opspilot_ai.schemas.incident import Diagnosis, Evidence, Incident, Verdict
+from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus, Evidence, Incident, Verdict
 from opspilot_ai.tools.topology import Topology
 
 TIER_HEALTHY = "deterministic_healthy"
 TIER_PROBE = "deterministic_probe"
+TIER_NO_DATA = "no_data"
 TIER_MID = "mid"
 TIER_HEAVY = "heavy"
 
@@ -118,6 +120,22 @@ class EvidenceRouter(Architecture):
         )
         assessment = assess_evidence(evidence, self._topology.names())
 
+        blind = [e.service for e in evidence if e.service and e.data.get("unreadable")]
+        if blind and not root_candidates(assessment):
+            # Nothing looks wrong in what we can see, but we cannot see everything. No
+            # model can fix missing data, so do not pay one to guess.
+            reason = f"cannot read metrics from: {', '.join(blind)}"
+            self.last_decision = RouteDecision(TIER_NO_DATA, reason)
+            return Diagnosis(
+                incident_id=incident.incident_id,
+                architecture=f"{self.name}->{TIER_NO_DATA}",
+                evidence=evidence,
+                status=DiagnosisStatus.INCONCLUSIVE,
+                verdict=Verdict.INSUFFICIENT_EVIDENCE,
+                abstention_reason=reason,
+                tool_calls=tool_calls,
+            )
+
         probe: Diagnosis | None = None
         if not (assessment.system_state == "healthy" and not assessment.contradictions):
             probe = await self._probe.investigate(incident)
@@ -142,15 +160,43 @@ class EvidenceRouter(Architecture):
             diag.verdict = Verdict.INCIDENT
             diag.tool_calls += tool_calls
         else:
-            diag = await self._escalate(incident, decision, assessment)
+            try:
+                diag = await self._escalate(incident, decision, assessment)
+            except Exception as exc:  # provider outage, quota, timeout, agent failure
+                diag = self._degraded(incident, probe, evidence, type(exc).__name__)
             diag.tool_calls += tool_calls
             if probe is not None:
                 _fold(diag, probe)
 
+        named = diag.top_hypothesis.service if diag.top_hypothesis else None
+        diag.also_check = [s for s in root_candidates(assessment) if s != named]
         diag.evidence.append(
             Evidence(source="router", observation=f"route={decision.tier}: {decision.reason}")
         )
         return diag
+
+    def _degraded(
+        self,
+        incident: Incident,
+        probe: Diagnosis | None,
+        evidence: list[Evidence],
+        error: str,
+    ) -> Diagnosis:
+        """The AI is unavailable: give the on-call engineer what the free rules found,
+        clearly marked as unconfirmed, instead of an error page."""
+        get_logger("router").warning("router.degraded", error_type=error)
+        reason = f"AI unavailable ({error}); this is the free rules' unconfirmed answer"
+        return Diagnosis(
+            incident_id=incident.incident_id,
+            architecture=f"{self.name}->degraded",
+            hypotheses=[h.model_copy() for h in probe.hypotheses] if probe else [],
+            evidence=list(probe.evidence if probe else evidence),
+            recommended_remediation=probe.recommended_remediation if probe else None,
+            status=DiagnosisStatus.INCONCLUSIVE,
+            verdict=Verdict.INSUFFICIENT_EVIDENCE,
+            abstention_reason=reason,
+            degraded_reason=reason,
+        )
 
     async def _escalate(
         self, incident: Incident, decision: RouteDecision, assessment: EvidenceAssessment

@@ -80,7 +80,7 @@ export interface Diagnosis {
   hypotheses: Hypothesis[]; evidence: Evidence[];
   recommended_remediation: string | null;
   status: string; verdict: string | null; abstention_reason: string | null;
-  validation_notes: string[];
+  validation_notes: string[]; also_check?: string[]; degraded_reason?: string | null;
   llm_calls: number; tool_calls: number; tokens: number; cost_usd: number; latency_s: number;
   a2a_calls: number; a2a_failures: number; a2a_retries: number; a2a_timeouts: number;
   spans: Span[]; a2a_timing: Record<string, number>;

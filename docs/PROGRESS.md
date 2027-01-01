@@ -32,6 +32,11 @@ provider for later. See ADR-0001 and ADR-0002.
 - **Gate:** a log line alone cannot blame a service whose metrics are normal. No recorded answer changes.
 - **Console:** replay mode without a selected case can no longer send a live request; a proposal shows its own diagnosis.
 - **Data:** 150 new held-out cases, committed before any run. V1+ 123/150, V1 109/150.
+- **Buyer review (same night):** secrets removed from logs and LLM requests; rules-only answer when the LLM is down;
+  restart cooldown, hourly limit and one-at-a-time; a crashed service no longer breaks a live diagnosis; metrics read
+  over a window instead of since startup; unreadable services reported as unknown; second failures listed; own service
+  map from a file, diagnosis-only by default.
+- **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.
 - **Note:** the code changed after the 54-case live run, so its freeze manifest no longer matches and the runner refuses
   to add to that run. Its published results stay as recorded.
 

@@ -277,6 +277,9 @@ async def run_batch(
                 )
             except Exception as exc:
                 error = f"{type(exc).__name__}: {_sanitize(str(exc))}"
+            if diag is not None and diag.degraded_reason:
+                # A rules-only fallback is not an AI result: count it as a failure.
+                error, diag = f"Degraded: {_sanitize(diag.degraded_reason)}", None
             elapsed = time.perf_counter() - t0
             attempts, failed = invoker.attempts - a0, invoker.failed_attempts - f0
             if diag is not None:

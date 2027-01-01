@@ -104,6 +104,45 @@ The rules drop from 90.7% to 82.0% here: they missed 15 of
 18 CPU cases and 6 of 12 memory cases. **The AI versions, including the final one, have not been run on this set
 yet.** Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/).
 
+### Ten services, with branches and shared dependencies (75 cases)
+
+Three services in a line is a small system. This set has ten: one gateway, several
+paths, and a database and cache that many services share. The cases were committed
+before anything was run on them.
+
+| Free rules only | Correct | False alarms on healthy |
+|---|---|---|
+| Simple rules, no AI (V1+) | 58/75 (77.3%) | 0/15 |
+| Basic rules (V1) | 48/75 (64.0%) | 0/15 |
+
+V1+ found the right service in all 50 single-failure cases; its 10 misses there are
+the fault type (CPU or memory reported as latency). With two failures at once it named
+only one, so the app now also lists every other service that looks broken on its own:
+both were listed in all 10 such cases. The AI versions have not been run on this set.
+
+## Use it on your own services
+
+Describe your services in a JSON file like [`examples/topology.json`](examples/topology.json)
+and set `OPSPILOT_TOPOLOGY_FILE`. Each service must serve Prometheus `/metrics` with
+`http_requests_total` and `http_request_duration_seconds`; adding
+`dependency_requests_total{dependency,outcome}` lets it follow a failure between
+services. Logs are read from `/_debug/logs` when present. Every service is
+diagnosis-only unless you mark it `"restartable": true`.
+
+This has been tested with stand-in services, not in a company's production system. It
+does not yet read from Datadog, CloudWatch, Loki or Kubernetes.
+
+## Hard questions, and what the code does
+
+| Question | Answer |
+|---|---|
+| The AI provider is down. Now what? | The free rules still answer, marked unconfirmed. Nothing is restarted on that answer. |
+| Do my passwords reach the AI? | Recognisable secrets, emails and card numbers are removed from logs before storage and again before every AI request. This is pattern-based, so it cannot catch everything. |
+| Can it restart a service over and over? | One restart at a time, 10 minutes between restarts of a service, at most 2 per hour. Each needs its own human approval. |
+| Will last week's errors confuse it? | Live diagnosis looks at what changed in the last few seconds, not at totals since startup. With no traffic in that time it falls back to totals. |
+| What if it cannot read a service? | It says which one, instead of calling it healthy or crashed. |
+| Two things broke at once? | It names one cause and lists the other suspects under "also check". |
+
 ## Dashboard
 
 **▶ Live: https://saravananpt.github.io/pts-ai/**

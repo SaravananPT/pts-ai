@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 
 from opspilot_ai.knowledge.runbooks import default_runbooks
 from opspilot_ai.tools.telemetry import TelemetryTool
-from opspilot_ai.tools.topology import Topology, default_topology
+from opspilot_ai.tools.topology import Topology, configured_topology
 
 
 class TelemetryBackend(Protocol):
@@ -30,7 +30,7 @@ class TelemetryBackend(Protocol):
 def build_mcp_server(
     telemetry: TelemetryBackend | None = None, topology: Topology | None = None
 ) -> MCPServer:
-    topology = topology or default_topology()
+    topology = topology or configured_topology()
     backend: TelemetryBackend = telemetry or TelemetryTool(topology.endpoints())
     runbooks = default_runbooks()
     server = MCPServer("opspilot")

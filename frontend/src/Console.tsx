@@ -251,6 +251,11 @@ function DiagnosisView({ d, requestId }: { d: Diagnosis; requestId: string | nul
           No root cause asserted{d.abstention_reason ? <> — <span style={{ color: C.muted }}>{d.abstention_reason}</span></> : "."}
         </div>
       )}
+      {(d.also_check?.length ?? 0) > 0 && (
+        <p className="text-[12.5px] m-0" style={{ color: C.warn }}>
+          Also check: {d.also_check!.join(", ")}. This may be a second, separate problem.
+        </p>
+      )}
       {top && d.abstention_reason && (
         <p className="text-[12px] m-0" style={{ color: C.warn }}>abstention: {d.abstention_reason}</p>
       )}

@@ -39,7 +39,7 @@ from opspilot_ai.remediation.planner import plan_remediation
 from opspilot_ai.remediation.workflow import RemediationWorkflow, WorkflowError
 from opspilot_ai.schemas.incident import Diagnosis, Incident
 from opspilot_ai.schemas.memory import MemoryRecord
-from opspilot_ai.tools.topology import default_topology
+from opspilot_ai.tools.topology import configured_topology, default_topology
 
 ArchitectureBuilder = Callable[[str], Architecture]
 
@@ -98,7 +98,16 @@ def create_app(
         return shared_state["invoker"]
 
     def default_builder(name: str) -> Architecture:
-        return build_architecture(name, llm_settings=settings.llm, shared_invoker=shared_invoker())
+        from opspilot_ai.tools.telemetry import TelemetryTool
+
+        services = configured_topology()
+        return build_architecture(
+            name,
+            telemetry=TelemetryTool(services.endpoints(), window_s=settings.telemetry_window_s),
+            topology=services,
+            llm_settings=settings.llm,
+            shared_invoker=shared_invoker(),
+        )
 
     builder = architecture_builder or default_builder
     history = DiagnosisHistory(settings.remediation_db)
@@ -128,19 +137,20 @@ def create_app(
         from opspilot_ai.tools.mcp_telemetry import mcp_telemetry
         from opspilot_ai.tools.telemetry import TelemetryTool
 
-        topology = default_topology()
+        topology = configured_topology() if req.fixture_case is None else default_topology()
         if req.fixture_case is not None:
             case = dev_cases.get(req.fixture_case)
             if case is None:
                 raise HTTPException(status_code=404, detail="unknown dev fixture case")
             backend: Any = FixtureTelemetry(case)
         else:
-            backend = TelemetryTool(topology.endpoints())
+            backend = TelemetryTool(topology.endpoints(), window_s=settings.telemetry_window_s)
         try:
             async with mcp_telemetry(build_mcp_server(telemetry=backend, topology=topology)) as src:
                 arch = build_architecture(
                     req.architecture,
                     telemetry=src,
+                    topology=topology,
                     llm_settings=settings.llm,
                     shared_invoker=shared_invoker(),
                 )
@@ -217,8 +227,8 @@ def create_app(
         )
         return record_id
 
-    topology = default_topology()
-    authorizer = ActionAuthorizer({"restart_service"}, topology.names())
+    topology = configured_topology()
+    authorizer = ActionAuthorizer({"restart_service"}, topology.restartable())
     app = FastAPI(title="PTS AI — OpsPilot", version="0.1.0")
     metrics = ApiMetrics()
     limiter = TokenBucketLimiter(settings.api_rate_per_minute, settings.api_burst)
@@ -267,10 +277,12 @@ def create_app(
             tel = TelemetryTool(topology.endpoints())
             wf_state["wf"] = RemediationWorkflow(
                 settings.remediation_db,
-                executor=DockerRestartExecutor(frozenset(topology.names())),
+                executor=DockerRestartExecutor(frozenset(topology.restartable())),
                 verifier=RecoveryVerifier(tel, min_requests=1, window_s=15.0, poll_interval_s=2.0),
                 watch_services=topology.names(),
-                pre_check=telemetry_pre_check(tel),
+                pre_check=telemetry_pre_check(
+                    TelemetryTool(topology.endpoints(), window_s=settings.telemetry_window_s)
+                ),
             )
             # Crash recovery on first use: executions interrupted by a previous
             # process are resolved (never silently re-run).

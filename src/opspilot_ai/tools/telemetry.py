@@ -9,12 +9,16 @@ exactly as a real on-call engineer would.
 
 from __future__ import annotations
 
+import asyncio
 import math
+import time
 from typing import Any
 
 import httpx
 from prometheus_client.parser import text_string_to_metric_families
 from pydantic import BaseModel, Field
+
+from opspilot_ai.guardrails.redaction import redact
 
 # Operational endpoints that aren't business traffic; excluded from the metrics
 # an architecture reasons over.
@@ -23,8 +27,8 @@ _INFRA_PATHS = frozenset({"/health", "/ready", "/metrics", "/_control/fault", "/
 
 def log_messages(logs: list[Any]) -> list[str]:
     """Extract raw log message strings from log entries (dicts or plain strings),
-    for deterministic signature matching."""
-    return [str(e.get("message", e)) if isinstance(e, dict) else str(e) for e in logs]
+    for deterministic signature matching. Secrets and personal data are removed."""
+    return [redact(str(e.get("message", e)) if isinstance(e, dict) else str(e)) for e in logs]
 
 
 def format_log_lines(
@@ -38,7 +42,8 @@ def format_log_lines(
     out: list[str] = []
     for entry in logs[:max_lines]:
         msg = entry.get("message", "") if isinstance(entry, dict) else entry
-        clean = " ".join(str(msg).split())[:max_len]
+        # Redact before cutting, so a secret cannot survive as a half-matched prefix.
+        clean = " ".join(redact(str(msg)).split())[:max_len]
         if clean:
             out.append(f"- {clean}")
     return "\n".join(out)
@@ -49,6 +54,8 @@ class ServiceMetrics(BaseModel):
 
     service: str
     reachable: bool = True
+    # It answered, but not with metrics we can read. Unknown, not healthy and not down.
+    unreadable: bool = False
     total_requests: int = 0
     error_requests: int = 0
     avg_latency_s: float = 0.0
@@ -81,12 +88,63 @@ class ServiceMetrics(BaseModel):
         return max(outcomes, key=lambda k: outcomes[k])
 
 
-class TelemetryTool:
-    """Async client over the simulated services' HTTP telemetry surface."""
+# One window serves a whole diagnosis; a later re-check takes a fresh one.
+_WINDOW_REUSE_S = 5.0
 
-    def __init__(self, endpoints: dict[str, str], *, timeout_s: float = 5.0) -> None:
+
+def _delta(before: ServiceMetrics, after: ServiceMetrics) -> ServiceMetrics:
+    """What happened between two readings of the same service."""
+    restarted = (
+        after.total_requests < before.total_requests
+        or after.latency_count < before.latency_count
+        or (before.start_time_s is not None and before.start_time_s != after.start_time_s)
+    )
+    if not (before.reachable and after.reachable) or after.unreadable or restarted:
+        return after  # down, just back, or counters began again: nothing to subtract
+    total = after.total_requests - before.total_requests
+    failures = {
+        dep: changed
+        for dep, outcomes in after.dependency_failures.items()
+        if (
+            changed := {
+                o: n - before.dependency_failures.get(dep, {}).get(o, 0)
+                for o, n in outcomes.items()
+                if n > before.dependency_failures.get(dep, {}).get(o, 0)
+            }
+        )
+    }
+    if total <= 0 and not failures:
+        return after  # no traffic in the window: the totals are all we know
+    seconds = after.latency_sum_s - before.latency_sum_s
+    count = after.latency_count - before.latency_count
+    return after.model_copy(
+        update={
+            "total_requests": total,
+            "error_requests": max(0, after.error_requests - before.error_requests),
+            "latency_sum_s": seconds,
+            "latency_count": count,
+            "avg_latency_s": seconds / count if count > 0 else 0.0,
+            "dependency_failures": failures,
+        }
+    )
+
+
+class TelemetryTool:
+    """Async client over the services' HTTP telemetry surface.
+
+    Prometheus counters run from process start, so read once they describe the whole
+    life of a service: errors from last week look like errors now. With ``window_s``
+    the tool samples every service twice and reports only what changed in between.
+    Without it (the default) callers get the raw counters and do their own deltas."""
+
+    def __init__(
+        self, endpoints: dict[str, str], *, timeout_s: float = 5.0, window_s: float = 0.0
+    ) -> None:
         self._endpoints = endpoints
         self._timeout = timeout_s
+        self._window = window_s
+        self._recent: tuple[float, dict[str, ServiceMetrics]] | None = None
+        self._lock = asyncio.Lock()
 
     def _base(self, service: str) -> str:
         return self._endpoints[service].rstrip("/")
@@ -98,11 +156,33 @@ class TelemetryTool:
 
     async def fetch_logs(self, service: str, limit: int = 100) -> list[dict[str, Any]]:
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            resp = await client.get(f"{self._base(service)}/_debug/logs", params={"limit": limit})
-        logs: list[dict[str, Any]] = resp.json().get("logs", [])
-        return logs
+            try:
+                resp = await client.get(
+                    f"{self._base(service)}/_debug/logs", params={"limit": limit}
+                )
+                body = resp.json() if resp.status_code == 200 else {}
+            except (httpx.HTTPError, ValueError):
+                return []  # a crashed service cannot serve its logs; that must not stop us
+        logs = body.get("logs", []) if isinstance(body, dict) else []
+        return logs if isinstance(logs, list) else []
 
     async def fetch_metrics(self, service: str) -> ServiceMetrics:
+        if self._window <= 0:
+            return await self._read(service)
+        async with self._lock:  # all services share one window, so N services wait once
+            if self._recent is None or time.monotonic() - self._recent[0] > _WINDOW_REUSE_S:
+                names = list(self._endpoints)
+                before = await asyncio.gather(*(self._read(n) for n in names))
+                if any(m.reachable for m in before):
+                    await asyncio.sleep(self._window)
+                after = await asyncio.gather(*(self._read(n) for n in names))
+                self._recent = (
+                    time.monotonic(),
+                    {n: _delta(a, b) for n, a, b in zip(names, before, after, strict=True)},
+                )
+            return self._recent[1][service]
+
+    async def _read(self, service: str) -> ServiceMetrics:
         # An unreachable service is not an error to swallow silently — it's a
         # signal (the service is down/crashed). Return it as such, never throw.
         try:
@@ -110,7 +190,14 @@ class TelemetryTool:
                 resp = await client.get(f"{self._base(service)}/metrics")
         except httpx.HTTPError:
             return ServiceMetrics(service=service, reachable=False)
-        return self._parse_metrics(service, resp.text)
+        if resp.status_code >= 500:
+            return ServiceMetrics(service=service, reachable=False)
+        if resp.status_code != 200:  # wrong address or no permission: we are blind, it is not down
+            return ServiceMetrics(service=service, unreadable=True)
+        try:
+            return self._parse_metrics(service, resp.text)
+        except ValueError:
+            return ServiceMetrics(service=service, unreadable=True)
 
     @staticmethod
     def _parse_metrics(service: str, text: str) -> ServiceMetrics:
@@ -123,21 +210,22 @@ class TelemetryTool:
 
         for family in text_string_to_metric_families(text):
             for sample in family.samples:
-                name, labels, value = sample.name, sample.labels, sample.value
+                name = sample.name.removeprefix("sim_")  # the simulation's own prefix
+                labels, value = sample.labels, sample.value
                 if not math.isfinite(value):
                     continue  # NaN/Inf is valid Prometheus text but not a usable count
                 business = labels.get("path") not in _INFRA_PATHS
-                if name == "sim_http_requests_total" and business:
+                if name == "http_requests_total" and business:
                     total += int(value)
-                    if labels.get("status", "").startswith("5"):
+                    if labels.get("status", labels.get("code", "")).startswith("5"):
                         errors += int(value)
-                elif name == "sim_http_request_duration_seconds_sum" and business:
+                elif name == "http_request_duration_seconds_sum" and business:
                     latency_sum += value
-                elif name == "sim_http_request_duration_seconds_count" and business:
+                elif name == "http_request_duration_seconds_count" and business:
                     latency_count += value
                 elif name == "process_start_time_seconds":
                     start_time = value
-                elif name == "sim_dependency_requests_total" and labels.get("outcome") != "ok":
+                elif name == "dependency_requests_total" and labels.get("outcome") != "ok":
                     dep = labels.get("dependency", "unknown")
                     outcome = labels.get("outcome", "unknown")
                     dep_failures.setdefault(dep, {})
