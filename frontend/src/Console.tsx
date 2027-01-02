@@ -233,11 +233,15 @@ function DiagnosisView({ d, requestId }: { d: Diagnosis; requestId: string | nul
       {top ? (
         <div className="rounded-md border p-3" style={{ borderColor: C.border, background: C.surface2 }}>
           <div className="text-[13px]"><b>{top.service}</b> · {top.fault_type}</div>
-          <div className="flex items-center gap-2 mt-2">
-            <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: C.border }}>
-              <div className="h-full" style={{ width: `${top.confidence * 100}%`, background: top.confidence >= 0.7 ? C.good : C.warn }} />
-            </div>
-            <span className="mono text-[12px]">confidence {fmtNum(top.confidence)}</span>
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            {d.cause_confirmed != null && (
+              <Chip tone={d.cause_confirmed ? "good" : "warn"}>
+                {d.cause_confirmed ? "fault type confirmed by evidence" : "fault type not confirmed: check before acting"}
+              </Chip>
+            )}
+            <span className="mono text-[12px]" style={{ color: C.muted }} title="A score used for safety limits. It is not the chance of being right.">
+              score {fmtNum(top.confidence)} (not a probability)
+            </span>
           </div>
           <p className="text-[12.5px] mt-2 mb-0" style={{ color: C.muted }}>{top.rationale}</p>
           {d.hypotheses.length > 1 && (

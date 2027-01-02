@@ -29,11 +29,14 @@ Budget: at most one probe, one mid call, and one heavy run (whose own budget,
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
 from opspilot_ai.architectures.investigation_core import collect_initial_evidence
 from opspilot_ai.guardrails.evidence_validation import (
+    ANOMALY_ERROR_RATE,
+    ANOMALY_LATENCY_S,
     EvidenceAssessment,
     assess_evidence,
     validate_claim,
@@ -48,6 +51,7 @@ from opspilot_ai.schemas.incident import (
     Incident,
     Verdict,
 )
+from opspilot_ai.tools.signatures import log_faults, metrics_support, unexplained_lines
 from opspilot_ai.tools.topology import Topology
 
 TIER_HEALTHY = "deterministic_healthy"
@@ -74,12 +78,42 @@ def root_candidates(assessment: EvidenceAssessment) -> list[str]:
     )
 
 
+def _logs(service: str, evidence: list[Evidence]) -> list[str]:
+    lines: list[str] = []
+    for e in evidence:
+        raw = e.data.get("logs") if e.attributed_service == service else None
+        if isinstance(raw, list):
+            lines += [str(line) for line in raw]
+    return lines
+
+
 def unfamiliar_logs(service: str, assessment: EvidenceAssessment, evidence: list[Evidence]) -> bool:
-    """Did this running service write logs, none of which the rules recognise?"""
-    a = assessment.services[service]
-    if a.log_signature is not None or a.status == "unreachable":
+    """Did this running service write something the rules cannot explain? True when no
+    line is recognised, when recognised lines disagree, or when other lines stand beside
+    them: one known phrase must not vouch for the rest."""
+    if assessment.services[service].status == "unreachable":
         return False
-    return any(e.attributed_service == service and e.data.get("logs") for e in evidence)
+    logs = _logs(service, evidence)
+    return bool(logs) and (len(log_faults(logs)) != 1 or bool(unexplained_lines(logs)))
+
+
+def second_suspects(assessment: EvidenceAssessment, evidence: list[Evidence]) -> list[str]:
+    """Callers of a failing service that also show trouble of their own: more errors than
+    failed calls, slow although no call timed out, or logs about something else."""
+    found = []
+    for name, a in assessment.services.items():
+        m = a.metrics
+        if a.explained_by_downstream is None or m is None or not m.total_requests:
+            continue
+        outcomes = {o for failed in m.dependency_failures.values() for o in failed}
+        extra_errors = m.error_requests - sum(m.failing_dep_totals().values())
+        if (
+            extra_errors >= ANOMALY_ERROR_RATE * m.total_requests
+            or (m.avg_latency_s >= ANOMALY_LATENCY_S and "timeout" not in outcomes)
+            or unexplained_lines(_logs(name, evidence))
+        ):
+            found.append(name)
+    return sorted(found)
 
 
 def supported_by_evidence(top: Hypothesis | None, assessment: EvidenceAssessment) -> bool:
@@ -121,8 +155,12 @@ def decide_route(
         gate = validate_claim(top.service, top.fault_type, assessment)
         if confident and corroborated and gate.passed and candidates == [top.service]:
             if has_mid and unfamiliar_logs(top.service, assessment, evidence or []):
+                # Only metrics make the rules' answer good enough to fall back on: a
+                # label taken from a log line is exactly what is in doubt here.
+                metrics = assessment.services[top.service].metrics
+                solid = metrics is not None and metrics_support(top.fault_type, metrics)
                 return RouteDecision(
-                    TIER_MID, f"{top.service} wrote logs the rules do not recognise", True
+                    TIER_MID, f"{top.service} wrote logs the rules do not recognise", solid
                 )
             return RouteDecision(TIER_PROBE, f"probe confirmed {top.service}/{top.fault_type}")
     return RouteDecision(unclear, "single candidate, probe not confirmed")
@@ -150,6 +188,12 @@ class EvidenceRouter(Architecture):
         self.last_decision: RouteDecision | None = None
 
     async def investigate(self, incident: Incident) -> Diagnosis:
+        start = time.perf_counter()
+        diag = await self._investigate(incident)
+        diag.latency_s = time.perf_counter() - start  # what the user waited, all tiers included
+        return diag
+
+    async def _investigate(self, incident: Incident) -> Diagnosis:
         _, _, evidence, tool_calls = await collect_initial_evidence(
             self._telemetry, self._topology, with_ids=False
         )
@@ -233,7 +277,11 @@ class EvidenceRouter(Architecture):
                 _fold(diag, probe)
 
         named = diag.top_hypothesis.service if diag.top_hypothesis else None
-        diag.also_check = [s for s in root_candidates(assessment) if s != named]
+        suspects = {*root_candidates(assessment), *second_suspects(assessment, evidence)}
+        diag.also_check = sorted(suspects - {named})
+        if top := diag.top_hypothesis:
+            claim = validate_claim(top.service, top.fault_type, assessment)
+            diag.cause_confirmed = claim.fault_corroborated and diag.degraded_reason is None
         diag.evidence.append(
             Evidence(source="router", observation=f"route={decision.tier}: {decision.reason}")
         )

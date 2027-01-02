@@ -1,7 +1,6 @@
 """Reproductions for docs/AUDIT_2027_01.md.
 
-Each test states the behaviour we want. ``xfail(strict=True)`` marks a confirmed, unfixed
-finding: the test fails today, and the suite will complain as soon as a fix makes it pass.
+Each test failed before the fix for its finding (strict expected failures at 5bc33af).
 """
 
 from __future__ import annotations
@@ -19,15 +18,16 @@ from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
 from opspilot_ai.evaluation import hard_cases_v2
 from opspilot_ai.evaluation.ablation import route
 from opspilot_ai.evaluation.devops_catalog import DevOpsCase, FixtureTelemetry
+from opspilot_ai.mcp_server import build_mcp_server
 from opspilot_ai.routing.evidence_router import EvidenceRouter
 from opspilot_ai.schemas.incident import Diagnosis, Hypothesis, Incident
-from opspilot_ai.tools.signatures import classify_logs
+from opspilot_ai.tools.mcp_telemetry import mcp_telemetry
+from opspilot_ai.tools.signatures import classify_logs, log_faults
 from opspilot_ai.tools.telemetry import ServiceMetrics, TelemetryTool
 from opspilot_ai.tools.topology import default_topology
 
 TOPO = default_topology()
 CASES = hard_cases_v2.build_cases()
-finding = pytest.mark.xfail(strict=True, reason="confirmed audit finding, not fixed yet")
 
 
 class _Slow(FixtureTelemetry):
@@ -44,11 +44,16 @@ class _Fake(Architecture):
 
     async def investigate(self, incident: Incident) -> Diagnosis:
         await asyncio.sleep(0.05)
-        top = [Hypothesis(service=self._service, fault_type=self._fault, confidence=0.9)]
         return Diagnosis(
             incident_id="I",
             architecture="fake",
-            hypotheses=top if self._service else [],
+            hypotheses=[
+                Hypothesis(
+                    service=self._service, fault_type=self._fault, confidence=0.9, rationale="x"
+                )
+            ]
+            if self._service
+            else [],
             llm_calls=1,
             latency_s=0.05,
         )
@@ -59,11 +64,12 @@ async def _diagnose(case: DevOpsCase, mid: _Fake) -> tuple[Diagnosis, float]:
     router = EvidenceRouter(tel, TOPO, V1PlusLogRules(tel, TOPO), _Fake(), mid=mid)
     start = time.perf_counter()
     diagnosis = await router.investigate(Incident(incident_id="I", description="x"))
-    return diagnosis, time.perf_counter() - start
+    wall = time.perf_counter() - start
+    assert diagnosis.degraded_reason is None  # the fake AI must answer, not crash
+    return diagnosis, wall
 
 
 # 1 -------------------------------------------------------------------------------------
-@finding
 @pytest.mark.parametrize("family", ["healthy-alarming", "unfamiliar"])
 async def test_recorded_latency_is_the_time_the_user_waited(family: str) -> None:
     case = next(c for c in CASES if c.incident_class == family)
@@ -72,8 +78,7 @@ async def test_recorded_latency_is_the_time_the_user_waited(family: str) -> None
 
 
 # 2 -------------------------------------------------------------------------------------
-@finding
-async def test_a_second_look_within_15_seconds_sees_new_metrics(
+async def test_asking_again_within_15_seconds_sees_new_metrics(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tool = TelemetryTool({"s": "http://s.invalid"}, window_s=0.01)
@@ -88,11 +93,11 @@ async def test_a_second_look_within_15_seconds_sees_new_metrics(
 
     monkeypatch.setattr(tool, "_read", read)
     first = await tool.fetch_metrics("s")
+    tool.refresh()  # what the agent team does before it looks again
     assert (await tool.fetch_metrics("s")).error_requests != first.error_requests
 
 
 # 3 -------------------------------------------------------------------------------------
-@finding
 async def test_the_single_llm_call_is_shown_the_cpu_reading() -> None:
     class _Busy(FixtureTelemetry):
         async def fetch_metrics(self, service: str) -> ServiceMetrics:
@@ -105,7 +110,6 @@ async def test_the_single_llm_call_is_shown_the_cpu_reading() -> None:
 
 
 # 4 -------------------------------------------------------------------------------------
-@finding
 async def test_a_second_failure_upstream_of_the_first_is_reported() -> None:
     for case in (c for c in CASES if c.incident_class == "two-failures"):
         first, second = case.all_expected_root_causes()
@@ -115,7 +119,6 @@ async def test_a_second_failure_upstream_of_the_first_is_reported() -> None:
 
 
 # 5 -------------------------------------------------------------------------------------
-@finding
 @pytest.mark.parametrize(
     "line",
     [
@@ -131,7 +134,6 @@ def test_harmless_lines_are_not_fault_signatures(line: str) -> None:
     assert classify_logs([line]) is None
 
 
-@finding
 async def test_one_harmless_known_phrase_does_not_hide_unfamiliar_logs() -> None:
     case = next(c for c in CASES if c.mechanism == "hash-rounds")
     root = case.expected_root_cause.service
@@ -146,7 +148,67 @@ async def test_one_harmless_known_phrase_does_not_hide_unfamiliar_logs() -> None
 
 
 # 7 -------------------------------------------------------------------------------------
-@finding
 def test_the_api_defaults_to_the_final_version() -> None:
     request: Any = DiagnoseRequest(incident_id="I", description="x")
     assert request.architecture == "router_e"
+
+
+# Checks that the fixes do not overreach ---------------------------------------------------
+@pytest.mark.parametrize(
+    ("line", "fault"),
+    [
+        ("No space left on device", "error"),
+        ("lookup payment-service: no such host", "crash"),
+        ("heap usage 96% after full collection", "memory"),
+        ("load average 14.2 on 2 cores", "cpu"),
+        ("x509: certificate has expired or is not yet valid", "error"),
+        ("OOMKilled: container exceeded memory limit", "memory"),
+    ],
+)
+def test_real_faults_are_still_recognised(line: str, fault: str) -> None:
+    assert classify_logs([line]) == fault
+
+
+def test_disagreeing_lines_are_all_reported() -> None:
+    assert log_faults(["slow query 3.4s", "No space left on device"]) == {"latency", "error"}
+
+
+async def test_a_plain_cascade_lists_no_second_suspect() -> None:
+    for case in (c for c in CASES if c.incident_class == "unfamiliar"):
+        root = case.expected_root_cause
+        diagnosis, _ = await _diagnose(case, _Fake(root.service, root.fault_type))
+        callers = {s.name for s in TOPO.services if root.service in s.depends_on}
+        assert not callers & set(diagnosis.also_check), case.id
+
+
+async def test_unconfirmed_answers_say_so() -> None:
+    case = next(c for c in CASES if c.mechanism == "hash-rounds")
+    root = case.expected_root_cause
+    diagnosis, _ = await _diagnose(case, _Fake(root.service, root.fault_type))
+    assert diagnosis.hypotheses[0].fault_type == "cpu"
+    assert diagnosis.cause_confirmed is False
+
+
+async def test_the_critics_second_look_also_works_through_mcp() -> None:
+    class _Counting(FixtureTelemetry):
+        refreshed = 0
+
+        def refresh(self) -> None:
+            self.refreshed += 1
+
+    backend = _Counting(CASES[0])
+    async with mcp_telemetry(build_mcp_server(backend, TOPO)) as source:
+        await source.fetch_metrics("payment-service")
+        assert backend.refreshed == 0
+        source.refresh()
+        await source.fetch_metrics("payment-service")
+        await source.fetch_metrics("order-service")
+    assert backend.refreshed == 1
+
+
+def test_memory_reading_is_collected() -> None:
+    text = (
+        "# TYPE process_resident_memory_bytes gauge\nprocess_resident_memory_bytes 1048576\n"
+        '# TYPE http_requests counter\nhttp_requests_total{status="200"} 5\n'
+    )
+    assert TelemetryTool._parse_metrics("s", text).memory_bytes == 1048576

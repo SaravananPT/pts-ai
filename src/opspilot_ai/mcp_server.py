@@ -42,8 +42,12 @@ def build_mcp_server(
         return topology.names()
 
     @server.tool()
-    async def get_service_metrics(service: str) -> dict[str, Any]:
-        """Error rate, latency, and dependency-failure outcomes for a service."""
+    async def get_service_metrics(service: str, fresh: bool = False) -> dict[str, Any]:
+        """Error rate, latency, and dependency-failure outcomes for a service.
+        ``fresh`` measures again instead of reusing a reading from the last seconds."""
+        refresh = getattr(backend, "refresh", None)
+        if fresh and refresh is not None:
+            refresh()
         metrics: dict[str, Any] = (await backend.fetch_metrics(service)).model_dump()
         return metrics
 

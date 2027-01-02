@@ -78,6 +78,7 @@ class ServiceMetrics(BaseModel):
     # the service does not publish it or there was no window to measure over.
     cpu_seconds: float | None = None
     cpu_cores: float | None = None
+    memory_bytes: float | None = None
     total_requests: int = 0
     error_requests: int = 0
     avg_latency_s: float = 0.0
@@ -215,6 +216,10 @@ class TelemetryTool:
             )
         ]
 
+    def refresh(self) -> None:
+        """The next read measures a new window, for an investigator asking again."""
+        self._recent = None
+
     async def fetch_metrics(self, service: str) -> ServiceMetrics:
         if self._window <= 0:
             return await self._read(service)
@@ -261,6 +266,7 @@ class TelemetryTool:
         latency_count = 0.0
         start_time: float | None = None
         cpu_seconds: float | None = None
+        memory: float | None = None
         dep_failures: dict[str, dict[str, int]] = {}
 
         seen = False
@@ -282,6 +288,8 @@ class TelemetryTool:
                     latency_count += value
                 elif name == "process_cpu_seconds_total":
                     cpu_seconds = value
+                elif name == "process_resident_memory_bytes":
+                    memory = value
                 elif name == "process_start_time_seconds":
                     start_time = value
                 elif name == "dependency_requests_total" and labels.get("outcome") != "ok":
@@ -301,5 +309,6 @@ class TelemetryTool:
             latency_count=latency_count,
             start_time_s=start_time,
             cpu_seconds=cpu_seconds,
+            memory_bytes=memory,
             dependency_failures={d: o for d, o in dep_failures.items() if o},
         )

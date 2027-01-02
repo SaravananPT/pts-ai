@@ -174,7 +174,7 @@ export default function Demo() {
               {c.answer === "healthy" ? "No incident. The system is healthy." : c.answer}
               {c.confidence !== null && (
                 <span className="mono text-[12px] font-normal ml-2" style={muted}>
-                  confidence {c.confidence.toFixed(2)}
+                  score {c.confidence.toFixed(2)} (not a probability)
                 </span>
               )}
             </p>
