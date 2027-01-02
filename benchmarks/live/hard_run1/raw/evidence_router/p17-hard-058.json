@@ -1,0 +1,129 @@
+{
+ "incident_id": "INC-p17-hard-058",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.9,
+   "rationale": "Both api-gateway and order-service are experiencing timeouts calling their downstream dependencies. order-service calls payment-service, which has an average latency of 1.77s and is timing out order-service. Since payment-service is slow and causing timeouts upstream, payment-service is the root cause with latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.46, avg_latency=3.05s, dependency_failures={'order-service': {'timeout': 46}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 46,
+    "avg_latency_s": 3.047,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 46
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.41, avg_latency=3.76s, dependency_failures={'payment-service': {'timeout': 41}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 41,
+    "avg_latency_s": 3.759,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 41
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.02, avg_latency=1.77s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 1.768,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: single candidate, probe not confirmed",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate payment-service performance and database query latencies.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 632,
+ "cost_usd": 0.0004602,
+ "latency_s": 5.456989792000968,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

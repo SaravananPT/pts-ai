@@ -1,0 +1,156 @@
+{
+ "incident_id": "INC-p17-hard-067",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.5,
+   "rationale": "api-gateway is experiencing high error rate and latency due to timeouts when calling order-service. order-service has no traffic or telemetry (status=no_telemetry) and callers report failures reaching it, making order-service the root-cause service.",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service",
+    "logs:api-gateway"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.32, avg_latency=3.56s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 32}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 32,
+    "avg_latency_s": 3.557,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 32
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=0, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.03, avg_latency=1.36s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 1.359,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- sampling profile: 88% of samples in toJson()\n- serializer busy 1.8 s per request on nested payload\n- config checksum unchanged; no reload\n- 4 of 4 cores at 99%",
+   "data": {
+    "logs": [
+     "sampling profile: 88% of samples in toJson()",
+     "serializer busy 1.8 s per request on nested payload",
+     "config checksum unchanged; no reload",
+     "4 of 4 cores at 99%"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "recollect:metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=0, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 2 independent root candidates",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "rejected",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [
+  "system_state=anomalous",
+  "re-investigation stopped: re-collection found no new evidence",
+  "fault 'error' at order-service not deterministically corroborated"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 18,
+ "tokens": 3826,
+ "cost_usd": 0.0023028000000000002,
+ "latency_s": 24.35383991600247,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

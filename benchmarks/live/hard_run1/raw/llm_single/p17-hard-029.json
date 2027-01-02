@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p17-hard-029",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing a memory issue (native memory leaks, footprint at 98% of quota, direct buffer pool exhausted), which causes it to timeout. order-service times out waiting for payment-service, and api-gateway times out waiting for order-service. Thus, payment-service is the deepest root cause with a memory issue.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.40, avg_latency=3.77s, dependency_failures={'order-service': {'timeout': 40}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 40,
+    "avg_latency_s": 3.774,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 40
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.33, avg_latency=3.28s, dependency_failures={'payment-service': {'timeout': 33}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 3.284,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.03, avg_latency=2.15s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 2.146,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- native allocations up 40 MB per minute\n- keepalive ping to peer ok\n- process footprint at 98% of its quota\n- direct buffer pool 2.9 GB, never returned\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "native allocations up 40 MB per minute",
+     "keepalive ping to peer ok",
+     "process footprint at 98% of its quota",
+     "direct buffer pool 2.9 GB, never returned",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate native memory usage and direct buffer pool configuration in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 692,
+ "cost_usd": 0.0005002,
+ "latency_s": 4.851491791006993,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

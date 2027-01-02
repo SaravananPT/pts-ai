@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p17-hard-081",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service has high compute time per response (up to 1700 ms) and high avg_latency (5.88s) due to increased gzip level, causing timeouts in order-service, which in turn causes timeouts and errors in api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.14, avg_latency=4.32s, dependency_failures={'order-service': {'timeout': 47}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 14,
+    "avg_latency_s": 4.321,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 47
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- config checksum unchanged; no reload\n- free RAM 40 MB of 4 GB\n- garbage collector running 71% of the time\n- loaded 6.2M rows into a list before paging",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "free RAM 40 MB of 4 GB",
+     "garbage collector running 71% of the time",
+     "loaded 6.2M rows into a list before paging"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.34, avg_latency=6.66s, dependency_failures={'payment-service': {'timeout': 34}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 34,
+    "avg_latency_s": 6.663,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 34
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.07, avg_latency=5.88s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 5.875,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- metrics scrape completed in 11ms\n- compute time per response up from 12 ms to 1700 ms\n- all worker threads runnable, none waiting on io\n- gzip level raised from 1 to 9 in last release",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "compute time per response up from 12 ms to 1700 ms",
+     "all worker threads runnable, none waiting on io",
+     "gzip level raised from 1 to 9 in last release"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Revert gzip level change in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 700,
+ "cost_usd": 0.00045860000000000003,
+ "latency_s": 6.006084791995818,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

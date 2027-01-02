@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p17-hard-043",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 1.0,
+   "rationale": "payment-service is fully utilizing its CPU (4 of 4 cores at 99%, 88% of samples in toJson()), causing high latency and timeouts for its caller order-service, which in turn causes timeouts up to api-gateway. Therefore, the root cause is payment-service with fault_type cpu.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.47, avg_latency=4.16s, dependency_failures={'order-service': {'timeout': 47}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 47,
+    "avg_latency_s": 4.157,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 47
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- keepalive ping to peer ok\n- staging only: certificate has expired",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "keepalive ping to peer ok",
+     "staging only: certificate has expired"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.43, avg_latency=2.44s, dependency_failures={'payment-service': {'timeout': 43}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 43,
+    "avg_latency_s": 2.441,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 43
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.05, avg_latency=2.39s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 5,
+    "avg_latency_s": 2.387,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- 4 of 4 cores at 99%\n- serializer busy 1.8 s per request on nested payload\n- sampling profile: 88% of samples in toJson()",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "4 of 4 cores at 99%",
+     "serializer busy 1.8 s per request on nested payload",
+     "sampling profile: 88% of samples in toJson()"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize JSON serialization in payment-service or scale up resources.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 689,
+ "cost_usd": 0.0004751,
+ "latency_s": 7.2992144169984385,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

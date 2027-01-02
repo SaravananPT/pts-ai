@@ -1,0 +1,122 @@
+{
+ "incident_id": "INC-p17-hard-099",
+ "architecture": "llm_single",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.02, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.046,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- readiness probe ok\n- GET /checkout 200 in 42ms\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "readiness probe ok",
+     "GET /checkout 200 in 42ms",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.047,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- keepalive ping to peer ok\n- background compaction finished\n- config checksum unchanged; no reload\n- autoscaler removed 2 idle instances (exit by request)\n- yesterday 03:10: out of memory in nightly report job, resolved",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "background compaction finished",
+     "config checksum unchanged; no reload",
+     "autoscaler removed 2 idle instances (exit by request)",
+     "yesterday 03:10: out of memory in nightly report job, resolved"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.051,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed\n- GET /checkout 200 in 42ms\n- background compaction finished",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "GET /checkout 200 in 42ms",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 653,
+ "cost_usd": 0.00040930000000000003,
+ "latency_s": 5.081898834003368,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

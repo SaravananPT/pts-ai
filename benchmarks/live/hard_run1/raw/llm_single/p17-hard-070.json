@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p17-hard-070",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.9,
+   "rationale": "payment-service is experiencing a memory issue (direct buffer pool 2.9 GB, process footprint at 98% of its quota, native allocations growing), causing high latency (2.55s). order-service calls payment-service (though not explicitly shown in failure metrics, order-service calls payment-service per topology and payment-service's latency causes api-gateway's timeout/latency). Wait, the topology says: api-gateway->[order-service]; order-service->[payment-service]. api-gateway shows timeouts talking to order-service, but order-service error_rate is 0.00 and latency is 0.05s. Wait, let's look closer at payment-service: avg_latency=2.55s, memory exhaustion. order-service calls payment-service. Even though order-service metrics don't show failures directly, order-service calls payment-service, and payment-service is slow due to memory issues. Thus payment-service is the root cause.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.37, avg_latency=4.01s, dependency_failures={'order-service': {'timeout': 37}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 37,
+    "avg_latency_s": 4.007,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 37
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.03, avg_latency=2.55s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 2.546,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- direct buffer pool 2.9 GB, never returned\n- native allocations up 40 MB per minute\n- readiness probe ok\n- process footprint at 98% of its quota",
+   "data": {
+    "logs": [
+     "direct buffer pool 2.9 GB, never returned",
+     "native allocations up 40 MB per minute",
+     "readiness probe ok",
+     "process footprint at 98% of its quota"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate memory leak in payment-service (direct buffer pool usage).",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 788,
+ "cost_usd": 0.0008458000000000001,
+ "latency_s": 7.621841582993511,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

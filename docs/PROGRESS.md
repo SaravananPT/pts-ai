@@ -42,6 +42,9 @@ provider for later. See ADR-0001 and ADR-0002.
   dependency is no longer blamed when its caller has no CPU left. Recorded cases have no CPU metric, so scores are unchanged.
 - **Live test on real processes:** found and fixed digits in timestamps read as error codes, and demo logs that named the
   injected fault (the recorded-case results do not read those logs).
+- **100 hard cases** (frozen at `64c6618`, live run at `0f7686a`, 234 attempts of a 450 cap): one LLM call 87, router_e 69
+  first attempt (71 after retrying two 503s), V1+ 64. LLM call vs V1+ p = 0.0002; router vs V1+ p = 0.23. Next: route
+  unrecognised logs to the LLM, then test on new cases.
 - **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.
 - **Note:** the code changed after the 54-case live run, so its freeze manifest no longer matches and the runner refuses
   to add to that run. Its published results stay as recorded.

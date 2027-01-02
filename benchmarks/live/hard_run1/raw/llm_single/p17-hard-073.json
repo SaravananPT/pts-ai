@@ -1,0 +1,134 @@
+{
+ "incident_id": "INC-p17-hard-073",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "The order-service has an exceptionally high average latency of 4.75s due to making 412 separate SELECT statements per request (N+1 query issue/lazy loading), causing timeouts at the api-gateway. Its error rate is 0, but it is slow, which propagates as timeouts upstream.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=1.00, avg_latency=0.12s, dependency_failures={'order-service': {'timeout': 44}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.115,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 44
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- feature flag snapshot refreshed\n- metrics scrape completed in 11ms\n- primary role moved to zone b\n- connected to replica after failover; writes refused\n- cannot execute INSERT in a read-only transaction",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "metrics scrape completed in 11ms",
+     "primary role moved to zone b",
+     "connected to replica after failover; writes refused",
+     "cannot execute INSERT in a read-only transaction"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=4.75s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 4.751,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- config checksum unchanged; no reload\n- request issued 412 separate SELECT statements\n- database round trips per request: 412, was 3\n- lazy loading enabled for order items",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "request issued 412 separate SELECT statements",
+     "database round trips per request: 412, was 3",
+     "lazy loading enabled for order items"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- background compaction finished",
+   "data": {
+    "logs": [
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize order-service database queries to eliminate the N+1 query pattern and disable lazy loading where appropriate.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 686,
+ "cost_usd": 0.0004984,
+ "latency_s": 8.893271417007782,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

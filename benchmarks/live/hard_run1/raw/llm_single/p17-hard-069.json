@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p17-hard-069",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing high RSS memory usage (grew from 600 MB to 3.8 GB with collector pauses), causing high latency (2.60s avg latency) and some errors. This high latency cascades up to api-gateway via order-service, resulting in timeouts at the gateway. The deepest root cause is payment-service with a memory issue.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.32, avg_latency=3.05s, dependency_failures={'order-service': {'timeout': 32}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 32,
+    "avg_latency_s": 3.047,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 32
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.13, avg_latency=2.60s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 2.595,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- collector pauses 1.4 s, frees almost nothing\n- 2.1M sessions kept in process, none released since start\n- keepalive ping to peer ok\n- RSS grew from 600 MB to 3.8 GB in 5 hours; limit 4 GB",
+   "data": {
+    "logs": [
+     "collector pauses 1.4 s, frees almost nothing",
+     "2.1M sessions kept in process, none released since start",
+     "keepalive ping to peer ok",
+     "RSS grew from 600 MB to 3.8 GB in 5 hours; limit 4 GB"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate memory leak in payment-service, increase memory limit, or optimize garbage collection / session store size.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 680,
+ "cost_usd": 0.0005274,
+ "latency_s": 5.7298172089940635,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

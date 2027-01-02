@@ -115,6 +115,31 @@ service, with ten new failure types. It was committed before anything was run on
 Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/). Raw outputs:
 [`benchmarks/live/heldout2_run1/`](benchmarks/live/heldout2_run1/).
 
+### 100 hard cases: where the LLM does help
+
+These cases are hard on purpose: unfamiliar failures, misleading logs, missing data and
+two failures at once. They are **not** a fair sample of normal incidents. The cases and
+the test plan were committed before anything was run on them.
+
+| Design | Correct | Right service (85 incidents) | Wrong on healthy | LLM calls / case |
+|---|---|---|---|---|
+| **One plain LLM call** | **87/100** | 79/85 | 1/15 | 1.00 |
+| Final version (evidence router) | 69/100 first attempt, 71 after retry | 82/85 | 0/15 after retry | 1.29 |
+| Simple rules, no AI (V1+) | 64/100 | 78/85 | 0/15 | 0 |
+
+- **Main question, final version vs rules: not proven** on the first attempt, as planned
+  (exact McNemar p = 0.23). Two healthy cases failed on a provider outage (503); with
+  both retried the score is 71 (p = 0.04).
+- **Second question, one LLM call vs rules: a clear win** (gained 30, lost 7, p = 0.0002).
+- **All of that gain is naming CPU and memory problems from unfamiliar log lines:** 27 of
+  33, against 0 for the rules. On the other 67 cases the LLM call got 60 and the rules 64.
+- **The router hides this strength.** It accepted the rules' answer in 62 cases, 21 of them
+  wrong, because "slow" was true but not the whole story. The next change is to ask the
+  LLM when the logs say something the rules do not recognise. It needs a new, unseen test.
+
+Cases: [`evaluation_data/hard_cases/`](evaluation_data/hard_cases/). Raw outputs:
+[`benchmarks/live/hard_run1/`](benchmarks/live/hard_run1/).
+
 ### Ten services, with branches and shared dependencies (75 cases)
 
 Three services in a line is a small system. This set has ten: one gateway, several

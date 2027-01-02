@@ -1,0 +1,2 @@
+{"arch": "evidence_router", "case": "p17-hard-092", "family": "healthy-alarming", "error": "Degraded: AI unavailable (ServiceUnavailableError); this is the free rules' unconfirmed answer", "attempts": 2, "failed_attempts": 1, "latency_s": 10.03, "at": "2027-01-02T11:34:51"}
+{"arch": "evidence_router", "case": "p17-hard-099", "family": "healthy-alarming", "error": "Degraded: AI unavailable (ServiceUnavailableError); this is the free rules' unconfirmed answer", "attempts": 3, "failed_attempts": 1, "latency_s": 21.63, "at": "2027-01-02T11:37:41"}
