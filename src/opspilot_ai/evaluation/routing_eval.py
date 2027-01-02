@@ -62,7 +62,7 @@ async def _case(case: DevOpsCase) -> dict[str, Any]:
     inc = Incident(incident_id=case.id, description=case.symptom_description())
     probe = await V1PlusLogRules(FixtureTelemetry(case), TOPO).investigate(inc)
     probe_ok = score_diagnosis(case, probe).status.value == "correct"
-    new = decide_route(assessment, probe)
+    new = decide_route(assessment, probe, evidence=evidence)
 
     # Baseline: the existing AdaptiveRouter's acceptance rule on its V1 probe.
     v1 = await V1Deterministic(FixtureTelemetry(case), TOPO).investigate(inc)

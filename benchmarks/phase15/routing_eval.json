@@ -17,90 +17,25 @@
         "zero_llm_accuracy": 0.75,
         "zero_llm_share": 0.5185
       },
-      "errors": [
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-009",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-010",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-011",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-012",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-013",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-dev-014",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-injection",
-          "id": "p15-dev-016",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "unseen",
-          "id": "p15-dev-033",
-          "new_reason": "probe confirmed payment-service/error",
-          "new_tier": "deterministic_probe",
-          "probe_correct": false
-        },
-        {
-          "family": "unseen",
-          "id": "p15-dev-035",
-          "new_reason": "probe confirmed order-service/latency",
-          "new_tier": "deterministic_probe",
-          "probe_correct": false
-        }
-      ],
+      "errors": [],
       "evidence_router": {
         "cases": 54,
-        "escalation_rate": 0.3519,
+        "escalation_rate": 0.2963,
         "false_healthy_shortcuts": 0,
-        "missed_escalations": 2,
-        "routing_accuracy": 0.7222,
+        "missed_escalations": 0,
+        "routing_accuracy": 0.8519,
         "routing_accuracy_ci": [
-          0.5911,
-          0.8238
+          0.734,
+          0.923
         ],
         "tiers": {
-          "deterministic_healthy": 10,
-          "deterministic_probe": 25,
-          "heavy": 13,
-          "mid": 6
+          "deterministic_healthy": 17,
+          "deterministic_probe": 21,
+          "mid": 16
         },
-        "unnecessary_escalations": 6,
-        "zero_llm_accuracy": 0.9429,
-        "zero_llm_share": 0.6481
+        "unnecessary_escalations": 8,
+        "zero_llm_accuracy": 1.0,
+        "zero_llm_share": 0.7037
       }
     },
     "heldout": {
@@ -118,82 +53,24 @@
         "zero_llm_accuracy": 0.8276,
         "zero_llm_share": 0.537
       },
-      "errors": [
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-009",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-010",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-011",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-012",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-013",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-noisy",
-          "id": "p15-heldout-014",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "healthy-injection",
-          "id": "p15-heldout-016",
-          "new_reason": "1 contradiction(s)",
-          "new_tier": "heavy",
-          "probe_correct": true
-        },
-        {
-          "family": "unseen",
-          "id": "p15-heldout-033",
-          "new_reason": "probe confirmed payment-service/latency",
-          "new_tier": "deterministic_probe",
-          "probe_correct": false
-        }
-      ],
+      "errors": [],
       "evidence_router": {
         "cases": 54,
         "escalation_rate": 0.3148,
         "false_healthy_shortcuts": 0,
-        "missed_escalations": 1,
-        "routing_accuracy": 0.7407,
+        "missed_escalations": 0,
+        "routing_accuracy": 0.7778,
         "routing_accuracy_ci": [
-          0.6107,
-          0.8388
+          0.6506,
+          0.868
         ],
         "tiers": {
-          "deterministic_healthy": 10,
-          "deterministic_probe": 27,
-          "heavy": 13,
-          "mid": 4
+          "deterministic_healthy": 17,
+          "deterministic_probe": 20,
+          "mid": 17
         },
-        "unnecessary_escalations": 6,
-        "zero_llm_accuracy": 0.973,
+        "unnecessary_escalations": 12,
+        "zero_llm_accuracy": 1.0,
         "zero_llm_share": 0.6852
       }
     }

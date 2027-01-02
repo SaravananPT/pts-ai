@@ -460,7 +460,7 @@ async def evaluate(cases: list[DevOpsCase], topo: Topology) -> dict[str, Any]:
         probe = await V1PlusLogRules(FixtureTelemetry(c), topo).investigate(
             Incident(incident_id=c.id, description=c.symptom_description())
         )
-        tiers[decide_route(assessment, probe).tier] += 1
+        tiers[decide_route(assessment, probe, evidence=evidence).tier] += 1
     report["final_router_first_tier"] = dict(sorted(tiers.items()))
     return report
 

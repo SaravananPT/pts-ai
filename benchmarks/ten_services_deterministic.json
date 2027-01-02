@@ -72,9 +72,8 @@
     }
   },
   "final_router_first_tier": {
-    "deterministic_healthy": 10,
-    "deterministic_probe": 49,
-    "heavy": 15,
-    "mid": 1
+    "deterministic_healthy": 15,
+    "deterministic_probe": 29,
+    "mid": 31
   }
 }
