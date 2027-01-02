@@ -53,12 +53,12 @@
       ]
     },
     "v1_log_rules": {
-      "correct": 68,
+      "correct": 64,
       "by_family": {
-        "unfamiliar": "26/40",
-        "misleading-logs": "10/15",
+        "unfamiliar": "24/40",
+        "misleading-logs": "9/15",
         "missing-data": "8/15",
-        "two-failures": "9/15",
+        "two-failures": "8/15",
         "healthy-alarming": "15/15"
       },
       "missed": [
@@ -70,6 +70,8 @@
         "p19-hard-022",
         "p19-hard-023",
         "p19-hard-024",
+        "p19-hard-025",
+        "p19-hard-026",
         "p19-hard-027",
         "p19-hard-028",
         "p19-hard-029",
@@ -77,6 +79,7 @@
         "p19-hard-031",
         "p19-hard-032",
         "p19-hard-043",
+        "p19-hard-044",
         "p19-hard-048",
         "p19-hard-049",
         "p19-hard-053",
@@ -92,6 +95,7 @@
         "p19-hard-080",
         "p19-hard-081",
         "p19-hard-082",
+        "p19-hard-083",
         "p19-hard-084",
         "p19-hard-085"
       ]
@@ -99,7 +103,7 @@
   },
   "final_router_first_tier": {
     "deterministic_healthy": 15,
-    "deterministic_probe": 22,
-    "mid": 63
+    "deterministic_probe": 19,
+    "mid": 66
   }
 }

@@ -333,9 +333,11 @@ def get_profile(name: str) -> ReasoningProfile:
 # ---------------------------------------------------------------------------
 
 
-def _metrics_line(service: str, m: Any, with_id: bool) -> str:
+def metrics_line(service: str, m: Any, with_id: bool = False) -> str:
     # Added only when measured, so recorded cases keep their exact prompts.
     cpu = f", cpu_cores={m.cpu_cores:.2f}" if m.cpu_cores is not None else ""
+    if m.memory_bytes is not None:
+        cpu += f", memory_mib={m.memory_bytes / 2**20:.0f}"
     if not with_id:
         return (
             f"- {service}: error_rate={m.error_rate:.2f}, avg_latency={m.avg_latency_s:.2f}s, "
@@ -360,7 +362,7 @@ async def collect_initial_evidence(
     for service in topology.names():
         m = await telemetry.fetch_metrics(service)
         calls += 1
-        line = _metrics_line(service, m, with_ids)
+        line = metrics_line(service, m, with_ids)
         lines.append(line)
         evidence.append(
             Evidence(
@@ -679,13 +681,16 @@ class InvestigationGraph(Architecture):
         context: list[str] = []  # actual contents propagated into the next RCA/critic (P11-1)
         tool_calls = 0
         novel = 0
+        refresh = getattr(self._telemetry, "refresh", None)
+        if refresh is not None:
+            refresh()  # otherwise the critic is shown the reading it just questioned
         fetch_logs = getattr(self._telemetry, "fetch_logs", None)
         for service in targets:
             m = await self._telemetry.fetch_metrics(service)
             tool_calls += 1
             if with_ids:
-                line = _metrics_line(service, m, True).removeprefix("- ")
-                observation = _metrics_line(service, m, True)
+                line = metrics_line(service, m, True).removeprefix("- ")
+                observation = metrics_line(service, m, True)
             else:
                 line = (
                     f"{service}: error_rate={m.error_rate:.2f}, "

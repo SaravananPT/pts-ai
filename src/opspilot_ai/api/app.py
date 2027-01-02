@@ -48,7 +48,7 @@ class DiagnoseRequest(BaseModel):
     incident_id: str = Field(min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=4000)
     affected_services: list[str] = Field(default_factory=list, max_length=20)
-    architecture: str = "router"
+    architecture: str = "router_e"
     # Replay mode (Phase 15 console): take telemetry from a DEV-split fixture
     # case instead of the live simulation. Held-out cases are never served.
     fixture_case: str | None = Field(default=None, max_length=64)

@@ -20,22 +20,22 @@
       "errors": [],
       "evidence_router": {
         "cases": 54,
-        "escalation_rate": 0.2963,
+        "escalation_rate": 0.5185,
         "false_healthy_shortcuts": 0,
         "missed_escalations": 0,
-        "routing_accuracy": 0.8519,
+        "routing_accuracy": 0.6296,
         "routing_accuracy_ci": [
-          0.734,
-          0.923
+          0.4963,
+          0.7458
         ],
         "tiers": {
           "deterministic_healthy": 17,
-          "deterministic_probe": 21,
-          "mid": 16
+          "deterministic_probe": 9,
+          "mid": 28
         },
-        "unnecessary_escalations": 8,
+        "unnecessary_escalations": 20,
         "zero_llm_accuracy": 1.0,
-        "zero_llm_share": 0.7037
+        "zero_llm_share": 0.4815
       }
     },
     "heldout": {
@@ -56,22 +56,22 @@
       "errors": [],
       "evidence_router": {
         "cases": 54,
-        "escalation_rate": 0.3148,
+        "escalation_rate": 0.5185,
         "false_healthy_shortcuts": 0,
         "missed_escalations": 0,
-        "routing_accuracy": 0.7778,
+        "routing_accuracy": 0.5741,
         "routing_accuracy_ci": [
-          0.6506,
-          0.868
+          0.4416,
+          0.6967
         ],
         "tiers": {
           "deterministic_healthy": 17,
-          "deterministic_probe": 20,
-          "mid": 17
+          "deterministic_probe": 9,
+          "mid": 28
         },
-        "unnecessary_escalations": 12,
+        "unnecessary_escalations": 23,
         "zero_llm_accuracy": 1.0,
-        "zero_llm_share": 0.6852
+        "zero_llm_share": 0.4815
       }
     }
   }

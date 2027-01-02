@@ -20,6 +20,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from opspilot_ai.architectures.base import Architecture, TelemetrySource
+from opspilot_ai.architectures.investigation_core import metrics_line
 from opspilot_ai.architectures.langchain_model import DEFAULT_INVOKER, LLMInvoker, estimate_cost
 from opspilot_ai.architectures.v2_single_agent import _normalize_fault
 from opspilot_ai.schemas.incident import Diagnosis, Evidence, Hypothesis, Incident
@@ -115,10 +116,7 @@ class LLMSingleCall(Architecture):
         for service in self._topology.names():
             m = await self._telemetry.fetch_metrics(service)
             calls += 1
-            lines.append(
-                f"- {service}: error_rate={m.error_rate:.2f}, avg_latency={m.avg_latency_s:.2f}s, "
-                f"dependency_failures={m.dependency_failures or '{}'}"
-            )
+            lines.append(metrics_line(service, m))
             evidence.append(
                 Evidence(
                     source=f"metrics:{service}",

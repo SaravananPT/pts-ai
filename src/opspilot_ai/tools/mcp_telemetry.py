@@ -85,6 +85,7 @@ class McpTelemetrySource:
         self._client = client
         self._timeout = timeout_s
         self._allowed = allowed_tools
+        self._fresh = False
         self.tools: dict[str, dict[str, Any]] = {}
         self.stats: dict[str, ToolStats] = {}
 
@@ -120,8 +121,15 @@ class McpTelemetrySource:
             raise McpToolError(f"{tool} failed: {text}")
         return result.structured_content
 
+    def refresh(self) -> None:
+        schema = self.tools.get("get_service_metrics", {})
+        self._fresh = "fresh" in (schema.get("properties") or {})  # older servers lack it
+
     async def fetch_metrics(self, service: str) -> ServiceMetrics:
-        data = await self._call("get_service_metrics", {"service": service})
+        args: dict[str, Any] = {"service": service}
+        if self._fresh:
+            args["fresh"], self._fresh = True, False
+        data = await self._call("get_service_metrics", args)
         try:
             return ServiceMetrics.model_validate(data)
         except Exception as exc:

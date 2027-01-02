@@ -147,6 +147,9 @@ class Diagnosis(BaseModel):
     # Other services that look broken on their own, not because of something they call.
     # More than one thing can fail at once; the top hypothesis names only one.
     also_check: list[str] = Field(default_factory=list)
+    # Did code find the named fault type in the metrics or a known log line? Separate from
+    # ``confidence``, which is a score and not a probability. None = not checked.
+    cause_confirmed: bool | None = None
     # Deterministic evidence-validation notes recorded for the audit trail.
     validation_notes: list[str] = Field(default_factory=list)
     # Instrumentation for benchmarking (filled by the runner/clients).
