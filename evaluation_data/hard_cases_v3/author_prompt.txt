@@ -1,0 +1,17 @@
+You are an experienced site reliability engineer writing a test set for incident diagnosis tools. Do not read files or run commands; just answer with JSON.
+
+Invent 20 realistic, varied production failures of a backend service: exactly 4 for each fault type below. For each give a short kebab-case name and exactly 3 log lines (each under 90 characters) that the failing service itself would write, in the style of real logs. An experienced engineer reading the 3 lines, plus the symptom, must be able to work out the fault type. Prefer less common failures over textbook ones. Do not name the fault type as a label in the lines.
+
+Fault types, and the symptom the metrics show:
+- latency: slow (about 2.4 s), few errors. The service waits on something (database, disk, network, lock, queue), not on its own processor or memory.
+- error: fast, but about 75% of requests fail.
+- cpu: slow (about 2.2 s), few errors. The processor is the bottleneck.
+- memory: slow (about 2.3 s), few errors. Memory shortage is the bottleneck.
+- crash: the process is not running or cannot be reached.
+
+Also write:
+- "misleading": exactly 5 log lines about OLD, already resolved or unrelated trouble (not affecting this system now), which a careless reader could mistake for the cause.
+- "scary_but_fine": exactly 5 log lines from a healthy system that sound alarming but describe normal or planned events.
+
+Output only one JSON object:
+{"failures": {"latency": {"name": ["line","line","line"], ...}, "error": {...}, "cpu": {...}, "memory": {...}, "crash": {...}}, "misleading": [...], "scary_but_fine": [...]}

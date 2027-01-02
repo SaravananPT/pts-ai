@@ -1,0 +1,128 @@
+{
+  "failures": {
+    "latency": {
+      "advisory-lock-convoy": [
+        "DEBUG pg backend=4812 waiting on advisory lock key=72109",
+        "WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701",
+        "INFO POST /settle status=200 db_exec_ms=8 elapsed_ms=2403"
+      ],
+      "resolver-search-fallback": [
+        "DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal",
+        "WARN DNS search candidate timed out after 2360ms, trying absolute name",
+        "INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401"
+      ],
+      "journal-flush-stall": [
+        "DEBUG journal append seq=91832 bytes=416 write_us=38",
+        "WARN fdatasync journal.017 took 2391ms pending_commits=84",
+        "INFO commit seq=91832 durable=true elapsed_ms=2412"
+      ],
+      "http-stream-exhaustion": [
+        "DEBUG upstream=pricing h2 active_streams=32 peer_max_streams=32",
+        "WARN upstream=pricing stream slot acquired after 2372ms queued=119",
+        "INFO GET /quote status=200 upstream_rtt_ms=14 elapsed_ms=2398"
+      ]
+    },
+    "error": {
+      "partial-keyring-rollout": [
+        "INFO token verifier loaded key ids=[k17] expected_issuers=4",
+        "WARN JWT verification rejected unknown kid=k18 issuer=auth-b",
+        "INFO auth window=60s accepted=251 unknown_kid=749 median_ms=2"
+      ],
+      "stale-shard-routing": [
+        "INFO routing table epoch=81 shards=4 refresh disabled by config",
+        "WARN shard=2 write rejected MOVED epoch=84 retry_budget=0",
+        "INFO writes by shard success=[248,0,0,0] rejected=[0,252,249,251] p95_ms=9"
+      ],
+      "codec-registry-omission": [
+        "INFO decoder registry initialized codecs=[identity] plugins_loaded=0",
+        "WARN POST /ingest unsupported Content-Encoding: zstd status=415",
+        "INFO ingest window=1m identity_ok=304 zstd_rejected=896 p95_ms=4"
+      ],
+      "tenant-grant-drift": [
+        "INFO db session role=api_v2 tenant schemas=[north,south,east,west]",
+        "WARN SQLSTATE 42501 permission denied for schema east query_ms=1",
+        "INFO requests ok=252 forbidden_schema={east:247,west:250,south:251} p95_ms=7"
+      ]
+    },
+    "cpu": {
+      "unicode-collation-resort": [
+        "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+        "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+        "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211"
+      ],
+      "decimal-scale-explosion": [
+        "DEBUG invoice aggregation input_scale=8 intermediate_scale=16384",
+        "WARN hot method BigInteger.multiplyKaratsuba sample_share=93%",
+        "INFO POST /invoice status=200 user_ms=2176 sys_ms=9 wall_ms=2208"
+      ],
+      "compression-level-override": [
+        "INFO response encoder=zstd level=22 dictionary=none input_bytes=4194304",
+        "WARN worker profile ZSTD_compressBlock_btultra2 samples=1841/2000",
+        "INFO GET /export status=200 encode_cpu_ms=2184 elapsed_ms=2221"
+      ],
+      "bitmap-software-fallback": [
+        "WARN feature probe POPCNT unavailable, selecting scalar bitmap operations",
+        "DEBUG audience intersection bitmaps=384 words_scanned=201326592",
+        "INFO POST /match status=200 thread_cpu_ms=2191 elapsed_ms=2227"
+      ]
+    },
+    "memory": {
+      "pinned-snapshot-retention": [
+        "WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB",
+        "WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128",
+        "INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312"
+      ],
+      "direct-buffer-starvation": [
+        "WARN direct buffer pool reserved=512MiB max=512MiB available=0",
+        "DEBUG allocator waited 2271ms for 64KiB buffer release in-flight=8192",
+        "INFO GET /download status=200 socket_write_ms=12 elapsed_ms=2304"
+      ],
+      "mapped-index-thrashing": [
+        "INFO index mapped=18GiB resident=891MiB cgroup_limit=1024MiB",
+        "WARN cgroup reclaim scans=48192 refaults=12704 major_faults=613 interval=1s",
+        "INFO GET /lookup status=200 fault_wait_ms=2268 elapsed_ms=2319"
+      ],
+      "arena-fragmentation-pressure": [
+        "WARN allocator live=684MiB resident=1976MiB retained_arenas=128",
+        "WARN cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246",
+        "INFO POST /render status=200 alloc_stall_ms=2259 elapsed_ms=2308"
+      ]
+    },
+    "crash": {
+      "orphaned-unix-socket": [
+        "INFO starting RPC listener path=/run/orders/api.sock",
+        "ERROR bind /run/orders/api.sock: address already in use",
+        "FATAL listener initialization failed, exiting code=1"
+      ],
+      "truncated-wal-header": [
+        "INFO replaying local WAL segment=00001873 offset=0",
+        "ERROR invalid segment header expected=32 bytes read=11 unexpected EOF",
+        "FATAL recovery aborted before listener startup exit_code=70"
+      ],
+      "native-extension-abi-mismatch": [
+        "INFO loading native module /opt/service/lib/libgeo.so",
+        "ERROR dlopen failed: undefined symbol: GEOSGeom_getExtent_r",
+        "FATAL required extension geo unavailable, terminating startup"
+      ],
+      "loopback-bind-regression": [
+        "INFO config reload listen_addr changed from 0.0.0.0:8080 to 127.0.0.1:8080",
+        "INFO closed previous listener addr=0.0.0.0:8080 active_connections=0",
+        "INFO HTTP server listening on 127.0.0.1:8080 local_health=200"
+      ]
+    }
+  },
+  "misleading": [
+    "WARN incident replay event_age=36h primary database unreachable for 42s",
+    "INFO resolved alert: worker heap exhausted yesterday at 03:14 UTC",
+    "WARN archived deployment log: signing certificate expired on retired gateway",
+    "INFO previous boot recovered from fatal journal corruption 19 days ago",
+    "ERROR sandbox payment probe connection refused target=decommissioned-test-cluster"
+  ],
+  "scary_but_fine": [
+    "WARN chaos canary injected connection reset as scheduled, assertion passed",
+    "INFO forcibly terminating retired workers after graceful drain, active=0",
+    "WARN rejected expired token from synthetic auth test as expected",
+    "INFO dropping obsolete partition events_2024_01 per retention policy",
+    "WARN primary lease revoked for planned handoff, successor already serving"
+  ]
+}

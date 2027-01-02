@@ -1,4 +1,4 @@
-"""Both sets of 100 hard cases stay exactly as they were when first run."""
+"""All three sets of 100 hard cases stay exactly as they were when first run."""
 
 from __future__ import annotations
 
@@ -8,13 +8,15 @@ from typing import Any
 
 import pytest
 
-from opspilot_ai.evaluation import hard_cases, hard_cases_v2
+from opspilot_ai.evaluation import hard_cases, hard_cases_v2, hard_cases_v3
 from opspilot_ai.evaluation.heldout_v2 import evaluate, to_jsonl
 from opspilot_ai.evaluation.live_batch import cases_for
 from opspilot_ai.tools.topology import default_topology
 
 
-@pytest.mark.parametrize(("suite", "split"), [(hard_cases, "hard"), (hard_cases_v2, "hard2")])
+@pytest.mark.parametrize(
+    ("suite", "split"), [(hard_cases, "hard"), (hard_cases_v2, "hard2"), (hard_cases_v3, "hard3")]
+)
 def test_committed_cases_and_report_are_reproducible(suite: Any, split: str) -> None:
     cases = suite.build_cases()
     assert len(cases) == 100
