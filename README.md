@@ -220,7 +220,7 @@ does not yet read from Datadog, CloudWatch, Loki or Kubernetes.
 | Will last week's errors confuse it? | Live diagnosis looks at what changed in the last few seconds, not at totals since startup. With no traffic in that time it says it cannot judge. |
 | What if it cannot read a service? | It says which one, instead of calling it healthy or crashed. |
 | Is it slow, or out of CPU? | If a service publishes the standard `process_cpu_seconds_total`, a slow service using most of a core is reported as a CPU problem. Memory problems are still recognised only from logs. |
-| Two things broke at once? | It names one cause and lists the other suspects under "also check". |
+| Two things broke at once? | It names one cause and lists other suspects under "also check". **Known gap:** if one broken service calls the other, only the deeper one is shown ([audit](docs/AUDIT_2027_01.md)). |
 
 ## Dashboard
 
