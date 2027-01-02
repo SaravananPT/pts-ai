@@ -66,6 +66,8 @@ two failures at once. The cases and the test plan were committed before any LLM 
 - Two of the 20 failures resemble ones in the 150-case set. Without them the score is 88/89
   (after the retry) against 62/89 for the rules.
 
+![Benchmark results](docs/images/dashboard.png)
+
 **Read this with care:** synthetic cases, three services, one model, one run, and the same
 author wrote the router and the cases. This says "better on hard cases", not "better on
 every incident". Cases: [`evaluation_data/hard_cases_v2/`](evaluation_data/hard_cases_v2/).
@@ -91,8 +93,6 @@ call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
 | One LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
 | One agent with tools (V2) | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
 | Agent team, no evidence check (V4) | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
-
-![Held-out benchmark](docs/images/dashboard.png)
 
 All 14 designs are on the [dashboard](https://saravananpt.github.io/pts-ai/);
 raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run1/).

@@ -302,7 +302,7 @@ export default function App() {
           background: "color-mix(in srgb, var(--surface) 86%, transparent)",
         }}
       >
-        <div className="max-w-[1080px] mx-auto px-5 flex items-center gap-3.5 py-3">
+        <div className="max-w-[1080px] mx-auto px-5 flex flex-wrap items-center gap-3.5 py-3">
           <div className="flex items-baseline gap-2.5">
             <b className="text-[18px] tracking-wide">PTS&nbsp;AI</b>
             <span
