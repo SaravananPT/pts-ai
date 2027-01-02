@@ -1,0 +1,128 @@
+{
+ "incident_id": "INC-p18-hard-041",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "latency",
+   "confidence": 0.8,
+   "rationale": "The api-gateway is experiencing high latency (avg_latency=2.54s) and elevated error rate, with logs indicating a slow internal statement/query taking 2290 ms ('statement took 2290 ms, usually 6 ms'), while its downstream dependencies (order-service and payment-service) are healthy with low latency (0.05s). Therefore, the root cause is api-gateway itself with a latency fault.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.04, avg_latency=2.54s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 4,
+    "avg_latency_s": 2.54,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- planner chose sequential scan on 80M rows; index ignored\n- background compaction finished\n- statistics last refreshed 41 days ago\n- config checksum unchanged; no reload\n- statement took 2290 ms, usually 6 ms",
+   "data": {
+    "logs": [
+     "planner chose sequential scan on 80M rows; index ignored",
+     "background compaction finished",
+     "statistics last refreshed 41 days ago",
+     "config checksum unchanged; no reload",
+     "statement took 2290 ms, usually 6 ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished\n- last month: heap dump taken during load drill, issue closed",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "last month: heap dump taken during load drill, issue closed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate the slow query/statement in api-gateway, update statistics, or add the missing/ignored index.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 692,
+ "cost_usd": 0.0005684,
+ "latency_s": 4.665193916007411,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

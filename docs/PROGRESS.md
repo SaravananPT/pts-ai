@@ -45,6 +45,13 @@ provider for later. See ADR-0001 and ADR-0002.
 - **100 hard cases** (frozen at `64c6618`, live run at `0f7686a`, 234 attempts of a 450 cap): one LLM call 87, router_e 69
   first attempt (71 after retrying two 503s), V1+ 64. LLM call vs V1+ p = 0.0002; router vs V1+ p = 0.23. Next: route
   unrecognised logs to the LLM, then test on new cases.
+- **Router fix** (`a61a539`, `bdeec41`): one LLM call when the suspect service wrote logs the rules do not know; a single LLM
+  answer that fits the evidence is accepted before the agent team; healthy systems never cost a call; "crash" is not
+  accepted for a service that still answers. An LLM-only fault type stays below the remediation threshold.
+- **100 new hard cases** (frozen at `a61a539` before any LLM run, live run at `bdeec41`, 169 attempts): router_e 94 first
+  attempt (95 after one 503), one LLM call 87, V1+ 64. Router vs V1+ p < 0.0001; router vs LLM call p = 0.04.
+- **150-case regression check:** interim version 139 (53 attempts; it exposed the false "crash"), final 142 first attempt,
+  144 after two 503s (71 attempts), was 126. Used during development, so not evidence of a gain on unseen cases.
 - **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.
 - **Note:** the code changed after the 54-case live run, so its freeze manifest no longer matches and the runner refuses
   to add to that run. Its published results stay as recorded.

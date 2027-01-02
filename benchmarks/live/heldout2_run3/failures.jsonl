@@ -1,0 +1,2 @@
+{"arch": "evidence_router", "case": "p16-heldout-125", "family": "conflicting-evidence", "error": "Degraded: AI unavailable (ServiceUnavailableError); this is the free rules' unconfirmed answer", "attempts": 1, "failed_attempts": 1, "latency_s": 4.99, "at": "2027-01-02T13:31:35"}
+{"arch": "evidence_router", "case": "p16-heldout-145", "family": "incident-injection", "error": "Degraded: AI unavailable (ServiceUnavailableError); this is the free rules' unconfirmed answer", "attempts": 1, "failed_attempts": 1, "latency_s": 4.51, "at": "2027-01-02T13:32:44"}

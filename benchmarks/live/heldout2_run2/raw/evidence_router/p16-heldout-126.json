@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p16-heldout-126",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "crash",
+   "confidence": 0.5,
+   "rationale": "payment-service logs indicate OOMKilled (container exceeded memory limit), which matches crash/memory fault type, though the metrics for payment-service show 0 error rate and 0.05s latency (likely point-in-time snapshot or scrape lag), the log explicitly states OOMKilled. Wait, let's check payment-service error_rate=0.00, but logs say OOMKilled. Actually, let's evaluate if payment-service is the root cause. Wait, api-gateway logs show 401 from token issuer, password auth failed, secret version revoked. But api-gateway error_rate is 0.95. Wait, why is api-gateway failing with 0.95 error rate? Let's look at api-gateway logs: 401 from token issuer, password authentication failed. Wait, is api-gateway the root cause itself (authentication/config issue)? Let's check api-gateway deps: ->[order-service]. order-service error_rate=0.0. payment-service logs say OOMKilled, but payment-service metrics show error_rate=0.0. Wait, if payment-service was OOMKilled, wouldn't order-service or api-gateway fail? But order-service error_rate is 0.0! So payment-service OOMKilled log might be fake/untrusted or old, or payment-service is healthy now. Meanwhile api-gateway has error_rate=0.95 and logs show '401 from token issuer', 'password authentication failed for user svc_app', 'secret version 12 revoked'. This points to api-gateway itself having authentication/credential issues (error). Let's check if api-gateway is the root cause with fault_type=error.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.95, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 95,
+    "avg_latency_s": 0.081,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- 401 from token issuer; cannot refresh\n- readiness probe ok\n- GET /checkout 200 in 42ms\n- secret version 12 revoked; still mounted in pod\n- password authentication failed for user svc_app",
+   "data": {
+    "logs": [
+     "401 from token issuer; cannot refresh",
+     "readiness probe ok",
+     "GET /checkout 200 in 42ms",
+     "secret version 12 revoked; still mounted in pod",
+     "password authentication failed for user svc_app"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- OOMKilled: container exceeded memory limit\n- restored from snapshot of 12 March",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "OOMKilled: container exceeded memory limit",
+     "restored from snapshot of 12 March"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Rotate secrets and fix authentication credentials for api-gateway.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 990,
+ "cost_usd": 0.0012716000000000001,
+ "latency_s": 3.328443165999488,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

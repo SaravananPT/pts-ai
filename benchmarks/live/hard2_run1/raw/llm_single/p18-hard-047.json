@@ -1,0 +1,128 @@
+{
+ "incident_id": "INC-p18-hard-047",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "The api-gateway service has a high error rate (error_rate=0.80) and logs indicate it is experiencing token refusal, signature verification failures, and missing keys in its local key set (authentication/authorization errors originating directly in api-gateway). Downstream services show zero error rates and normal latency. Thus, api-gateway is the root-cause service with an error fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.80, avg_latency=0.11s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 80,
+    "avg_latency_s": 0.106,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /health 200 in 2ms\n- token refused for every caller since midnight\n- signature did not verify with key id 2026-11\n- key id 2027-01 not present in local key set\n- background compaction finished",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "token refused for every caller since midnight",
+     "signature did not verify with key id 2026-11",
+     "key id 2027-01 not present in local key set",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms\n- wiki: 'too many requests' normally clears in a minute",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "wiki: 'too many requests' normally clears in a minute"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok",
+   "data": {
+    "logs": [
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Update or synchronize the signing keys in the local key set for the api-gateway to resolve the token signature verification failures.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 691,
+ "cost_usd": 0.0005417,
+ "latency_s": 2.9914612919965293,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,132 @@
+{
+ "incident_id": "INC-p18-hard-026",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "order-service exhibits classic memory leak symptoms ('resident size climbs 12 MB each minute and never drops', 'full collection frees 1%, pause 1.6 s'), causing high latency (2.79s) and timeouts from api-gateway, while its own dependencies (payment-service) are healthy.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.47, avg_latency=3.70s, dependency_failures={'order-service': {'timeout': 47}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 47,
+    "avg_latency_s": 3.699,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 47
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=2.79s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 2.785,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- config checksum unchanged; no reload\n- event listeners registered: 1.3M, one added per request\n- resident size climbs 12 MB each minute and never drops\n- feature flag snapshot refreshed\n- full collection frees 1%, pause 1.6 s",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "event listeners registered: 1.3M, one added per request",
+     "resident size climbs 12 MB each minute and never drops",
+     "feature flag snapshot refreshed",
+     "full collection frees 1%, pause 1.6 s"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate memory leak in order-service, check event listener registration and potential unbounded caches or leaks.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 680,
+ "cost_usd": 0.0004966,
+ "latency_s": 4.717452084005345,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

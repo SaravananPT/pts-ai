@@ -1,0 +1,136 @@
+{
+ "incident_id": "INC-p18-hard-044",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "memory",
+   "confidence": 0.5,
+   "rationale": "The api-gateway service is experiencing high latency (avg_latency=2.63s). The logs for api-gateway show clear indications of a memory leak ('resident size climbs 12 MB each minute and never drops', 'event listeners registered: 1.3M, one added per request'), which causes frequent garbage collection pauses ('full collection frees 1%, pause 1.6 s'). This directly explains the high latency observed at the API gateway without any dependency failures.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.00, avg_latency=2.63s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 2.631,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- full collection frees 1%, pause 1.6 s\n- readiness probe ok\n- resident size climbs 12 MB each minute and never drops\n- event listeners registered: 1.3M, one added per request",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "full collection frees 1%, pause 1.6 s",
+     "readiness probe ok",
+     "resident size climbs 12 MB each minute and never drops",
+     "event listeners registered: 1.3M, one added per request"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished",
+   "data": {
+    "logs": [
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- metrics scrape completed in 11ms\n- postmortem link: queue depth alarm of 12 December, fixed",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "postmortem link: queue depth alarm of 12 December, fixed"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate and fix the memory leak in api-gateway related to event listener accumulation per request.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 697,
+ "cost_usd": 0.0005699,
+ "latency_s": 1.3147032499982743,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

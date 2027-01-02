@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p18-hard-014",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service has a high error rate (0.77) and logs indicate it rejects messages due to an unrecognised payment method ('UPI_LITE') from the mobile app 8.4 release, which is an internal application error not caused by any downstream dependency (payment-service is healthy with 0.00 error rate). api-gateway errors are purely due to order-service failures.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.59, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 59}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 59,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 59
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.77, avg_latency=0.10s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 77,
+    "avg_latency_s": 0.102,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- message rejected by decoder, field method\n- unrecognised payment method UPI_LITE\n- mobile app 8.4 released this morning\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "message rejected by decoder, field method",
+     "unrecognised payment method UPI_LITE",
+     "mobile app 8.4 released this morning",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: order-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Fix the decoder or handle the new payment method 'UPI_LITE' in order-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 686,
+ "cost_usd": 0.0005380000000000001,
+ "latency_s": 4.181126332987333,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

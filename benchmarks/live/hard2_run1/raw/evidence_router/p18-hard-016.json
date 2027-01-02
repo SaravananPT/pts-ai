@@ -1,0 +1,143 @@
+{
+ "incident_id": "INC-p18-hard-016",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "The metrics and logs show that payment-service is experiencing a high error rate (0.78) and database issues (refusing writes, missing column 'tenant_id'). This causes order-service to fail (dependency failure to payment-service), which in turn causes api-gateway to fail. Thus, payment-service is the deepest service experiencing an un-downstream-caused error.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.63, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 63}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 63,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 63
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.60, avg_latency=0.15s, dependency_failures={'payment-service': {'5xx': 60}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 60
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: 5xx\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: 5xx",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.78, avg_latency=0.11s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 78,
+    "avg_latency_s": 0.112,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- all order writes refused by database\n- metrics scrape completed in 11ms\n- GET /checkout 200 in 42ms\n- migration 0142 marked done but was skipped\n- column tenant_id of relation orders is not there",
+   "data": {
+    "logs": [
+     "all order writes refused by database",
+     "metrics scrape completed in 11ms",
+     "GET /checkout 200 in 42ms",
+     "migration 0142 marked done but was skipped",
+     "column tenant_id of relation orders is not there"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Fix the database schema by adding the missing column tenant_id or rolling back the broken migration.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 717,
+ "cost_usd": 0.0005363,
+ "latency_s": 2.7264181670034304,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

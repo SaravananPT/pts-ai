@@ -1,0 +1,122 @@
+{
+ "incident_id": "INC-p18-hard-098",
+ "architecture": "llm_single",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.02, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.06,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- keepalive ping to peer ok\n- GET /health 200 in 2ms\n- GET /checkout 200 in 42ms\n- old certificate removed after the new one was live for a week\n- dev cluster notice: no space left on build agent 3",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "GET /health 200 in 2ms",
+     "GET /checkout 200 in 42ms",
+     "old certificate removed after the new one was live for a week",
+     "dev cluster notice: no space left on build agent 3"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.01, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- GET /health 200 in 2ms\n- feature flag snapshot refreshed\n- background compaction finished",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "feature flag snapshot refreshed",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.02, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.041,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- metrics scrape completed in 11ms\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "metrics scrape completed in 11ms",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 662,
+ "cost_usd": 0.00040760000000000004,
+ "latency_s": 4.2143385840026895,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

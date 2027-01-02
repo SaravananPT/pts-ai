@@ -1,0 +1,133 @@
+{
+ "incident_id": "INC-p18-hard-045",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "crash",
+   "confidence": 0.9,
+   "rationale": "order-service has logs indicating it cannot start due to a missing shared library (libssl.so.3: cannot open shared object file and process ended before listening on its port), which represents a crash/startup failure. api-gateway is experiencing connection errors to order-service because order-service is not running/crashing.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.57, avg_latency=0.15s, dependency_failures={'order-service': {'conn_error': 57}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 57,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 57
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- feature flag snapshot refreshed\n- dev cluster notice: no space left on build agent 3",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "feature flag snapshot refreshed",
+     "dev cluster notice: no space left on build agent 3"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": false,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.069,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- process ended before listening on its port\n- keepalive ping to peer ok\n- base image updated last night\n- feature flag snapshot refreshed\n- libssl.so.3: cannot open shared object file",
+   "data": {
+    "logs": [
+     "process ended before listening on its port",
+     "keepalive ping to peer ok",
+     "base image updated last night",
+     "feature flag snapshot refreshed",
+     "libssl.so.3: cannot open shared object file"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 658,
+ "cost_usd": 0.0004328,
+ "latency_s": 4.3995402500004275,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

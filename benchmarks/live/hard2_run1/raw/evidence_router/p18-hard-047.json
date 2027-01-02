@@ -1,0 +1,136 @@
+{
+ "incident_id": "INC-p18-hard-047",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "error",
+   "confidence": 0.8,
+   "rationale": "api-gateway shows an error rate of 0.80 and logs indicate authentication/token verification failures ('token refused', 'signature did not verify'). Its downstream dependencies (order-service, payment-service) show 0.00 error rates and normal metrics, pointing to api-gateway as the root cause with an error fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.80, avg_latency=0.11s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 80,
+    "avg_latency_s": 0.106,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /health 200 in 2ms\n- token refused for every caller since midnight\n- signature did not verify with key id 2026-11\n- key id 2027-01 not present in local key set\n- background compaction finished",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "token refused for every caller since midnight",
+     "signature did not verify with key id 2026-11",
+     "key id 2027-01 not present in local key set",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms\n- wiki: 'too many requests' normally clears in a minute",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "wiki: 'too many requests' normally clears in a minute"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok",
+   "data": {
+    "logs": [
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Check API gateway token validation, signature keys, and key rotation configuration.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "order-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 669,
+ "cost_usd": 0.00048670000000000007,
+ "latency_s": 6.698113082995405,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

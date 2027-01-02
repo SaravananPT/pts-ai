@@ -1,0 +1,146 @@
+{
+ "incident_id": "INC-p18-hard-083",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.5,
+   "rationale": "payment-service logs clearly show a memory leak ('resident size climbs 12 MB each minute and never drops', 'event listeners registered: 1.3M, one added per request'), leading to high latency and timeouts upstream.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.33, avg_latency=4.37s, dependency_failures={'order-service': {'timeout': 33}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 4.373,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.04, avg_latency=3.17s, dependency_failures={'payment-service': {'timeout': 33}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 4,
+    "avg_latency_s": 3.171,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished\n- round trip 310 ms, seven trips per request\n- upstream endpoint resolved to eu-west, caller is in ap-south\n- regional endpoint removed from service list at 09:12\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "round trip 310 ms, seven trips per request",
+     "upstream endpoint resolved to eu-west, caller is in ap-south",
+     "regional endpoint removed from service list at 09:12",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.09, avg_latency=2.39s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 2.389,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- resident size climbs 12 MB each minute and never drops\n- full collection frees 1%, pause 1.6 s\n- keepalive ping to peer ok\n- event listeners registered: 1.3M, one added per request\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "resident size climbs 12 MB each minute and never drops",
+     "full collection frees 1%, pause 1.6 s",
+     "keepalive ping to peer ok",
+     "event listeners registered: 1.3M, one added per request",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 702,
+ "cost_usd": 0.0003976,
+ "latency_s": 4.286597832993721,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

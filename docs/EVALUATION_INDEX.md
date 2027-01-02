@@ -109,13 +109,14 @@ The 47-case and 54+54 results are **never compared to each other**.
 |---|---|
 | Problem | Simple incidents must not invoke LLMs or multiple agents. |
 | Before | `routing/router.py` (`router`, `router4`, `router_multi`): keyword/score rules. |
-| Improvement | `routing/evidence_router.py` (`router_e` → v4e, `router_e5` → v5e): healthy check → V1+ probe confirmed by the evidence gate → single LLM call → heavy architecture. |
+| Improvement | `routing/evidence_router.py` (`router_e` → v4e, `router_e5` → v5e): healthy check → V1+ probe confirmed by the evidence gate (if its logs are familiar) → single LLM call checked against the evidence → heavy architecture. Changed 2 Jan 2027; the results in the next two rows are from the earlier rules. |
+| Latest result | **[REAL-LLM]** 100 new hard cases, 1 run: router_e **94/100** first attempt (95 after one retry), llm_single 87, **[DETERMINISTIC]** V1+ 64; router vs V1+ p < 0.0001 (`benchmarks/live/hard2_run1/`). Offline held-out routing accuracy 77.8%, 0 missed escalations. |
 | Evaluation | `evaluation/routing_eval.py` (CI gate); live via `evaluation/live_batch.py` |
 | Results | **[DETERMINISTIC]** routing accuracy held-out **51.8% → 74.1%** (dev 48.1% → 72.2%), 0 false-healthy, missed escalations 5 → 1, 0-LLM share 53.7% → 68.5% (`benchmarks/phase15/routing_eval.json`). **[REAL-LLM]** dev: router_e **48/54 = 88.9%** [77.8, 94.8] at **1.09 calls/case** vs v4e 79.6% at 3.69; exact McNemar p = 0.125, **not significant** (`benchmarks/live/analysis.json`). |
 | Campaign result | **[REAL-LLM]** dev, 3 runs: router_e mean 91.4% (88.9–92.6), router_e5 92.0% (90.7–92.6), v4e 82.7% (79.6–85.2), v5e 84.6% (75.9–92.6). Held-out, 1 run: router_e **51/54 = 94.4%** [84.9, 98.1] at 1.06 calls/case; vs original router p < 0.001; vs V1+ (49/54) p = 0.63, **not significant**. |
-| Tests | `test_router` (7), `test_evidence_router` (5) |
+| Tests | `test_router` (7), `test_evidence_router` (9) |
 | Walkthrough / ADR | [`03_adaptive_routing.md`](interview/03_adaptive_routing.md); ADR-0010, 0017 |
-| Limitations | Held-out has one run on synthetic telemetry. No significant gain over the free V1+ rules is shown. |
+| Limitations | One run per set, synthetic telemetry. The gain over V1+ is shown on deliberately hard cases only; on the 54 held-out cases it is not significant. |
 
 ## 4. LangChain / LiteLLM model layer and call accounting
 

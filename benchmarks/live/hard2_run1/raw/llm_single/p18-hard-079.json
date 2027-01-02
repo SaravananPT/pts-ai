@@ -1,0 +1,134 @@
+{
+ "incident_id": "INC-p18-hard-079",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "The api-gateway experiences timeouts calling order-service. order-service has high avg_latency (3.42s) and its logs show a catastrophic ReDoS/backtracking issue ('matcher took 40 million steps for a 60 character input', pattern match ran 1.9s), causing high latency without throwing errors (error_rate=0.02). payment-service is healthy (latency=0.05s). Therefore, order-service is the root cause with latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.05, avg_latency=4.66s, dependency_failures={'order-service': {'timeout': 35}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 5,
+    "avg_latency_s": 4.658,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 35
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- 3.9 GB of 4 GB in use\n- GET /checkout 200 in 42ms\n- allocator retries before each request is served\n- local cache holds 9.4M entries, no eviction policy set\n- background compaction finished",
+   "data": {
+    "logs": [
+     "3.9 GB of 4 GB in use",
+     "GET /checkout 200 in 42ms",
+     "allocator retries before each request is served",
+     "local cache holds 9.4M entries, no eviction policy set",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.02, avg_latency=3.42s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 3.423,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- config checksum unchanged; no reload\n- pattern match on address field ran 1.9 s\n- matcher took 40 million steps for a 60 character input\n- one thread pinned per request, run queue 22",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "pattern match on address field ran 1.9 s",
+     "matcher took 40 million steps for a 60 character input",
+     "one thread pinned per request, run queue 22"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Fix the inefficient regular expression pattern matching in order-service to prevent catastrophic backtracking.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 743,
+ "cost_usd": 0.0005925,
+ "latency_s": 4.200208750000456,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

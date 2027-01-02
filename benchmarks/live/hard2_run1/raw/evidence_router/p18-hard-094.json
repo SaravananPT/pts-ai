@@ -1,0 +1,130 @@
+{
+ "incident_id": "INC-p18-hard-094",
+ "architecture": "evidence_router->deterministic_healthy",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.02, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.043,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.02, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.042,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.01, avg_latency=0.04s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.043,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /checkout 200 in 42ms\n- background compaction finished\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "background compaction finished",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- config checksum unchanged; no reload\n- feature flag snapshot refreshed\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "feature flag snapshot refreshed",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- feature flag snapshot refreshed\n- GET /checkout 200 in 42ms\n- batch worker killed after finishing its last job (planned)\n- dev cluster notice: no space left on build agent 3",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "feature flag snapshot refreshed",
+     "GET /checkout 200 in 42ms",
+     "batch worker killed after finishing its last job (planned)",
+     "dev cluster notice: no space left on build agent 3"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_healthy: no customer impact (payment-service: log signature 'error' but metrics normal and no caller reports failures)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": "healthy",
+ "abstention_reason": "deterministic assessment: no customer impact (payment-service: log signature 'error' but metrics normal and no caller reports failures)",
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 6,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.0,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -558,6 +558,42 @@ export default function App() {
           title="Proof: how well does it work?"
           note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
         >
+          <div
+            className="rounded-[10px] border p-[18px] mb-5 max-w-[76ch]"
+            style={{
+              background: C.surface,
+              borderColor: "color-mix(in srgb, var(--accent) 45%, var(--border))",
+            }}
+          >
+            <div className="text-[13.5px] font-semibold mb-3">
+              Latest test: 100 new, deliberately hard problems
+            </div>
+            <div className="grid grid-cols-3 gap-3.5">
+              {[
+                { k: "94", l: "final version: rules and AI together", accent: true },
+                { k: "87", l: "one plain AI call" },
+                { k: "64", l: "free rules, no AI" },
+              ].map((t) => (
+                <div key={t.l}>
+                  <div
+                    className="mono text-[clamp(24px,3.4vw,34px)] font-semibold"
+                    style={{ color: t.accent ? C.accent : C.ink }}
+                  >
+                    {t.k}
+                  </div>
+                  <div className="text-[12.5px] mt-1" style={{ color: C.muted }}>
+                    {t.l}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-[12.5px] mt-3" style={{ color: C.muted }}>
+              Correct out of 100 on the first attempt. A clear win over rules (p &lt; 0.0001), with no
+              mistakes on the 15 healthy systems. The problems are synthetic and over-represent what
+              rules are bad at, so this does not mean AI wins on every incident.
+            </p>
+          </div>
+          <h3 className="text-[15px] font-semibold mb-3">First test: 54 cases, older router</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
             {[
               { k: "51 / 54", l: "correct with the final version · agent team alone (V4): 30", accent: true },
@@ -599,10 +635,10 @@ export default function App() {
             className="text-[13.5px] mb-5 max-w-[76ch] rounded-[10px] border p-[15px]"
             style={{ background: C.surface, borderColor: C.border }}
           >
-            <b>Where AI does help.</b> On 100 deliberately hard cases, one plain AI call got 87 right
-            and free rules got 64, a clear difference (p = 0.0002). The gain came from naming CPU and
-            memory problems in unfamiliar logs. My final version got only 69, because it trusted the
-            rules too often. That is the next thing to fix.
+            <b>Then I fixed what was wrong.</b> A first set of 100 hard cases showed my router
+            trusting the rules too often: it got 69, one plain AI call got 87. Now it asks the AI
+            whenever the logs say something the rules do not know. The result at the top of this
+            section is on 100 other cases, locked before any AI saw them.
           </p>
           <HeldoutTable />
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>

@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p18-hard-081",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.5,
+   "rationale": "payment-service is experiencing high CPU usage ('user time 398% across 4 cores', 'poller spins without sleep while queue is empty'), causing high latency and timeouts for its caller order-service. order-service's and api-gateway's failures are fully explained by timeouts propagating up from payment-service.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.08, avg_latency=4.34s, dependency_failures={'order-service': {'timeout': 40}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 4.34,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 40
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /checkout 200 in 42ms\n- footprint doubled since Monday with flat traffic\n- feature flag snapshot refreshed\n- arena has 2.7 GB reserved, 0.4 GB live objects\n- large allocation retried 30 times to find a free block",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "footprint doubled since Monday with flat traffic",
+     "feature flag snapshot refreshed",
+     "arena has 2.7 GB reserved, 0.4 GB live objects",
+     "large allocation retried 30 times to find a free block"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.44, avg_latency=4.94s, dependency_failures={'payment-service': {'timeout': 44}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 44,
+    "avg_latency_s": 4.944,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 44
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.08, avg_latency=3.45s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 3.448,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- poller spins without sleep while queue is empty\n- user time 398% across 4 cores\n- involuntary context switches 52k per second\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "poller spins without sleep while queue is empty",
+     "user time 398% across 4 cores",
+     "involuntary context switches 52k per second",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 709,
+ "cost_usd": 0.0004525,
+ "latency_s": 2.0294622919900576,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}
