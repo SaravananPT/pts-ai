@@ -8,7 +8,7 @@ from typing import Any
 
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
-from opspilot_ai.evaluation import hard_cases, routing_eval
+from opspilot_ai.evaluation import hard_cases, heldout_v2, routing_eval
 from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry
 from opspilot_ai.evaluation.split_catalog import build_split
 from opspilot_ai.remediation.planner import plan_remediation
@@ -108,6 +108,13 @@ async def test_rules_answer_stands_when_the_llm_answer_does_not_fit() -> None:
         assert d.top_hypothesis is not None
         assert d.top_hypothesis.service == case.expected_root_cause.service
         assert (heavy.calls, d.llm_calls) == (0, 1)
+
+
+async def test_a_service_that_still_answers_is_not_accepted_as_crashed() -> None:
+    case = next(c for c in heldout_v2.build_cases() if c.mechanism == "config-error")
+    mid, heavy = _Tier("mid", case.expected_root_cause.service, "crash"), _Tier("heavy")
+    _, d = await _route(case, mid, heavy)
+    assert d.top_hypothesis is None or d.top_hypothesis.fault_type != "crash"
 
 
 async def test_mid_answer_rejected_by_gate_escalates_to_heavy_and_folds_cost() -> None:

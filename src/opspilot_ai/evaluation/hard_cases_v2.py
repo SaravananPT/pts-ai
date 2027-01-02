@@ -14,6 +14,8 @@ Fixed and committed before any LLM saw them:
   correct by the normal scorer on the first attempt, exact McNemar test, two-sided, 5%.
 * Second question: router vs one plain LLM call (``llm_single``), same test.
 * A failed provider call counts as wrong on the first attempt; a retry is reported apart.
+* ``regex-backtracking`` and ``hash-rounds`` resemble failures in the 150-case suite, on
+  which the router was also checked, so the result is given with and without them.
 * Published whoever wins. Nothing is tuned on these cases.
 
 Limits: synthetic, three services, and the same author wrote the router and the cases.

@@ -87,6 +87,8 @@ def supported_by_evidence(top: Hypothesis | None, assessment: EvidenceAssessment
     abnormal service, pass the gate, and not be contradicted by that service's metrics."""
     if top is None or top.service not in root_candidates(assessment):
         return False
+    if top.fault_type == "crash" and assessment.services[top.service].status == "anomalous":
+        return False  # it is still answering requests, so it has not crashed
     check = validate_claim(top.service, top.fault_type, assessment)
     return check.passed and not check.fault_contradicted
 
