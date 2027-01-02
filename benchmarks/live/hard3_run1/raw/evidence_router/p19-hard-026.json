@@ -1,0 +1,120 @@
+{
+ "incident_id": "INC-p19-hard-026",
+ "architecture": "evidence_router->v1_log_rules",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.73915,
+   "rationale": "Traced api-gateway -> order-service; order-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=0.09, avg_latency=2.78s, arrived via timeout). [log-rule] reclassified latency -> memory from log signature.",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.45, avg_latency=2.00s, dep_failures={'order-service': {'timeout': 45}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 45,
+    "avg_latency_s": 2.002,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 45
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "order-service: error_rate=0.09, avg_latency=2.78s, dep_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 2.783,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "payment-service: error_rate=0.00, avg_latency=0.05s, dep_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128\n- GET /health 200 in 2ms\n- keepalive ping to peer ok\n- WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB\n- INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312",
+   "data": {
+    "logs": [
+     "WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128",
+     "GET /health 200 in 2ms",
+     "keepalive ping to peer ok",
+     "WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB",
+     "INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_probe: probe confirmed order-service/memory",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate order-service latency (slow downstream provider or resource saturation); consider scaling or restarting order-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 10,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.00010287499753758311,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

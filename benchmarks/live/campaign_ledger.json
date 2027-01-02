@@ -41,8 +41,8 @@
       "failed": 3
     },
     "2027-01-02": {
-      "attempts": 194,
-      "failed": 3
+      "attempts": 363,
+      "failed": 5
     }
   },
   "by_run": {
@@ -61,6 +61,10 @@
     "hard2_run1": {
       "attempts": 169,
       "failed": 1
+    },
+    "hard3_run1": {
+      "attempts": 169,
+      "failed": 2
     },
     "hard_run1": {
       "attempts": 234,
@@ -83,6 +87,6 @@
       "failed": 22
     }
   },
-  "total_attempts": 4902,
-  "total_failed": 93
+  "total_attempts": 5071,
+  "total_failed": 95
 }

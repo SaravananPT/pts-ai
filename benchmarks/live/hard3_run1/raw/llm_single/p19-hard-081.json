@@ -1,0 +1,139 @@
+{
+ "incident_id": "INC-p19-hard-081",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing heavy CPU utilization due to high-level ZSTD compression (level=22, encode_cpu_ms=2184) causing slow responses (avg_latency=3.12s). This causes timeouts in order-service (dependency_failures={'payment-service': {'timeout': 34}}), which in turn propagates to api-gateway. Since payment-service has no downstream dependencies, it is the root cause.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.09, avg_latency=4.87s, dependency_failures={'order-service': {'timeout': 39}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 4.874,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 39
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- WARN allocator live=684MiB resident=1976MiB retained_arenas=128\n- feature flag snapshot refreshed\n- WARN cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246\n- INFO POST /render status=200 alloc_stall_ms=2259 elapsed_ms=2308",
+   "data": {
+    "logs": [
+     "WARN allocator live=684MiB resident=1976MiB retained_arenas=128",
+     "feature flag snapshot refreshed",
+     "WARN cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246",
+     "INFO POST /render status=200 alloc_stall_ms=2259 elapsed_ms=2308"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.34, avg_latency=5.96s, dependency_failures={'payment-service': {'timeout': 34}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 34,
+    "avg_latency_s": 5.962,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 34
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=3.12s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 3.121,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- INFO GET /export status=200 encode_cpu_ms=2184 elapsed_ms=2221\n- WARN worker profile ZSTD_compressBlock_btultra2 samples=1841/2000\n- feature flag snapshot refreshed\n- INFO response encoder=zstd level=22 dictionary=none input_bytes=4194304\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "INFO GET /export status=200 encode_cpu_ms=2184 elapsed_ms=2221",
+     "WARN worker profile ZSTD_compressBlock_btultra2 samples=1841/2000",
+     "feature flag snapshot refreshed",
+     "INFO response encoder=zstd level=22 dictionary=none input_bytes=4194304",
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Reduce the ZSTD compression level or optimize CPU resources for payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 836,
+ "cost_usd": 0.0005962000000000001,
+ "latency_s": 4.170106917008525,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

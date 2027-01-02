@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p19-hard-051",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "latency",
+   "confidence": 0.9,
+   "rationale": "order-service is experiencing slow disk/journal operations (fdatasync took 2391ms, durable commit took 2412ms) causing high latency and timeouts at the api-gateway via order-service. payment-service is healthy.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.38, avg_latency=3.17s, dependency_failures={'order-service': {'timeout': 38}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 38,
+    "avg_latency_s": 3.165,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 38
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished\n- WARN incident replay event_age=36h primary database unreachable for 42s",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished",
+     "WARN incident replay event_age=36h primary database unreachable for 42s"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.07, avg_latency=1.74s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 1.738,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- INFO commit seq=91832 durable=true elapsed_ms=2412\n- WARN fdatasync journal.017 took 2391ms pending_commits=84\n- DEBUG journal append seq=91832 bytes=416 write_us=38\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "INFO commit seq=91832 durable=true elapsed_ms=2412",
+     "WARN fdatasync journal.017 took 2391ms pending_commits=84",
+     "DEBUG journal append seq=91832 bytes=416 write_us=38",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: single candidate, probe not confirmed",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate disk I/O performance on the order-service host.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 700,
+ "cost_usd": 0.00045860000000000003,
+ "latency_s": 3.7533882499992615,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

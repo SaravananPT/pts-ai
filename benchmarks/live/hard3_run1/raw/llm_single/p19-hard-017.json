@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p19-hard-017",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing high latency (and high CPU usage due to intensive collation operations in the catalog sort, as shown in the logs: 'profiler ICU ucol_strcoll accounted for 91% of on-core samples'). This causes timeouts in order-service, which in turn causes timeouts and errors in api-gateway. payment-service is the root cause with fault_type latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.41, avg_latency=2.21s, dependency_failures={'order-service': {'timeout': 41}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 41,
+    "avg_latency_s": 2.211,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 41
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.40, avg_latency=3.06s, dependency_failures={'payment-service': {'timeout': 40}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 40,
+    "avg_latency_s": 3.063,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 40
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.07, avg_latency=1.98s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 1.982,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples\n- GET /checkout 200 in 42ms\n- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+     "GET /checkout 200 in 42ms",
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize or cache catalog sorting locale operations in payment-service to reduce CPU consumption and latency.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 751,
+ "cost_usd": 0.0005487000000000001,
+ "latency_s": 1.7537665830022888,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

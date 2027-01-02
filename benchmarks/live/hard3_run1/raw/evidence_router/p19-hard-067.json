@@ -1,0 +1,130 @@
+{
+ "incident_id": "INC-p19-hard-067",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.5,
+   "rationale": "payment-service is experiencing high latency (2.71s avg) due to CPU-bound sorting/ICU string collation (91% of on-core samples, indicated in logs). This causes timeouts in upstream callers (api-gateway via order-service).",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.36, avg_latency=3.02s, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 3.019,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.09, avg_latency=2.71s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 2.71,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0\n- GET /health 200 in 2ms\n- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+     "GET /health 200 in 2ms",
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: 2 independent root candidates",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Optimize the catalog sorting logic or cache sort keys in payment-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "order-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 692,
+ "cost_usd": 0.0004628,
+ "latency_s": 6.845302667003125,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

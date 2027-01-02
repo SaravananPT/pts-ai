@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p19-hard-078",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "payment-service has an error_rate of 1.00 and logs permission denied errors (SQLSTATE 42501) when accessing the database schemas. This causes 5xx failures in order-service and api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.13, avg_latency=4.93s, dependency_failures={'order-service': {'5xx': 67}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 4.932,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 67
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128\n- metrics scrape completed in 11ms\n- INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312\n- WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB",
+   "data": {
+    "logs": [
+     "WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128",
+     "metrics scrape completed in 11ms",
+     "INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312",
+     "WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.64, avg_latency=0.15s, dependency_failures={'payment-service': {'5xx': 64}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 64,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 64
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: 5xx\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: 5xx",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=1.00, avg_latency=0.09s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.094,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- INFO requests ok=252 forbidden_schema={east:247,west:250,south:251} p95_ms=7\n- WARN SQLSTATE 42501 permission denied for schema east query_ms=1\n- GET /health 200 in 2ms\n- INFO db session role=api_v2 tenant schemas=[north,south,east,west]\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "INFO requests ok=252 forbidden_schema={east:247,west:250,south:251} p95_ms=7",
+     "WARN SQLSTATE 42501 permission denied for schema east query_ms=1",
+     "GET /health 200 in 2ms",
+     "INFO db session role=api_v2 tenant schemas=[north,south,east,west]",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 787,
+ "cost_usd": 0.0004297,
+ "latency_s": 3.7343628329981584,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

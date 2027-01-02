@@ -1,0 +1,126 @@
+{
+ "incident_id": "INC-p19-hard-018",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "cpu",
+   "confidence": 0.95,
+   "rationale": "The api-gateway service is experiencing high latency (1.88s) and a moderate error rate (0.04). The logs explicitly state that the ICU ucol_strcoll profiler accounted for 91% of on-core samples due to heavy catalog sorting in German locale (locale=de-DE entries=48000), indicating high CPU usage and contention on-core within api-gateway itself rather than a downstream dependency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.04, avg_latency=1.88s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 4,
+    "avg_latency_s": 1.881,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- readiness probe ok",
+   "data": {
+    "logs": [
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok",
+   "data": {
+    "logs": [
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize the catalog sorting or caching mechanism in api-gateway to reduce CPU overhead from ICU string collation.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 703,
+ "cost_usd": 0.0005651,
+ "latency_s": 4.655177416992956,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,134 @@
+{
+ "incident_id": "INC-p19-hard-079",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "cpu",
+   "confidence": 0.8,
+   "rationale": "The api-gateway shows high latency (avg_latency=4.65s) with timeouts communicating with order-service. Looking at order-service logs, it is spending significant time in CPU-heavy operations (catalog sort, ICU ucol_strcoll accounting for 91% of on-core samples, thread_cpu_ms=2168 elapsed_ms=2211), causing it to run slowly and time out callers. Thus, order-service is the root cause with a cpu fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.03, avg_latency=4.65s, dependency_failures={'order-service': {'timeout': 43}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 4.646,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 43
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- INFO GET /download status=200 socket_write_ms=12 elapsed_ms=2304\n- DEBUG allocator waited 2271ms for 64KiB buffer release in-flight=8192\n- WARN direct buffer pool reserved=512MiB max=512MiB available=0\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "INFO GET /download status=200 socket_write_ms=12 elapsed_ms=2304",
+     "DEBUG allocator waited 2271ms for 64KiB buffer release in-flight=8192",
+     "WARN direct buffer pool reserved=512MiB max=512MiB available=0",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.04, avg_latency=3.37s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 4,
+    "avg_latency_s": 3.37,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- GET /health 200 in 2ms\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0\n- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize the catalog sorting/locale comparison in order-service or scale up CPU resources.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 839,
+ "cost_usd": 0.0006301,
+ "latency_s": 4.2263747500110185,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

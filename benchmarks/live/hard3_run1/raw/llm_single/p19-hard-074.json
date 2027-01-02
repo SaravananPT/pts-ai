@@ -1,0 +1,140 @@
+{
+ "incident_id": "INC-p19-hard-074",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.9,
+   "rationale": "payment-service shows high latency (avg 3.15s, elapsed 2398ms on quote) caused by queuing waiting for an upstream pricing service ('upstream=pricing stream slot acquired after 2372ms queued=119'). This propagates up through order-service (timeouts calling payment-service) to api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.46, avg_latency=5.42s, dependency_failures={'order-service': {'timeout': 46}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 46,
+    "avg_latency_s": 5.416,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 46
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.09, avg_latency=5.05s, dependency_failures={'payment-service': {'timeout': 43}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 5.048,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 43
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples\n- feature flag snapshot refreshed\n- background compaction finished",
+   "data": {
+    "logs": [
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+     "feature flag snapshot refreshed",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.08, avg_latency=3.15s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 3.145,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- INFO GET /quote status=200 upstream_rtt_ms=14 elapsed_ms=2398\n- config checksum unchanged; no reload\n- GET /checkout 200 in 42ms\n- DEBUG upstream=pricing h2 active_streams=32 peer_max_streams=32\n- WARN upstream=pricing stream slot acquired after 2372ms queued=119",
+   "data": {
+    "logs": [
+     "INFO GET /quote status=200 upstream_rtt_ms=14 elapsed_ms=2398",
+     "config checksum unchanged; no reload",
+     "GET /checkout 200 in 42ms",
+     "DEBUG upstream=pricing h2 active_streams=32 peer_max_streams=32",
+     "WARN upstream=pricing stream slot acquired after 2372ms queued=119"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate the pricing upstream service and payment-service connection limits or concurrency configuration.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 802,
+ "cost_usd": 0.0005376000000000001,
+ "latency_s": 3.8902494170033606,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

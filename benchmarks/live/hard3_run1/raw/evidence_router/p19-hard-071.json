@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p19-hard-071",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service is taking 3.00s on average with high lock wait times (wait_ms=2381), causing order-service's dependency calls to time out. order-service times out calling payment-service, and api-gateway times out calling order-service. Thus, payment-service is the root cause with high latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.47, avg_latency=5.24s, dependency_failures={'order-service': {'timeout': 47}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 47,
+    "avg_latency_s": 5.243,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 47
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=1.00, avg_latency=0.11s, dependency_failures={'payment-service': {'timeout': 48}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.108,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 48
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- INFO routing table epoch=81 shards=4 refresh disabled by config\n- INFO writes by shard success=[248,0,0,0] rejected=[0,252,249,251] p95_ms=9\n- WARN shard=2 write rejected MOVED epoch=84 retry_budget=0\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "INFO routing table epoch=81 shards=4 refresh disabled by config",
+     "INFO writes by shard success=[248,0,0,0] rejected=[0,252,249,251] p95_ms=9",
+     "WARN shard=2 write rejected MOVED epoch=84 retry_budget=0",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.05, avg_latency=3.00s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 5,
+    "avg_latency_s": 3.001,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- readiness probe ok\n- WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701\n- DEBUG pg backend=4812 waiting on advisory lock key=72109\n- background compaction finished\n- INFO POST /settle status=200 db_exec_ms=8 elapsed_ms=2403",
+   "data": {
+    "logs": [
+     "readiness probe ok",
+     "WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701",
+     "DEBUG pg backend=4812 waiting on advisory lock key=72109",
+     "background compaction finished",
+     "INFO POST /settle status=200 db_exec_ms=8 elapsed_ms=2403"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate database locks and concurrency bottlenecks in payment-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 805,
+ "cost_usd": 0.0005341,
+ "latency_s": 3.817706875008298,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

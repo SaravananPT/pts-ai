@@ -88,8 +88,8 @@ _SUITES: dict[str, Any] = {
 
 
 def cases_for(split: str) -> list[DevOpsCase]:
-    """``heldout2`` is the 150-case suite, ``hard``, ``hard2`` and ``hard3`` are 100 hard cases each;
-    the others are the Phase-15 splits."""
+    """``heldout2`` is the 150-case suite, ``hard``, ``hard2`` and ``hard3`` are 100 hard
+    cases each; the others are the Phase-15 splits."""
     suite = _SUITES.get(split)
     return suite.build_cases() if suite else build_split(split)
 

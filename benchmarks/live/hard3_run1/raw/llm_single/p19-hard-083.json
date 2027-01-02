@@ -1,0 +1,139 @@
+{
+ "incident_id": "INC-p19-hard-083",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing memory pressure (heap near limit 1991/2048MiB, pinned_bytes=1834MiB, heavy GC pauses of over 1s to 2s). These long GC pauses explain the slow requests and timeouts cascading up to order-service and api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.32, avg_latency=4.66s, dependency_failures={'order-service': {'timeout': 32}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 32,
+    "avg_latency_s": 4.656,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 32
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.06, avg_latency=4.93s, dependency_failures={'payment-service': {'timeout': 46}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 6,
+    "avg_latency_s": 4.934,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 46
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms\n- INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401\n- background compaction finished\n- WARN DNS search candidate timed out after 2360ms, trying absolute name\n- DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401",
+     "background compaction finished",
+     "WARN DNS search candidate timed out after 2360ms, trying absolute name",
+     "DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.12, avg_latency=4.70s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 12,
+    "avg_latency_s": 4.697,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB\n- GET /health 200 in 2ms\n- WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128\n- INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312",
+   "data": {
+    "logs": [
+     "WARN snapshot cache pinned_bytes=1834MiB evictable_bytes=0 limit=1900MiB",
+     "GET /health 200 in 2ms",
+     "WARN heap after full GC=1991MiB/2048MiB reclaimed=3MiB pause_ms=1128",
+     "INFO GET /snapshot status=200 gc_pause_ms=2257 elapsed_ms=2312"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Scale up payment-service memory limit or optimize cache usage to prevent memory exhaustion and GC pauses.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 815,
+ "cost_usd": 0.0005415,
+ "latency_s": 4.125901624996914,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

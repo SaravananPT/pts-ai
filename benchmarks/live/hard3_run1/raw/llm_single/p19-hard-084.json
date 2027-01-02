@@ -1,0 +1,139 @@
+{
+ "incident_id": "INC-p19-hard-084",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing severe latency issues (avg_latency=5.92s, allocator waited 2271ms for buffer release, direct buffer pool exhausted), causing timeouts in order-service, which in turn causes timeouts and high latency in api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.00, avg_latency=3.35s, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 3.35,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- WARN fdatasync journal.017 took 2391ms pending_commits=84\n- config checksum unchanged; no reload\n- INFO commit seq=91832 durable=true elapsed_ms=2412\n- DEBUG journal append seq=91832 bytes=416 write_us=38\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "WARN fdatasync journal.017 took 2391ms pending_commits=84",
+     "config checksum unchanged; no reload",
+     "INFO commit seq=91832 durable=true elapsed_ms=2412",
+     "DEBUG journal append seq=91832 bytes=416 write_us=38",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.43, avg_latency=4.61s, dependency_failures={'payment-service': {'timeout': 43}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 43,
+    "avg_latency_s": 4.613,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 43
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.07, avg_latency=5.92s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 5.92,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- WARN direct buffer pool reserved=512MiB max=512MiB available=0\n- INFO GET /download status=200 socket_write_ms=12 elapsed_ms=2304\n- GET /checkout 200 in 42ms\n- DEBUG allocator waited 2271ms for 64KiB buffer release in-flight=8192",
+   "data": {
+    "logs": [
+     "WARN direct buffer pool reserved=512MiB max=512MiB available=0",
+     "INFO GET /download status=200 socket_write_ms=12 elapsed_ms=2304",
+     "GET /checkout 200 in 42ms",
+     "DEBUG allocator waited 2271ms for 64KiB buffer release in-flight=8192"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Scale up payment-service memory/buffer pool limits or optimize buffer management.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 784,
+ "cost_usd": 0.0004948,
+ "latency_s": 3.8840250830107834,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}
