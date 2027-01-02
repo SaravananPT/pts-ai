@@ -53,6 +53,9 @@ provider for later. See ADR-0001 and ADR-0002.
 - **100 more hard cases, failures written by OpenAI Codex** (frozen at `d630413`, same router, 169 attempts): first attempt
   router_e 85, one LLM call 75, V1+ 68 (86 and 76 after one retry each). Both new sets together: 179, 162 and 132 of 200;
   router vs V1+ p < 0.0001, router vs LLM call p = 0.0002. All 19 remaining misses are CPU or memory named as latency.
+- **Audit of eight review findings** ([`AUDIT_2027_01.md`](AUDIT_2027_01.md)): all confirmed or mostly confirmed, each
+  reproduced in `tests/test_audit_findings.py`. Nothing fixed yet, waiting for review.
+- **Ablation** (does the agent team beat asking the same LLM again?): 54 complex cases frozen at `b2eae98`; run in progress.
 - **150-case regression check:** interim version 139 (53 attempts; it exposed the false "crash"), final 142 first attempt,
   144 after two 503s (71 attempts), was 126. Used during development, so not evidence of a gain on unseen cases.
 - **Data:** 75 ten-service cases, committed before any run. V1+ 58/75, V1 48/75.

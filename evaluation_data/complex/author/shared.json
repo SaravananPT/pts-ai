@@ -1,0 +1,355 @@
+{
+  "scenarios": [
+    {
+      "name": "checkpoint-writeback-stall",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "latency",
+          "severity": "severe",
+          "logs": [
+            "02:14:00 LOG checkpoint starting: time",
+            "02:14:03 LOG checkpoint progress: 16384 of 98432 buffers written",
+            "02:14:08 LOG background writer: 2048 buffers allocated, 0 reusable",
+            "02:14:12 LOG checkpoint progress: 32768 of 98432 buffers written",
+            "02:14:19 LOG duration: 412.381 ms statement: COMMIT",
+            "02:14:24 LOG WAL sync took 783 ms for 65536 bytes",
+            "02:14:29 LOG checkpoint progress: 34816 of 98432 buffers written",
+            "02:14:35 LOG duration: 1847.224 ms statement: COMMIT",
+            "02:14:41 LOG 37 backends waiting on IO:WALSync",
+            "02:14:48 LOG checkpoint sync: file base/16384/26109 took 4721 ms",
+            "02:14:54 LOG duration: 3982.614 ms statement: COMMIT",
+            "02:15:01 LOG 64 backends waiting on IO:WALSync"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "02:14:36 WARN session renewal persisted in 1892ms user=81724",
+          "02:14:55 WARN connection checkout took 1340ms pool=primary"
+        ],
+        "payment-service": [
+          "02:14:42 WARN transaction commit exceeded 1500ms payment=pay_8217",
+          "02:14:57 WARN payment recorded after 4218ms payment=pay_8241"
+        ],
+        "inventory-service": [
+          "02:14:49 WARN reservation transaction took 3217ms sku=BK-441"
+        ],
+        "order-service": [
+          "02:14:59 WARN checkout exceeded soft deadline order=ord_9128 stage=reserve"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "stale-acl-generation",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "error",
+          "severity": "severe",
+          "logs": [
+            "09:31:00 INFO configuration watcher detected revision 184",
+            "09:31:00 INFO loading ACL rules from /etc/cache/users.acl",
+            "09:31:01 INFO loaded 4 users and 12 key patterns",
+            "09:31:01 INFO ACL generation 184 activated",
+            "09:31:02 INFO closing 86 connections with changed permissions",
+            "09:31:03 INFO client authenticated user=app-reader addr=10.42.3.17:48312",
+            "09:31:03 WARN ACL denied user=app-reader cmd=GET key=session:7a11",
+            "09:31:04 WARN ACL denied user=app-reader cmd=MGET key=cart:8421",
+            "09:31:05 WARN ACL denied user=app-writer cmd=SETEX key=session:39bf",
+            "09:31:06 WARN ACL denied user=app-writer cmd=HSET key=cart:8172",
+            "09:31:08 INFO ACL audit: 1248 key denials, 0 authentication failures",
+            "09:31:10 WARN suppressing repeated ACL violations for user=app-reader"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "09:31:03 ERROR session lookup rejected: NOPERM access to key denied",
+          "09:31:06 WARN session creation failed after 3ms request=ac814"
+        ],
+        "cart-service": [
+          "09:31:04 ERROR cart read failed: NOPERM access to key denied",
+          "09:31:07 ERROR cart update rejected user=8172 elapsed=2ms"
+        ],
+        "api-gateway": [
+          "09:31:09 WARN upstream returned 503 route=/cart elapsed=11ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "bundle-expansion-regression",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "cpu",
+          "severity": "moderate",
+          "logs": [
+            "11:20:00 INFO catalog snapshot 781 loaded: 184320 products, 2140 bundles",
+            "11:20:03 INFO switched availability index to catalog generation 781",
+            "11:20:08 INFO expanded bundle KIT-447 into 8192 component references",
+            "11:20:12 WARN repeated component paths detected for bundle KIT-447",
+            "11:20:17 INFO availability calculation sku=KIT-447 unique_parts=38 visits=32767",
+            "11:20:21 WARN worker 6 spent 418ms in BundleResolver.flatten",
+            "11:20:26 WARN scheduler run queue=31 workers=8 blocked=0",
+            "11:20:31 INFO profiler sample: BundleResolver.flatten 78%, HashMap.merge 14%",
+            "11:20:36 WARN worker 3 spent 1126ms in BundleResolver.flatten",
+            "11:20:41 INFO process user_time=39.2s system_time=0.3s interval=5s cores=8",
+            "11:20:46 WARN availability work queue depth=184 oldest=1781ms",
+            "11:20:51 INFO completed availability batch items=24 elapsed=2428ms db_time=11ms"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "11:20:27 WARN availability lookup exceeded 500ms sku=KIT-447",
+          "11:20:49 WARN cart enrichment finished in 2134ms items=4"
+        ],
+        "order-service": [
+          "11:20:38 WARN inventory reservation took 1431ms order=ord_8311",
+          "11:20:52 WARN inventory response received after 2381ms order=ord_8344"
+        ],
+        "api-gateway": [
+          "11:20:53 WARN upstream response slow route=/checkout elapsed=2684ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "snapshot-copy-on-write",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "memory",
+          "severity": "severe",
+          "logs": [
+            "03:00:00 INFO 10000 changes in 900 seconds; starting background save",
+            "03:00:01 INFO background saving started by pid 4821",
+            "03:00:03 INFO dataset=5.8GiB rss=6.1GiB container_limit=8GiB",
+            "03:00:08 INFO RDB child progress=12% copy-on-write=384MiB",
+            "03:00:13 INFO RDB child progress=21% copy-on-write=912MiB",
+            "03:00:18 INFO RDB child progress=28% copy-on-write=1472MiB",
+            "03:00:22 WARN cgroup usage=7.91GiB high_events=184",
+            "03:00:26 WARN allocator page allocation took 178ms size=65536",
+            "03:00:31 WARN main loop delayed 482ms major_faults_delta=817",
+            "03:00:36 INFO RDB child progress=33% copy-on-write=1784MiB",
+            "03:00:41 WARN cgroup reclaim stalled tasks for 2841ms over last 5s",
+            "03:00:46 WARN main loop delayed 1378ms pending_clients=412"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "03:00:28 WARN session GET took 291ms key_hash=7fac",
+          "03:00:43 WARN session lookup completed after 1297ms"
+        ],
+        "cart-service": [
+          "03:00:33 WARN cache pipeline reply delayed 681ms commands=8",
+          "03:00:47 WARN cart fetch took 1620ms cache_wait=1598ms"
+        ],
+        "api-gateway": [
+          "03:00:48 WARN authentication middleware took 1482ms request=d941a"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "wal-archive-volume-exhaustion",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "21:42:00 LOG archive command returned exit code 28",
+            "21:42:01 DETAIL archive destination reports quota exceeded",
+            "21:42:10 WARNING archiving WAL file 000000010000004A0000007D failed too many times",
+            "21:43:00 LOG 318 WAL segments awaiting archival",
+            "21:44:00 LOG pg_wal filesystem available space: 192 MB",
+            "21:44:32 LOG checkpoint starting: wal",
+            "21:44:51 LOG pg_wal filesystem available space: 16 MB",
+            "21:45:02 PANIC could not write to file pg_wal/xlogtemp.9182: No space left on device",
+            "21:45:02 LOG WAL writer process was terminated by signal 6: Aborted",
+            "21:45:02 LOG terminating any other active server processes",
+            "21:45:03 LOG all server processes terminated; automatic restart disabled",
+            "21:45:03 LOG database system is shut down"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "21:45:02 ERROR connection terminated unexpectedly during user lookup",
+          "21:45:05 ERROR connect tcp 10.42.1.8:5432: connection refused"
+        ],
+        "payment-service": [
+          "21:45:03 ERROR transaction connection lost payment=pay_2188 outcome=unknown",
+          "21:45:06 ERROR primary pool failed to establish connection: ECONNREFUSED"
+        ],
+        "inventory-service": [
+          "21:45:04 ERROR database connection refused while loading stock levels"
+        ],
+        "order-service": [
+          "21:45:07 WARN reservation unavailable order=ord_7124 upstream_status=503"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "reservation-clock-skew",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "error",
+          "severity": "moderate",
+          "logs": [
+            "14:07:00 INFO lease signer initialized key_version=19 max_age=30s",
+            "14:07:04 INFO stock snapshot refreshed generation=9981",
+            "14:07:09 INFO reservation accepted id=res_5917 lease_ttl=30s",
+            "14:09:14 WARN wall clock advanced 120.4s since previous scheduler tick",
+            "14:09:14 INFO expired 1842 reservation leases in sweep 417",
+            "14:09:15 WARN request timestamp outside allowed window age=121s limit=30s",
+            "14:09:15 INFO GET /availability status=401 elapsed=1ms reason=expired_signature",
+            "14:09:16 WARN signed request rejected client=order-service age=120s",
+            "14:09:16 INFO POST /reservations status=401 elapsed=2ms reason=expired_signature",
+            "14:09:17 WARN signed request rejected client=cart-service age=121s",
+            "14:09:19 INFO signature checks: valid_mac=831 expired=829 unknown_key=0",
+            "14:09:22 WARN database clock differs from local wall clock by -120381ms"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "14:07:15 ERROR availability request rejected: 401 signature expired elapsed=4ms",
+          "14:07:17 WARN freshly signed retry rejected request=ca881 age_local=2ms"
+        ],
+        "order-service": [
+          "14:07:16 ERROR reservation rejected: 401 signature expired order=ord_7721",
+          "14:07:20 WARN reservation request failed before allocation elapsed=5ms"
+        ],
+        "api-gateway": [
+          "14:07:21 WARN upstream returned 502 route=/checkout elapsed=23ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "collation-index-plan-drift",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "cpu",
+          "severity": "severe",
+          "logs": [
+            "16:10:00 LOG automatic analyze of table public.account_aliases completed",
+            "16:10:03 LOG prepared statement alias_lookup switched to generic plan",
+            "16:10:08 LOG duration: 384.217 ms execute alias_lookup: SELECT id FROM account_aliases WHERE",
+            "16:10:08 DETAIL filter: lower(alias COLLATE \"und-x-icu\") = $1",
+            "16:10:08 LOG plan: Seq Scan on account_aliases rows=1 rows_removed_by_filter=2814412",
+            "16:10:12 LOG buffers: shared hit=48211 read=0",
+            "16:10:17 LOG statement stats: 0.812 s user, 0.003 s system, 0.836 s elapsed",
+            "16:10:23 LOG sampling: 29 active backends, 27 without wait events",
+            "16:10:28 LOG duration: 2184.611 ms execute alias_lookup",
+            "16:10:34 LOG profiler: u_strToLower_74 61%, varstr_cmp 19%, ExecScan 11%",
+            "16:10:39 LOG scheduler: 48 runnable backends on 12 logical processors",
+            "16:10:45 LOG duration: 3712.481 ms execute alias_lookup"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "16:10:15 WARN alias lookup took 871ms request=aa741",
+          "16:10:40 WARN primary connection pool checkout took 1928ms"
+        ],
+        "payment-service": [
+          "16:10:30 WARN payment state query completed in 1141ms rows=1"
+        ],
+        "inventory-service": [
+          "16:10:36 WARN stock update took 1482ms sku=PT-219 lock_wait=0ms"
+        ],
+        "api-gateway": [
+          "16:10:46 WARN authentication completed after 3917ms route=/orders"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "watcher-retained-snapshots",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "memory",
+          "severity": "moderate",
+          "logs": [
+            "07:40:00 INFO catalog watcher subscribed stream=products revision=4481",
+            "07:42:00 INFO applied catalog revision 4482 snapshot_size=84MiB",
+            "07:44:00 INFO applied catalog revision 4483 snapshot_size=85MiB",
+            "07:46:00 WARN previous catalog snapshot still referenced revision=4481 readers=1",
+            "07:48:00 INFO catalog watcher callbacks registered=47 active_streams=1",
+            "07:50:00 INFO GC pause 82ms heap=1214MiB->1098MiB max=1536MiB",
+            "07:52:00 WARN retained catalog generations=14 oldest=4481",
+            "07:54:00 INFO GC pause 271ms heap=1421MiB->1342MiB max=1536MiB",
+            "07:56:00 WARN allocation stalled 418ms thread=availability-12",
+            "07:56:12 INFO full GC 683ms heap=1498MiB->1437MiB max=1536MiB",
+            "07:56:18 WARN allocation stalled 721ms thread=reservation-4",
+            "07:56:24 INFO full GC 814ms heap=1511MiB->1449MiB max=1536MiB"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "07:54:02 WARN availability call took 391ms items=3",
+          "07:56:19 WARN availability call took 1387ms items=2"
+        ],
+        "order-service": [
+          "07:56:13 WARN reservation acknowledged after 892ms order=ord_1592",
+          "07:56:25 WARN inventory response delayed 1641ms order=ord_1611"
+        ],
+        "api-gateway": [
+          "07:56:26 WARN checkout duration=1933ms request=ee174"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "listener-certificate-reload",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "18:22:00 INFO TLS certificate expires in 47h; renewal scheduled",
+            "18:22:30 INFO certificate directory updated generation=882",
+            "18:22:30 INFO received SIGHUP; reloading listener configuration",
+            "18:22:30 INFO draining encrypted listener 0.0.0.0:6380",
+            "18:22:31 INFO closed 142 client connections",
+            "18:22:31 INFO loading certificate chain from /run/tls/server.crt",
+            "18:22:31 WARN private key does not match certificate public key",
+            "18:22:31 ERROR TLS context initialization failed for port 6380",
+            "18:22:31 INFO attempting to restore previous listener configuration",
+            "18:22:31 ERROR cannot open /run/tls/previous/server.key: No such file or directory",
+            "18:22:31 FATAL no usable listeners configured; exiting",
+            "18:22:32 INFO event loop stopped; shutdown complete"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "18:22:31 WARN session pool lost 24 connections: unexpected EOF",
+          "18:22:33 ERROR dial tcp 10.42.2.19:6380: connection refused"
+        ],
+        "cart-service": [
+          "18:22:31 ERROR cache pipeline interrupted: connection reset by peer",
+          "18:22:34 WARN reconnect attempt 3 failed: ECONNREFUSED"
+        ],
+        "api-gateway": [
+          "18:22:35 WARN upstream returned 503 route=/session elapsed=17ms",
+          "18:22:36 WARN upstream returned 503 route=/cart elapsed=21ms"
+        ]
+      },
+      "no_logs": []
+    }
+  ]
+}

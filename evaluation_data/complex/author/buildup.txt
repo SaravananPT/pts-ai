@@ -1,0 +1,26 @@
+You are an experienced site reliability engineer writing a test set for incident diagnosis tools. Do not read files or run commands; just answer with JSON.
+
+System (caller -> dependencies):
+api-gateway -> auth-service, cart-service, order-service
+auth-service -> cache, database
+cart-service -> cache, inventory-service
+order-service -> payment-service, inventory-service, shipping-service, notification-service
+payment-service -> database
+inventory-service -> database
+shipping-service, notification-service, database and cache call nothing.
+
+Metrics per service (error rate, latency, reachability, failed calls per dependency) are generated separately from the failures you describe, including how the damage spreads to callers. You write only the failures and the log lines.
+
+Fault types:
+- latency: slow, few errors; it waits on something (disk, network, lock, queue, a limit), not on its own processor or memory.
+- error: fast, but many requests fail.
+- cpu: slow, few errors; the processor is the bottleneck.
+- memory: slow, few errors; memory shortage is the bottleneck.
+- crash: the process is not running or cannot be reached.
+
+Write 9 incidents with ONE failing service each, where the trouble built up slowly: the change or trigger appears in the early lines and the last lines are mostly its effects. Use a mix of all five fault types.
+
+For every failing service write exactly 12 log lines (each under 110 characters) in time order, oldest first, as that service would really log them: what led up to the failure, then its effects. Write realistic logs, not hints, and do not name the fault type as a label. An experienced engineer with all 12 lines and the metrics must be able to work out the service and fault type. Be varied and realistic; prefer less common failures.
+
+Output only one JSON object:
+{"scenarios": [{"name": "short-kebab-case", "failures": [{"service": "...", "fault": "...", "severity": "mild|moderate|severe", "logs": ["12 lines"]}], "other_logs": {"another-service": ["1 to 3 lines"]}, "no_logs": ["service whose logs are unavailable, usually empty"]}]}

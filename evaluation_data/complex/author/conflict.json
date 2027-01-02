@@ -1,0 +1,314 @@
+{
+  "scenarios": [
+    {
+      "name": "checkpoint-writeback-stall",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "latency",
+          "severity": "severe",
+          "logs": [
+            "02:10:00.012 INFO checkpoint starting: time",
+            "02:10:04.183 INFO checkpoint progress: 8192 of 146208 buffers written",
+            "02:10:09.451 WARN background writer reached configured write limit 32 times",
+            "02:10:15.732 WARN WAL flush took 184 ms for 16384 bytes",
+            "02:10:21.098 WARN backend pid=4812 waiting for WALSync for 412 ms",
+            "02:10:25.611 WARN data file sync took 893 ms: base/16384/28411",
+            "02:10:31.044 INFO checkpoint progress: 94208 of 146208 buffers written",
+            "02:10:36.270 WARN WAL flush took 1247 ms for 8192 bytes",
+            "02:10:42.135 INFO duration: 1831 ms statement: COMMIT",
+            "02:10:47.994 WARN 37 backends waiting on WALSync, oldest wait 2118 ms",
+            "02:10:53.320 INFO duration: 2479 ms statement: COMMIT",
+            "02:11:00.731 WARN checkpoint sync phase running for 19.8 s, 372 files remaining"
+          ]
+        }
+      ],
+      "other_logs": {
+        "payment-service": [
+          "01:54:12.840 ERROR acquirer settlement file rejected: duplicate batch 7741",
+          "01:55:03.091 INFO settlement reconciliation completed using existing batch 7741"
+        ],
+        "cache": [
+          "02:10:24.190 WARN 1842 expired keys removed during active expiry cycle",
+          "02:10:24.194 INFO expiry cycle completed in 4 ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "rotated-signing-key",
+      "failures": [
+        {
+          "service": "auth-service",
+          "fault": "error",
+          "severity": "severe",
+          "logs": [
+            "08:59:50.104 INFO signing key refresh scheduled for 09:00:00 UTC",
+            "09:00:00.013 INFO loaded key manifest revision=184 active=k27",
+            "09:00:00.021 WARN key k26 omitted from verification set: status=retired",
+            "09:00:00.025 INFO installed verification key set kids=[k27]",
+            "09:00:00.184 WARN bearer token rejected: no matching key kid=k26",
+            "09:00:00.227 INFO GET /verify status=401 duration=2ms client=gateway",
+            "09:00:01.031 WARN bearer token rejected: kid=k26 exp=09:42:18Z",
+            "09:00:02.718 INFO POST /login status=200 duration=18ms issued_kid=k27",
+            "09:00:03.411 INFO GET /verify status=200 duration=1ms kid=k27",
+            "09:00:05.992 WARN suppressed 823 unknown signing key messages for kid=k26",
+            "09:00:10.009 INFO verification window: accepted=147 rejected=1826 p95=3ms",
+            "09:00:15.284 WARN bearer token rejected: kid=k26 exp=09:58:41Z"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "08:47:11.035 ERROR failed to reload client CA bundle: unexpected end of file",
+          "08:48:02.718 INFO client CA bundle reloaded successfully, 14 certificates"
+        ],
+        "database": [
+          "09:00:03.118 WARN duplicate key violates unique constraint login_audit_pkey"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "promotion-rule-expansion",
+      "failures": [
+        {
+          "service": "cart-service",
+          "fault": "cpu",
+          "severity": "moderate",
+          "logs": [
+            "11:19:58.307 INFO received promotion snapshot revision=9304 rules=186",
+            "11:19:58.384 INFO compiled 24 stackable offers for category=household",
+            "11:20:00.129 INFO activated promotion snapshot revision=9304",
+            "11:20:03.481 WARN offer optimizer visited 262144 combinations for cart=8fa2",
+            "11:20:06.239 WARN pricing evaluation took 384ms thread_cpu=378ms items=17",
+            "11:20:09.774 INFO worker pool active=16 idle=0 queued=38",
+            "11:20:12.531 WARN offer optimizer visited 1048576 combinations for cart=32bc",
+            "11:20:15.012 INFO runtime sample: user=7820ms system=81ms interval=1s cores=8",
+            "11:20:18.615 WARN pricing evaluation took 1183ms thread_cpu=604ms items=21",
+            "11:20:22.331 INFO GET /cart/32bc status=200 duration=1542ms",
+            "11:20:25.019 WARN worker queue depth=143 oldest_task=918ms",
+            "11:20:30.117 INFO pricing profile: enumerateCompatibleOffers 91.4% of samples"
+          ]
+        }
+      ],
+      "other_logs": {
+        "inventory-service": [
+          "11:07:12.492 WARN stock refresh delayed for warehouse=NJ4, sequence gap=3",
+          "11:07:18.581 INFO warehouse=NJ4 caught up to sequence=818734"
+        ],
+        "cache": [
+          "11:20:11.230 WARN eviction count exceeded 5000/min on namespace=search-preview"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "retained-render-contexts",
+      "failures": [
+        {
+          "service": "notification-service",
+          "fault": "memory",
+          "severity": "severe",
+          "logs": [
+            "13:40:00.883 INFO loaded receipt template bundle revision=72 locales=38",
+            "13:42:01.411 INFO render context cache entries=12804 retained=186MiB",
+            "13:44:00.014 WARN context cache key cardinality exceeds expected locale count",
+            "13:46:02.084 INFO render context cache entries=61440 retained=731MiB",
+            "13:47:10.315 INFO GC(183) Pause Young 1392M->1157M(1536M) 84ms",
+            "13:48:11.731 INFO GC(201) Pause Young 1481M->1379M(1536M) 192ms",
+            "13:48:19.006 WARN allocation stalled for 247ms on thread=render-6",
+            "13:48:25.137 INFO GC(209) Pause Full 1518M->1412M(1536M) 681ms",
+            "13:48:30.170 WARN render queue oldest=1124ms pending=82",
+            "13:48:35.992 INFO GC(218) Pause Full 1521M->1436M(1536M) 894ms",
+            "13:48:39.818 INFO POST /notify status=202 duration=1887ms",
+            "13:48:45.073 WARN heap occupancy after collection=94% context_cache_entries=112841"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "13:32:19.092 ERROR receipt generation skipped for imported order=legacy-381",
+          "13:32:19.100 WARN imported order lacks customer email address"
+        ],
+        "shipping-service": [
+          "13:48:21.380 WARN carrier webhook signature rejected for archived account=demo-17"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "listener-descriptor-exhaustion",
+      "failures": [
+        {
+          "service": "shipping-service",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "16:04:00.023 INFO starting carrier zone index refresh, partitions=512",
+            "16:04:12.414 INFO opened zone index generation=628, mapped_files=512",
+            "16:04:15.218 WARN previous zone index still referenced by 3 route snapshots",
+            "16:05:00.093 INFO starting carrier zone index refresh, partitions=512",
+            "16:05:11.723 WARN open descriptors=3964 soft_limit=4096",
+            "16:05:12.144 ERROR open zones/628/473.idx: too many open files",
+            "16:05:12.193 WARN abandoning partial index refresh after 472 partitions",
+            "16:05:12.281 ERROR accept4 tcp :8080: too many open files",
+            "16:05:12.784 WARN listener retry 1 failed: too many open files",
+            "16:05:13.786 WARN listener retry 2 failed: too many open files",
+            "16:05:15.790 ERROR listener retry budget exhausted, closing socket :8080",
+            "16:05:15.793 FATAL HTTP server terminated unexpectedly, exiting with code 1"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "15:58:03.002 WARN upstream connection pool exhausted for route=/reports/export",
+          "15:58:08.315 INFO export traffic returned below concurrency limit"
+        ],
+        "notification-service": [
+          "16:05:13.427 ERROR invalid destination in scheduled delivery reminder id=rem-8931"
+        ]
+      },
+      "no_logs": [
+        "order-service"
+      ]
+    },
+    {
+      "name": "reservation-stripe-convoy",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "latency",
+          "severity": "moderate",
+          "logs": [
+            "18:29:57.016 INFO reservation journal compaction scheduled shard=12",
+            "18:30:00.004 INFO compactor acquired reservation stripe=12 entries=842191",
+            "18:30:00.291 INFO compacting expired holds in batches of 250",
+            "18:30:01.008 WARN reservation lock wait=504ms stripe=12 sku=BK-144",
+            "18:30:02.417 WARN reservation lock wait=1028ms stripe=12 sku=TE-892",
+            "18:30:03.181 INFO lock owner=journal-compactor stripe=12 held=3177ms waiters=47",
+            "18:30:04.535 INFO compaction progress shard=12 processed=181000 remaining=661191",
+            "18:30:05.174 WARN 83 request workers parked on reservation stripe=12",
+            "18:30:06.714 INFO GET /stock/PA-415 status=200 duration=9ms stripe=7",
+            "18:30:08.301 INFO compactor released reservation stripe=12 held=8297ms",
+            "18:30:08.318 INFO POST /reserve status=200 duration=7799ms db=11ms",
+            "18:30:08.527 WARN draining reservation stripe=12 waiters=116 oldest=6812ms"
+          ]
+        }
+      ],
+      "other_logs": {
+        "database": [
+          "18:14:47.230 ERROR deadlock detected between pid=8102 and pid=8411",
+          "18:14:47.234 INFO rolled back transaction on table=warehouse_import_staging"
+        ],
+        "cart-service": [
+          "18:30:03.762 WARN abandoned cart cleanup behind schedule by 14 minutes"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "decimal-scale-regression",
+      "failures": [
+        {
+          "service": "payment-service",
+          "fault": "error",
+          "severity": "moderate",
+          "logs": [
+            "20:14:55.102 INFO loading currency metadata revision=2026.11.4",
+            "20:14:55.119 INFO parsed 173 currency definitions, 61 missing minorUnits",
+            "20:14:55.123 WARN using default scale=0 for incomplete currency definitions",
+            "20:15:00.004 INFO activated currency metadata revision=2026.11.4",
+            "20:15:00.318 ERROR amount conversion failed currency=USD scale=0: rounding necessary",
+            "20:15:00.321 INFO POST /authorize status=422 duration=3ms",
+            "20:15:01.031 ERROR amount conversion failed currency=EUR scale=0: rounding necessary",
+            "20:15:01.034 INFO POST /authorize status=422 duration=2ms",
+            "20:15:02.217 INFO POST /authorize status=200 duration=24ms currency=JPY",
+            "20:15:04.812 WARN validation rejected amount=28.95 currency=USD allowed_decimals=0",
+            "20:15:10.005 INFO authorization totals: received=714 rejected_before_submit=391",
+            "20:15:15.447 ERROR amount conversion failed currency=GBP scale=0: rounding necessary"
+          ]
+        }
+      ],
+      "other_logs": {
+        "database": [
+          "20:02:41.119 WARN connection rejected for role=settlement_reader: password expired",
+          "20:04:03.220 INFO connection authorized role=settlement_reader"
+        ],
+        "order-service": [
+          "20:15:02.831 WARN tax quote differs by 0.01 for order=ord-771, using invoice total"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "compressed-list-repacking",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "cpu",
+          "severity": "severe",
+          "logs": [
+            "22:39:50.031 INFO runtime config updated list-compress-depth=1",
+            "22:39:50.037 INFO runtime config updated list-max-listpack-size=-5",
+            "22:40:00.281 INFO bulk session history append started client=history-replay",
+            "22:40:03.145 WARN slow command LINSERT key=session:history:42 duration=18842us",
+            "22:40:05.819 WARN slow command LSET key=session:history:42 duration=27411us",
+            "22:40:08.114 INFO main thread stats: user_seconds_delta=2.96 interval_seconds=3",
+            "22:40:10.034 WARN event loop iteration took 148ms, 392 clients pending",
+            "22:40:12.709 WARN slow command LINSERT key=session:history:42 duration=41619us",
+            "22:40:15.631 INFO sampled stacks: lzf_compress=63% quicklistRecompressOnly=21%",
+            "22:40:18.421 WARN event loop iteration took 387ms, 1148 clients pending",
+            "22:40:21.074 INFO command stats GET calls=18473 usec_per_call=1.8",
+            "22:40:24.811 WARN client input backlog=6.4MiB event_loop_busy=99.7%"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "22:25:19.814 ERROR token refresh job could not acquire leader lease",
+          "22:25:24.890 INFO token refresh job resumed on elected leader"
+        ],
+        "cart-service": [
+          "22:40:09.102 WARN malformed guest cart cookie discarded, client_version=3.1.2"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "route-snapshot-abort",
+      "failures": [
+        {
+          "service": "api-gateway",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "23:51:00.013 INFO configuration watcher received route snapshot version=8821",
+            "23:51:00.024 INFO validating 438 routes and 17 upstream clusters",
+            "23:51:00.039 WARN duplicate route priority=120 prefix=/v2/orders",
+            "23:51:00.047 INFO building replacement prefix index generation=8821",
+            "23:51:00.053 WARN normalized path collision: /v2/orders and /v2/orders/",
+            "23:51:00.057 ERROR radix insertion failed: terminal node already populated",
+            "23:51:00.058 ERROR assertion failed: child->handler == nullptr at radix.cc:317",
+            "23:51:00.059 FATAL received signal 6 (Aborted) thread=config-watcher",
+            "23:51:00.060 FATAL frame 0 libc.so.6 abort+0xd3",
+            "23:51:00.061 FATAL frame 1 gateway RouteIndex::insert+0x1b4",
+            "23:51:00.062 FATAL frame 2 gateway RouteTable::compile+0x308",
+            "23:51:00.063 FATAL frame 3 gateway ConfigWatcher::applySnapshot+0x97"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "23:50:43.728 WARN authentication failures exceeded threshold for client=legacy-kiosk",
+          "23:50:48.012 INFO client=legacy-kiosk temporarily rate limited"
+        ],
+        "order-service": [
+          "23:34:19.431 ERROR failed to load order export schema revision=12",
+          "23:34:20.103 INFO export worker resumed with schema revision=11"
+        ]
+      },
+      "no_logs": []
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+{
+  "scenarios": [
+    {
+      "name": "checkpoint-writeback",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "latency",
+          "severity": "moderate",
+          "logs": [
+            "02:10:00.012 INFO checkpoint starting: time",
+            "02:10:01.104 INFO checkpoint target=18432 buffers completion_target=0.9",
+            "02:10:03.821 INFO storage device nvme1n1 writeback queue depth=38",
+            "02:10:05.107 WARN background writer sync took 186ms",
+            "02:10:06.330 INFO wal writer flushed 128 blocks in 203ms",
+            "02:10:08.615 WARN backend pid=8142 wait_event=WALSync elapsed=271ms",
+            "02:10:09.442 WARN backend pid=8151 wait_event=DataFileRead elapsed=184ms",
+            "02:10:11.889 INFO storage device nvme1n1 writeback queue depth=96",
+            "02:10:13.024 WARN commit duration=384ms transaction=7812994",
+            "02:10:15.331 INFO active backends=46 waiting_io=31 waiting_lock=0",
+            "02:10:17.608 WARN wal writer sync took 429ms",
+            "02:10:20.125 INFO checkpoint progress=61% buffers_written=11244"
+          ]
+        }
+      ],
+      "other_logs": {
+        "payment-service": [
+          "02:10:13.031 WARN ledger transaction committed in 401ms payment=pay_8821",
+          "02:10:17.722 INFO connection pool active=18 idle=2 pending=4"
+        ],
+        "auth-service": [
+          "02:10:15.809 WARN session lookup took 286ms cache_hit=false"
+        ]
+      },
+      "no_logs": [
+        "inventory-service"
+      ]
+    },
+    {
+      "name": "rotated-signing-key",
+      "failures": [
+        {
+          "service": "auth-service",
+          "fault": "error",
+          "severity": "moderate",
+          "logs": [
+            "08:44:00.013 INFO scheduled signing key rotation started",
+            "08:44:00.094 INFO activated signing key kid=2026-12-b",
+            "08:44:00.112 INFO verifier key ring reloaded keys=1",
+            "08:44:00.208 INFO issued access token kid=2026-12-b ttl=900s",
+            "08:44:00.359 WARN verification key unavailable kid=2026-12-a",
+            "08:44:00.360 INFO POST /verify status=401 duration=2ms",
+            "08:44:00.472 WARN verification key unavailable kid=2026-12-a",
+            "08:44:00.611 INFO POST /verify status=200 duration=3ms kid=2026-12-b",
+            "08:44:01.024 INFO key ring refresh completed keys=1 source=local",
+            "08:44:01.208 WARN token rejected kid=2026-12-a remaining_ttl=712s",
+            "08:44:01.209 INFO POST /verify status=401 duration=1ms",
+            "08:44:05.002 WARN suppressed 83 repeated messages: verification key unavailable"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cache": [
+          "08:44:01.771 INFO expired_keys=41 evicted_keys=0 connected_clients=32"
+        ]
+      },
+      "no_logs": [
+        "api-gateway"
+      ]
+    },
+    {
+      "name": "cart-rule-backtracking",
+      "failures": [
+        {
+          "service": "cart-service",
+          "fault": "cpu",
+          "severity": "mild",
+          "logs": [
+            "11:20:00.014 INFO promotion rules refreshed revision=471 count=86",
+            "11:20:00.023 INFO compiled coupon matcher rule=promo_184 flags=CASE_INSENSITIVE",
+            "11:20:03.185 INFO POST /cart/coupon code_length=43 cart=c_3812",
+            "11:20:03.392 WARN rule evaluation exceeded 200ms rule=promo_184",
+            "11:20:04.028 INFO matcher completed rule=promo_184 matched=false elapsed=842ms",
+            "11:20:05.131 WARN executor busy workers=8 queued=12",
+            "11:20:06.411 INFO sample thread=cart-6 state=RUNNABLE frame=Pattern$Loop.match",
+            "11:20:07.071 INFO sample thread=cart-2 state=RUNNABLE frame=Pattern$GroupTail.match",
+            "11:20:08.420 WARN coupon evaluation wall=931ms thread_time=904ms",
+            "11:20:09.112 INFO runtime cores=4 process_load=0.96 gc_pause_total=3ms",
+            "11:20:10.309 WARN request dispatch delay=216ms route=GET /cart",
+            "11:20:12.018 INFO POST /cart/coupon status=200 duration=1147ms applied=false"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "11:20:10.504 WARN upstream cart-service GET /cart completed in 279ms",
+          "11:20:12.025 INFO POST /cart/coupon status=200 duration=1161ms"
+        ],
+        "cache": [
+          "11:20:09.100 INFO commands_per_sec=1840 blocked_clients=0"
+        ]
+      },
+      "no_logs": [
+        "inventory-service"
+      ]
+    },
+    {
+      "name": "retained-label-previews",
+      "failures": [
+        {
+          "service": "shipping-service",
+          "fault": "memory",
+          "severity": "moderate",
+          "logs": [
+            "14:05:00.010 INFO label preview cache enabled ttl=3600s max_entries=50000",
+            "14:06:00.101 INFO preview cache entries=1840 retained_bytes=192937984",
+            "14:07:00.118 INFO preview cache entries=3588 retained_bytes=381681664",
+            "14:08:00.206 INFO heap used=617MiB committed=768MiB max=768MiB",
+            "14:08:12.331 INFO GC(218) Pause Young 691M->584M 48.2ms",
+            "14:08:27.614 INFO preview cache entries=5192 evictions=0 hit_ratio=0.03",
+            "14:08:36.200 WARN allocation stall thread=label-render-3 duration=124ms",
+            "14:08:40.421 INFO GC(226) Pause Full 754M->693M 238.4ms",
+            "14:08:43.112 WARN GET /rates duration=292ms status=200",
+            "14:08:46.517 INFO GC(229) Pause Full 761M->708M 316.7ms",
+            "14:08:48.081 WARN old generation occupancy=94% after collection",
+            "14:08:51.314 INFO POST /labels status=201 duration=683ms"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "14:08:51.386 INFO POST /orders status=201 duration=811ms"
+        ]
+      },
+      "no_logs": [
+        "order-service"
+      ]
+    },
+    {
+      "name": "stale-listener-path",
+      "failures": [
+        {
+          "service": "notification-service",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "03:29:58.007 INFO shutdown requested signal=SIGTERM",
+            "03:29:58.022 INFO draining workers outstanding=3",
+            "03:29:58.189 INFO delivery workers stopped",
+            "03:29:58.192 INFO shutdown complete",
+            "03:30:00.014 INFO starting notifier build=2.18.4 pid=1",
+            "03:30:00.029 INFO loaded configuration path=/etc/notifier/service.yaml",
+            "03:30:00.034 INFO transport configured endpoint=unix:///run/notifier/rpc.sock",
+            "03:30:00.037 ERROR listen unix /run/notifier/rpc.sock: bind: address already in use",
+            "03:30:00.038 FATAL cannot initialize RPC listener; exiting with status 1",
+            "03:30:10.091 INFO starting notifier build=2.18.4 pid=1",
+            "03:30:10.113 ERROR listen unix /run/notifier/rpc.sock: bind: address already in use",
+            "03:30:10.114 FATAL cannot initialize RPC listener; exiting with status 1"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "03:30:01.301 WARN notification-service unavailable: connection refused",
+          "03:30:02.182 INFO deferred receipt delivery order=o_77124",
+          "03:30:12.576 WARN notification-service retry exhausted attempts=3"
+        ]
+      },
+      "no_logs": [
+        "api-gateway",
+        "shipping-service"
+      ]
+    },
+    {
+      "name": "reservation-lock-convoy",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "latency",
+          "severity": "mild",
+          "logs": [
+            "16:00:00.003 INFO scheduled reservation reconciliation started warehouse=wh_07",
+            "16:00:00.011 INFO acquired exclusive warehouse guard warehouse=wh_07",
+            "16:00:00.031 INFO reconciliation loaded 28411 outstanding reservations",
+            "16:00:00.245 WARN guard acquisition pending warehouse=wh_07 operation=reserve wait=201ms",
+            "16:00:00.391 INFO reconciliation processed=5000 warehouse=wh_07",
+            "16:00:00.512 WARN warehouse guard waiters=19 owner=reconcile-1",
+            "16:00:00.746 INFO GET /stock warehouse=wh_04 status=200 duration=8ms",
+            "16:00:00.882 WARN guard acquisition pending warehouse=wh_07 operation=release wait=613ms",
+            "16:00:01.021 INFO reconciliation processed=20000 warehouse=wh_07",
+            "16:00:01.320 INFO released warehouse guard warehouse=wh_07 held=1309ms",
+            "16:00:01.335 INFO POST /reserve status=200 guard_wait=1276ms db_time=9ms",
+            "16:00:01.408 INFO warehouse guard waiters=7 warehouse=wh_07"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "16:00:01.349 WARN stock reservation took 1298ms warehouse=wh_07"
+        ],
+        "database": [
+          "16:00:01.102 INFO active backends=12 waiting_lock=0 transactions_per_sec=418"
+        ]
+      },
+      "no_logs": [
+        "order-service"
+      ]
+    },
+    {
+      "name": "currency-scale-regression",
+      "failures": [
+        {
+          "service": "payment-service",
+          "fault": "error",
+          "severity": "moderate",
+          "logs": [
+            "09:15:00.011 INFO currency metadata refreshed version=38 entries=167",
+            "09:15:00.027 INFO loaded settlement policy default_scale=2 overrides=0",
+            "09:15:00.188 INFO authorization received payment=p_7211 currency=JPY",
+            "09:15:00.190 WARN amount scale mismatch currency=JPY expected=2 actual=0",
+            "09:15:00.191 INFO POST /authorize status=422 duration=3ms",
+            "09:15:00.307 INFO POST /authorize currency=EUR status=200 duration=19ms",
+            "09:15:00.431 WARN amount scale mismatch currency=KRW expected=2 actual=0",
+            "09:15:00.432 INFO POST /authorize status=422 duration=2ms",
+            "09:15:00.670 WARN amount scale mismatch currency=KWD expected=2 actual=3",
+            "09:15:00.671 INFO POST /authorize status=422 duration=3ms",
+            "09:15:01.042 INFO authorization rejected before ledger write payment=p_7278",
+            "09:15:05.009 WARN validation summary rule=amount_scale rejected=68 accepted=103"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "09:15:00.198 WARN authorization declined order=o_4812 reason=INVALID_AMOUNT",
+          "09:15:00.449 INFO reservation released order=o_4819"
+        ]
+      },
+      "no_logs": [
+        "database",
+        "api-gateway"
+      ]
+    },
+    {
+      "name": "compression-level-drift",
+      "failures": [
+        {
+          "service": "api-gateway",
+          "fault": "cpu",
+          "severity": "moderate",
+          "logs": [
+            "18:40:00.004 INFO applied listener configuration revision=918",
+            "18:40:00.016 INFO response compression codec=brotli quality=11 min_bytes=512",
+            "18:40:01.301 INFO GET /orders upstream_ms=31 response_bytes=184217",
+            "18:40:01.590 WARN response encoder took 288ms codec=br input_bytes=184217",
+            "18:40:02.182 WARN event loop lag=142ms worker=3",
+            "18:40:03.007 INFO worker=2 sample=BrotliEncoderCompressStream state=running",
+            "18:40:03.628 INFO worker=1 sample=BrotliCreateBackwardReferences state=running",
+            "18:40:04.210 WARN response encoder wall_ms=417 thread_ms=403 codec=br",
+            "18:40:05.000 INFO cgroup quota_us=200000 period_us=100000 throttled_periods_delta=9",
+            "18:40:05.411 WARN event loop lag=296ms worker=1",
+            "18:40:06.118 INFO GET /cart status=200 upstream_ms=17 total_ms=382",
+            "18:40:07.023 WARN pending downstream responses=74 active_encoders=4"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "18:40:06.012 INFO POST /verify status=200 duration=4ms"
+        ],
+        "order-service": [
+          "18:40:01.296 INFO GET /orders status=200 duration=28ms rows=120"
+        ]
+      },
+      "no_logs": [
+        "cart-service"
+      ]
+    },
+    {
+      "name": "fragmented-cache-arena",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "memory",
+          "severity": "mild",
+          "logs": [
+            "05:00:00.008 INFO expiry cycle removed=182413 keys namespace=session",
+            "05:00:02.102 INFO allocator allocated=612MiB active=901MiB resident=958MiB",
+            "05:00:04.214 INFO arena fragmentation ratio=1.47 dirty_pages=15482",
+            "05:00:06.310 INFO dataset=618MiB maxmemory=800MiB evicted_keys=0",
+            "05:00:08.015 WARN cgroup current=1001MiB high=992MiB max=1024MiB",
+            "05:00:09.112 INFO allocator purge requested arena=3",
+            "05:00:10.004 WARN allocation took 43ms size=16384 arena=3",
+            "05:00:11.231 INFO memory.events high=128 oom=0 oom_kill=0",
+            "05:00:12.419 WARN event loop stalled for 87ms during dictionary expansion",
+            "05:00:13.408 INFO allocator allocated=631MiB active=919MiB resident=974MiB",
+            "05:00:14.918 WARN direct reclaim stall=112ms thread=main",
+            "05:00:15.029 INFO slow command GET session:8f31 duration=118ms"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "05:00:12.52 WARN cache GET cart:2918 completed in 96ms",
+          "05:00:15.041 INFO GET /cart status=200 duration=143ms"
+        ]
+      },
+      "no_logs": [
+        "auth-service",
+        "api-gateway"
+      ]
+    }
+  ]
+}

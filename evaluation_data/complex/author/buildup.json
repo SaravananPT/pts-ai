@@ -1,0 +1,294 @@
+{
+  "scenarios": [
+    {
+      "name": "wal-archive-backlog",
+      "failures": [
+        {
+          "service": "database",
+          "fault": "latency",
+          "severity": "severe",
+          "logs": [
+            "08:00:02 LOG archive_command reloaded; destination=/mnt/archive/wal",
+            "08:06:14 LOG archived WAL segment 00000001000000AF00000021 in 4.8 s",
+            "08:14:31 WARNING archive command exceeded 30 s; retrying segment AF/002B",
+            "08:23:05 LOG pg_wal usage=38 GiB pending_archive=416",
+            "08:35:18 LOG checkpoint complete: write=12.4 s sync=0.8 s",
+            "08:47:29 WARNING pg_wal usage=61 GiB volume_free=18%",
+            "08:55:41 LOG storage: burst credits remaining=6% write_queue_depth=32",
+            "09:02:16 LOG checkpoint complete: write=48.2 s sync=8.7 s",
+            "09:08:33 LOG duration: 842.5 ms statement: COMMIT",
+            "09:12:07 LOG backend 18342 waiting for WALSync for 1240 ms",
+            "09:16:39 LOG duration: 2187.3 ms statement: COMMIT",
+            "09:19:54 LOG checkpoint complete: write=96.1 s sync=24.6 s"
+          ]
+        }
+      ],
+      "other_logs": {
+        "payment-service": [
+          "09:12:09 WARN payment ledger commit took 1382ms transaction=tx_9182",
+          "09:19:48 WARN connection checkout took 614ms pool=ledger"
+        ],
+        "inventory-service": [
+          "09:16:41 WARN reservation persisted in 2291ms sku=RW-181"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "signing-key-overlap",
+      "failures": [
+        {
+          "service": "auth-service",
+          "fault": "error",
+          "severity": "severe",
+          "logs": [
+            "10:00:00 INFO key rotation started active=k47 previous=k46 overlap=15m",
+            "10:00:01 INFO token policy loaded access_ttl=3600s refresh_ttl=86400s",
+            "10:05:12 INFO issuer rollout k47=12% k46=88%",
+            "10:15:01 INFO verifier removed retired key kid=k46",
+            "10:15:04 WARN JWT verification failed: unknown kid=k46 route=/session",
+            "10:17:18 INFO issuer rollout k47=35% k46=65%",
+            "10:19:32 WARN verifier key lookup miss kid=k46 count=418 window=60s",
+            "10:22:08 WARN bearer token rejected kid=k46 exp_in=2841s elapsed=1ms",
+            "10:26:51 WARN session validation denied reason=key_not_found kid=k46",
+            "10:31:12 INFO jwt_verify accepted=1281 rejected=2937 window=60s",
+            "10:34:27 WARN GET /session 401 duration=2ms request_id=af73c1",
+            "10:38:04 WARN suppressed 3128 duplicate verification warnings in 60s"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "10:22:09 INFO GET /orders 401 auth_status=401 upstream_ms=3",
+          "10:34:30 WARN session revalidation denied for 1874 requests in 60s"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "promotion-rule-expansion",
+      "failures": [
+        {
+          "service": "cart-service",
+          "fault": "cpu",
+          "severity": "moderate",
+          "logs": [
+            "11:00:03 INFO promotion snapshot v821 loaded rules=184 stackable_groups=9",
+            "11:02:19 INFO optimizer mode=exhaustive max_candidates=65536",
+            "11:08:45 INFO campaign spring-bundle enabled audience=5%",
+            "11:14:22 DEBUG discount evaluation items=14 candidates=4096 elapsed=38ms",
+            "11:21:00 INFO campaign spring-bundle enabled audience=30%",
+            "11:29:07 WARN discount evaluation items=19 candidates=32768 elapsed=216ms",
+            "11:36:12 INFO runtime workers=8 runnable=17 gc_pause_p99=2ms",
+            "11:40:00 INFO campaign spring-bundle enabled audience=75%",
+            "11:44:31 WARN cgroup throttled_periods=481 periods=600 interval=60s",
+            "11:49:18 WARN request queue depth=84 idle_workers=0",
+            "11:53:42 WARN POST /cart/reprice 200 duration=937ms items=18",
+            "11:57:06 WARN slow handler samples: DiscountSolver.enumerate=81% samples=500"
+          ]
+        }
+      ],
+      "other_logs": {
+        "api-gateway": [
+          "11:53:43 WARN POST /cart/reprice upstream_ms=941 status=200"
+        ],
+        "inventory-service": [
+          "11:53:42 INFO POST /availability/batch 200 duration=9ms items=18"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "receipt-template-retention",
+      "failures": [
+        {
+          "service": "notification-service",
+          "fault": "memory",
+          "severity": "severe",
+          "logs": [
+            "07:00:01 INFO renderer v3 initialized compiled_template_cache=true max_entries=unlimited",
+            "07:03:16 INFO template resolver enabled tenant overrides and locale fallback",
+            "07:12:42 DEBUG compiled receipt key=tenant_831/en-US/rev_17 size=184KiB",
+            "07:27:09 INFO renderer cache entries=1862 hits=412 misses=1862",
+            "07:44:22 INFO heap after collection=684MiB limit=2048MiB",
+            "08:01:37 INFO renderer cache entries=4921 hits=987 misses=4921",
+            "08:16:04 WARN old generation occupancy=79% after mixed collection",
+            "08:28:51 INFO GC(418) Pause Full 1832M->1744M(2048M) 284ms",
+            "08:34:28 WARN allocation stall thread=delivery-6 duration=391ms",
+            "08:40:17 INFO GC(463) Pause Full 1961M->1908M(2048M) 612ms",
+            "08:45:09 WARN receipt render took 1481ms template=receipt locale=de-DE",
+            "08:49:53 WARN delivery queue oldest_age=8.4s pending=618 active_workers=12"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "08:40:20 WARN notification enqueue acknowledged after 924ms order=O-8821",
+          "08:49:55 WARN receipt dispatch took 2184ms order=O-9176"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "inotify-watch-exhaustion",
+      "failures": [
+        {
+          "service": "shipping-service",
+          "fault": "crash",
+          "severity": "severe",
+          "logs": [
+            "13:00:00 INFO zone loader switched to recursive watch root=/data/carrier-rates",
+            "13:04:12 INFO imported carrier rates revision=551 directories=1834",
+            "13:15:44 INFO rate snapshot retained path=/data/carrier-rates/history/551",
+            "13:28:09 INFO watcher registered paths=18412 active_snapshots=10",
+            "13:43:21 INFO imported carrier rates revision=570 directories=1912",
+            "13:58:36 WARN watcher registered paths=58741 configured_limit=65536",
+            "14:03:47 WARN inotify_add_watch failed: No space left on device",
+            "14:03:48 ERROR rate reload aborted: unable to watch carrier directory",
+            "14:08:51 ERROR rate snapshot expired; readiness check failed",
+            "14:09:21 INFO received SIGTERM; shutting down HTTP listener",
+            "14:09:24 INFO starting shipping-api v2.18.4; rebuilding recursive watches",
+            "14:09:27 FATAL watcher initialization failed: inotify_add_watch: ENOSPC; exiting 1"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "14:09:29 WARN shipping quote unavailable: connect ECONNREFUSED shipping-service:8080",
+          "14:12:40 ERROR shipping endpoint has no ready instances; quote deferred"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "reservation-lock-convoy",
+      "failures": [
+        {
+          "service": "inventory-service",
+          "fault": "latency",
+          "severity": "moderate",
+          "logs": [
+            "15:00:02 INFO reservation coordinator loaded lock_scope=warehouse lease=10s",
+            "15:04:39 INFO reconciliation enabled batch_size=500 warehouse=WH-04",
+            "15:12:08 DEBUG reconciliation lock held 182ms warehouse=WH-04 rows=500",
+            "15:19:46 INFO inbound stock import queued batches=38 warehouse=WH-04",
+            "15:26:31 WARN reservation mutex wait=214ms warehouse=WH-04 owner=reconcile-3",
+            "15:33:54 INFO reconciliation batch completed rows=500 lock_held_ms=481",
+            "15:39:20 WARN coordinator waiters=19 warehouse=WH-04 oldest_wait_ms=622",
+            "15:45:06 WARN reserve sku=NW-447 lock_wait_ms=813 query_ms=7",
+            "15:51:37 WARN POST /reserve 200 duration=1048ms warehouse=WH-04",
+            "15:56:49 WARN reservation mutex wait=1284ms warehouse=WH-04 owner=reconcile-1",
+            "16:02:11 WARN coordinator waiters=47 warehouse=WH-04 oldest_wait_ms=1653",
+            "16:08:25 WARN POST /reserve 200 duration=1842ms db_ms=11"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "15:51:38 WARN stock reservation completed in 1056ms cart=c_7834"
+        ],
+        "order-service": [
+          "16:08:26 WARN inventory reservation slow order=O-1272 elapsed=1851ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "idempotency-key-truncation",
+      "failures": [
+        {
+          "service": "payment-service",
+          "fault": "error",
+          "severity": "moderate",
+          "logs": [
+            "09:00:06 INFO idempotency codec v2 enabled cohort=1% max_key_bytes=32",
+            "09:02:14 DEBUG key format merchant_uuid:order_uuid:attempt",
+            "09:08:37 WARN idempotency key shortened input_bytes=75 stored_bytes=32",
+            "09:15:00 INFO idempotency codec v2 enabled cohort=10%",
+            "09:21:42 WARN replay payload differs from stored digest merchant=m_9281",
+            "09:28:16 INFO POST /authorize 409 reason=idempotency_conflict elapsed=6ms",
+            "09:35:00 INFO idempotency codec v2 enabled cohort=40%",
+            "09:39:51 WARN key collision existing_order=O-8801 incoming_order=O-8964",
+            "09:44:20 WARN authorize rejected merchant=m_7139 reason=payload_mismatch",
+            "09:49:14 INFO idempotency conflicts=782 replays=31 window=60s",
+            "09:53:06 INFO POST /authorize 409 duration=4ms request_id=p_78ac",
+            "09:58:29 WARN suppressed 941 duplicate idempotency conflict messages in 60s"
+          ]
+        }
+      ],
+      "other_logs": {
+        "order-service": [
+          "09:39:52 WARN payment authorization returned 409 order=O-8964 attempt=1",
+          "09:53:07 INFO checkout rejected payment_code=idempotency_conflict elapsed=18ms"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "compressed-cart-rehydration",
+      "failures": [
+        {
+          "service": "cache",
+          "fault": "cpu",
+          "severity": "severe",
+          "logs": [
+            "12:00:01 INFO background compaction enabled codec=zstd level=19 workers=4",
+            "12:04:28 INFO compaction scan selected 184200 keys prefix=cart:",
+            "12:12:17 INFO compacted_keys=12814 input=982MiB output=314MiB",
+            "12:21:42 INFO compaction backlog=281443 keys active_workers=4",
+            "12:30:15 WARN event loop delay=24ms command_queue=83",
+            "12:38:51 INFO process user_time=231s system_time=4s interval=60s cores=4",
+            "12:45:29 WARN scheduler runnable_threads=11 idle_cores=0",
+            "12:51:06 WARN slow command GET cart:981712 duration=48ms value_bytes=12842",
+            "12:56:38 WARN event loop delay=119ms command_queue=416",
+            "13:01:44 INFO profiler samples=1000 ZSTD_compressBlock_opt_generic=723",
+            "13:06:20 WARN slow command MGET keys=8 duration=284ms",
+            "13:11:53 WARN client output scheduling delayed=417ms pending_commands=1837"
+          ]
+        }
+      ],
+      "other_logs": {
+        "auth-service": [
+          "13:06:22 WARN session lookup elapsed=302ms result=hit"
+        ],
+        "cart-service": [
+          "13:11:54 WARN cache read took 428ms cart=c_1398 result=hit"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "trace-buffer-pinning",
+      "failures": [
+        {
+          "service": "api-gateway",
+          "fault": "memory",
+          "severity": "moderate",
+          "logs": [
+            "17:00:04 INFO tracing config reloaded tail_sampling=true decision_wait=300s",
+            "17:03:12 INFO request capture enabled headers=true body_preview_bytes=16384",
+            "17:10:27 INFO sampler pending_traces=18421 retained_spans=61772",
+            "17:18:53 DEBUG capture buffer pool borrowed=28412 returned=9184",
+            "17:26:40 INFO runtime heap_live=812MiB heap_goal=1152MiB rss=1041MiB",
+            "17:34:22 INFO sampler pending_traces=49871 retained_spans=183219",
+            "17:41:05 WARN buffer pool empty; allocating 16384-byte capture buffers",
+            "17:48:36 WARN runtime heap_live=1378MiB soft_limit=1536MiB gc_cycles_per_min=86",
+            "17:55:19 WARN request allocation assist duration=87ms route=/checkout",
+            "18:01:42 WARN runtime collection reclaimed=12MiB live=1451MiB pause=41ms",
+            "18:07:13 WARN GET /cart 200 duration=624ms upstream=38ms",
+            "18:12:58 WARN handler admission wait=784ms active=512 queued=203"
+          ]
+        }
+      ],
+      "other_logs": {
+        "cart-service": [
+          "18:07:13 INFO GET /cart 200 duration=35ms request_id=g_6912"
+        ],
+        "auth-service": [
+          "18:12:59 INFO session validation completed duration=7ms result=valid"
+        ]
+      },
+      "no_logs": []
+    }
+  ]
+}

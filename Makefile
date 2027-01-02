@@ -96,6 +96,7 @@ eval-check: ## CI gate: offline evaluation must reproduce the committed results
 	uv run python -m opspilot_ai.evaluation.hard_cases --check
 	uv run python -m opspilot_ai.evaluation.hard_cases_v2 --check
 	uv run python -m opspilot_ai.evaluation.hard_cases_v3 --check
+	uv run python -m opspilot_ai.evaluation.ablation --check
 
 security-check: ## Security regression gate: auth/JWT/replay/limits/workflow/cancel tests + secret scan
 	uv run pytest -q -p no:cacheprovider tests/test_security.py tests/test_a2a_auth.py \

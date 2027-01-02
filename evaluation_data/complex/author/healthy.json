@@ -1,0 +1,168 @@
+{
+  "scenarios": [
+    {
+      "name": "replica-rehearsal",
+      "failures": [],
+      "other_logs": {
+        "database": [
+          "10:02:11 WARN replication slot drill_standby inactive for 300s",
+          "10:02:14 INFO Dropped temporary slot drill_standby after recovery exercise",
+          "10:02:15 INFO All production standbys streaming, replay lag below 20ms"
+        ],
+        "payment-service": [
+          "10:02:18 WARN Duplicate capture suppressed for idempotency key cap_8f31",
+          "10:02:18 INFO Returned original receipt for retried capture cap_8f31"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "certificate-rollover",
+      "failures": [],
+      "other_logs": {
+        "api-gateway": [
+          "08:41:00 WARN Serving certificate serial 91AC expires in 24h",
+          "08:41:03 INFO Loaded replacement certificate serial B713 from secret volume",
+          "08:41:04 INFO TLS handshake probe passed on all listeners"
+        ],
+        "auth-service": [
+          "08:41:09 WARN Signing key kid=2026-11 marked for retirement",
+          "08:41:09 INFO Previous public key retained until outstanding tokens expire"
+        ],
+        "notification-service": [
+          "08:41:12 WARN Recipient suppressed by unsubscribe policy, message=msg_7192",
+          "08:41:12 INFO Delivery record finalized with status opted_out"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "cache-generation-swap",
+      "failures": [],
+      "other_logs": {
+        "cache": [
+          "14:20:01 WARN Bulk invalidation scheduled for 184320 keys matching catalog:v17:*",
+          "14:20:02 INFO Active namespace switched to preloaded catalog:v18",
+          "14:20:18 INFO Background unlink complete for retired namespace catalog:v17"
+        ],
+        "cart-service": [
+          "14:20:05 WARN Discarding stale price snapshot for cart c_4491, revision=17",
+          "14:20:05 INFO Cart c_4491 repriced from current catalog revision=18"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "expired-reservation-sweep",
+      "failures": [],
+      "other_logs": {
+        "inventory-service": [
+          "03:15:00 WARN Found 126 expired stock holds during scheduled reconciliation",
+          "03:15:01 INFO Released 126 abandoned checkout holds, 0 active orders affected",
+          "03:15:02 INFO Stock ledger verification complete, discrepancies=0"
+        ],
+        "order-service": [
+          "03:15:04 WARN Ignoring late checkout event for expired session cs_8710",
+          "03:15:04 INFO Session cs_8710 already closed by abandonment timer"
+        ],
+        "shipping-service": [
+          "03:15:08 WARN Address validation rejected postal code 00000 for quote q_192",
+          "03:15:08 INFO Validation response returned to caller, field=postal_code"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "backup-integrity-drill",
+      "failures": [],
+      "other_logs": {
+        "database": [
+          "01:30:00 INFO Starting isolated restore verification for backup base_0102",
+          "01:30:16 WARN Recovery target reached before end of archived WAL",
+          "01:30:19 INFO Requested recovery point verified, scratch cluster removed"
+        ],
+        "auth-service": [
+          "01:30:22 WARN Refresh token reuse detected for revoked session s_71bd",
+          "01:30:22 INFO Revocation policy enforced, no new credentials issued"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "delivery-replay-audit",
+      "failures": [],
+      "other_logs": {
+        "notification-service": [
+          "11:05:00 INFO Starting dry-run replay of archived delivery failures",
+          "11:05:02 WARN Replay found 43 permanently rejected recipient addresses",
+          "11:05:03 INFO Audit complete, outbound delivery disabled for replay job"
+        ],
+        "order-service": [
+          "11:05:06 WARN Duplicate fulfillment event received for order ord_6427",
+          "11:05:06 INFO Event already committed at sequence 391, skipped state transition"
+        ],
+        "api-gateway": [
+          "11:05:09 WARN Rejected request with conflicting Content-Length headers",
+          "11:05:09 INFO Connection closed before upstream dispatch"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "planned-worker-drain",
+      "failures": [],
+      "other_logs": {
+        "shipping-service": [
+          "16:32:00 WARN Worker pool blue entering drain mode for scheduled deployment",
+          "16:32:02 INFO Pool green ready with 24 workers, accepting new quotes",
+          "16:32:07 INFO Pool blue stopped cleanly, unfinished requests=0"
+        ],
+        "payment-service": [
+          "16:32:11 WARN Authorization declined for transaction tx_8721, code=insufficient_funds",
+          "16:32:11 INFO Recorded issuer decision, retry disabled for this transaction"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "session-policy-refresh",
+      "failures": [],
+      "other_logs": {
+        "auth-service": [
+          "09:00:00 WARN Session policy update invalidates 38 dormant administrator sessions",
+          "09:00:01 INFO Revocation batch committed, all targeted sessions idle over 90 days",
+          "09:00:02 INFO Policy revision 214 active on all workers"
+        ],
+        "cache": [
+          "09:00:03 WARN Requested deletion of 7 session keys that no longer exist",
+          "09:00:03 INFO Expiry index confirms all 7 keys expired before revocation batch"
+        ],
+        "cart-service": [
+          "09:00:05 WARN Anonymous cart c_1283 exceeded retention period",
+          "09:00:05 INFO Archived expired cart with no pending checkout"
+        ]
+      },
+      "no_logs": []
+    },
+    {
+      "name": "partition-retention-cleanup",
+      "failures": [],
+      "other_logs": {
+        "database": [
+          "02:00:00 WARN Detaching audit_events_2025_12 under retention policy",
+          "02:00:02 INFO Archive checksum verified for 842190 rows",
+          "02:00:03 INFO Detached partition dropped, active partition routing verified"
+        ],
+        "inventory-service": [
+          "02:00:08 WARN Reconciliation skipped discontinued SKU A19-774 with no warehouse mapping",
+          "02:00:08 INFO SKU A19-774 retired in catalog, outstanding reservations=0"
+        ],
+        "shipping-service": [
+          "02:00:12 WARN Rate table winter_2026 expired at midnight UTC",
+          "02:00:12 INFO Current rate table winter_2027 already active for all supported zones"
+        ]
+      },
+      "no_logs": []
+    }
+  ]
+}
