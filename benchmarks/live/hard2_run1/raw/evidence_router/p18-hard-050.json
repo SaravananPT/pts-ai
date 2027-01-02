@@ -1,0 +1,136 @@
+{
+ "incident_id": "INC-p18-hard-050",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "crash",
+   "confidence": 0.9,
+   "rationale": "The api-gateway logs explicitly show 'bind failed: address already in use', 'previous process still holds port 8080', and 'startup aborted, exit status 98', indicating a crash/startup failure due to port conflict. All other services and metrics are normal.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.00, avg_latency=0.07s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": false,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.066,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- GET /checkout 200 in 42ms\n- bind failed: address already in use\n- previous process still holds port 8080\n- metrics scrape completed in 11ms\n- startup aborted, exit status 98",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "bind failed: address already in use",
+     "previous process still holds port 8080",
+     "metrics scrape completed in 11ms",
+     "startup aborted, exit status 98"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- background compaction finished\n- dev cluster notice: no space left on build agent 3",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "dev cluster notice: no space left on build agent 3"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Terminate the previous process holding port 8080 or restart api-gateway with an available port.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 653,
+ "cost_usd": 0.0004709,
+ "latency_s": 4.695545542010223,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

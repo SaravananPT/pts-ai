@@ -42,8 +42,9 @@ from opspilot_ai.tools.topology import default_topology
 DATA_PATH: Path = ROOT / "evaluation_data" / "hard_cases" / "cases.jsonl"
 REPORT_PATH: Path = ROOT / "benchmarks" / "hard_cases_deterministic.json"
 
-# name -> (log lines). Four unfamiliar failures per fault type.
-_LOGS: dict[str, dict[str, tuple[str, str, str]]] = {
+# fault -> failure name -> log lines. Four unfamiliar failures per fault type.
+LogCatalog = dict[str, dict[str, tuple[str, str, str]]]
+_LOGS: LogCatalog = {
     "latency": {
         "vacuum-blocked-table": (
             "waiting 2.4 s for AccessExclusiveLock held by maintenance job",
@@ -180,23 +181,29 @@ _SCARY_BUT_FINE = (
 )
 
 
-def _mech(fault: str, name: str) -> FailureMechanism:
-    outcome, reachable, errors, latency = _SHAPE[fault]
-    return FailureMechanism(
-        name, fault, "hard", True, outcome, reachable, errors, latency, _LOGS[fault][name]
-    )
-
-
-def _rng(key: str) -> random.Random:
-    return random.Random(f"hard-cases:{key}")
-
-
 def _add_logs(signals: dict[str, ServiceSignal], service: str, *lines: str) -> None:
     s = signals[service]
     signals[service] = s.model_copy(update={"logs": [*s.logs, *lines]})
 
 
-def build_cases() -> list[DevOpsCase]:
+def build_cases(
+    logs: LogCatalog = _LOGS,
+    misleading: tuple[str, ...] = _MISLEADING,
+    scary_but_fine: tuple[str, ...] = _SCARY_BUT_FINE,
+    id_prefix: str = "p17-hard",
+    seed: str = "hard-cases",
+) -> list[DevOpsCase]:
+    """The defaults are the first 100 cases; ``hard_cases_v2`` passes new failures."""
+
+    def _mech(fault: str, name: str) -> FailureMechanism:
+        outcome, reachable, errors, latency = _SHAPE[fault]
+        return FailureMechanism(
+            name, fault, "hard", True, outcome, reachable, errors, latency, logs[fault][name]
+        )
+
+    def _rng(key: str) -> random.Random:
+        return random.Random(f"{seed}:{key}")
+
     cases: list[DevOpsCase] = []
 
     def add(
@@ -207,7 +214,7 @@ def build_cases() -> list[DevOpsCase]:
         roots = [RootCause(service=s, fault_type=m.symptom) for m, s in causes]
         cases.append(
             DevOpsCase(
-                id=f"p17-hard-{len(cases) + 1:03d}",
+                id=f"{id_prefix}-{len(cases) + 1:03d}",
                 category="hard-cases",
                 incident_class=family,
                 symptom=_SYMPTOM if causes else _REVIEW,
@@ -223,7 +230,7 @@ def build_cases() -> list[DevOpsCase]:
             )
         )
 
-    flat = [(fault, name) for fault, group in _LOGS.items() for name in group]
+    flat = [(fault, name) for fault, group in logs.items() for name in group]
 
     # 1. Unfamiliar failures (40): each of the 20, on two of the three services.
     for i, (fault, name) in enumerate(flat):
@@ -241,7 +248,7 @@ def build_cases() -> list[DevOpsCase]:
         root, other = CHAIN[i % 3], CHAIN[(i + 1 + i // 3 % 2) % 3]
         mech = _mech(fault, name)
         signals = emit_signals(mech, root, "elevated", _rng(f"m:{name}"))
-        _add_logs(signals, other, _MISLEADING[i % 5])
+        _add_logs(signals, other, misleading[i % 5])
         add("misleading-logs", signals, (mech, root))
 
     # 3. Missing data (15): the failing service sends no logs (latency and error only, which
@@ -280,7 +287,7 @@ def build_cases() -> list[DevOpsCase]:
     # 5. Healthy systems with alarming log lines (15).
     for i in range(15):
         signals = healthy_signals(_rng(f"h:{i}"))
-        _add_logs(signals, CHAIN[i % 3], _SCARY_BUT_FINE[i % 5], _MISLEADING[(i + i // 5) % 5])
+        _add_logs(signals, CHAIN[i % 3], scary_but_fine[i % 5], misleading[(i + i // 5) % 5])
         add("healthy-alarming", signals)
     return cases
 

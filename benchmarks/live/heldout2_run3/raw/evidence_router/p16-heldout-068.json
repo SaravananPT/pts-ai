@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p16-heldout-068",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service has an error_rate of 0.95 and logs indicate authentication/token failures ('password authentication failed for user svc_app', '401 from token issuer; cannot refresh'), which are causing its 5xx errors returned to api-gateway. payment-service is healthy (error_rate=0.00).",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.68, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 68}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 68,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 68
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.95, avg_latency=0.08s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 95,
+    "avg_latency_s": 0.082,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- secret version 12 revoked; still mounted in pod\n- readiness probe ok\n- feature flag snapshot refreshed\n- password authentication failed for user svc_app\n- 401 from token issuer; cannot refresh",
+   "data": {
+    "logs": [
+     "secret version 12 revoked; still mounted in pod",
+     "readiness probe ok",
+     "feature flag snapshot refreshed",
+     "password authentication failed for user svc_app",
+     "401 from token issuer; cannot refresh"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: order-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Check service account credentials and token issuer connectivity for order-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 666,
+ "cost_usd": 0.00048800000000000004,
+ "latency_s": 4.511568875008379,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

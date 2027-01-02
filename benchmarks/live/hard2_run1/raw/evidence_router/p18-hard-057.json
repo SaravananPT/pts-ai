@@ -1,0 +1,124 @@
+{
+ "incident_id": "INC-p18-hard-057",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "latency",
+   "confidence": 0.9,
+   "rationale": "api-gateway is experiencing timeouts calling order-service. However, order-service has normal metrics (error_rate=0.06, avg_latency=1.73s, no downstream dependencies) and no dependency failures. Wait, let's look closer at order-service avg_latency: 1.73s is somewhat elevated, but api-gateway timeout is the primary issue. Actually, order-service dependency_failures are empty and payment-service is healthy (latency=0.05s). Wait, if order-service is taking 1.73s and api-gateway has timeouts (37 timeouts), let's check order-service's behavior. Wait, order-service has error_rate=0.06 and avg_latency=1.73s, but payment-service is 0.05s. Why is order-service slow? Wait, order-service calls payment-service, but payment-service is at 0.05s. Therefore, order-service itself is slow (latency), causing api-gateway timeouts. Let's check order-service's avg_latency: 1.73s is high. Thus order-service is the root cause with fault_type latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.37, avg_latency=4.17s, dependency_failures={'order-service': {'timeout': 37}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 37,
+    "avg_latency_s": 4.175,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 37
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.06, avg_latency=1.73s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 6,
+    "avg_latency_s": 1.73,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: single candidate, probe not confirmed",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate order-service performance bottlenecks and slow execution.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 799,
+ "cost_usd": 0.0009459000000000001,
+ "latency_s": 4.197076374999597,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

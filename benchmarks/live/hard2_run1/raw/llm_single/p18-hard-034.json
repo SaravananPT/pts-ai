@@ -1,0 +1,136 @@
+{
+ "incident_id": "INC-p18-hard-034",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "crash",
+   "confidence": 1.0,
+   "rationale": "payment-service is failing to start due to a missing shared library (libssl.so.3) causing its process to end before listening on its port. This upstream crash results in connection errors (conn_error) from order-service to payment-service, which cascades upwards to api-gateway. Therefore, the root cause is payment-service with a crash fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.60, avg_latency=0.15s, dependency_failures={'order-service': {'conn_error': 60}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 60,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "conn_error": 60
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: conn_error\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: conn_error",
+     "readiness probe ok"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.56, avg_latency=0.15s, dependency_failures={'payment-service': {'conn_error': 56}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 56,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "conn_error": 56
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: conn_error\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: conn_error",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": false,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- libssl.so.3: cannot open shared object file\n- base image updated last night\n- process ended before listening on its port\n- background compaction finished",
+   "data": {
+    "logs": [
+     "libssl.so.3: cannot open shared object file",
+     "base image updated last night",
+     "process ended before listening on its port",
+     "background compaction finished"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Ensure libssl.so.3 is installed in the payment-service container image.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 690,
+ "cost_usd": 0.0005084,
+ "latency_s": 3.2787080840062117,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

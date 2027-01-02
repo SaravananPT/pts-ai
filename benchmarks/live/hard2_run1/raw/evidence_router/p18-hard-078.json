@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p18-hard-078",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "payment-service has an error_rate of 1.00 and logs state 'all order writes refused by database' and 'column tenant_id of relation orders is not there', indicating a persistent database schema error causing 5xx errors. Both order-service and api-gateway failures are downstream effects of payment-service failing.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.13, avg_latency=4.78s, dependency_failures={'order-service': {'5xx': 53}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 4.781,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 53
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- event listeners registered: 1.3M, one added per request\n- GET /health 200 in 2ms\n- metrics scrape completed in 11ms\n- resident size climbs 12 MB each minute and never drops\n- full collection frees 1%, pause 1.6 s",
+   "data": {
+    "logs": [
+     "event listeners registered: 1.3M, one added per request",
+     "GET /health 200 in 2ms",
+     "metrics scrape completed in 11ms",
+     "resident size climbs 12 MB each minute and never drops",
+     "full collection frees 1%, pause 1.6 s"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.56, avg_latency=0.15s, dependency_failures={'payment-service': {'5xx': 56}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 56,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 56
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: 5xx\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: 5xx",
+     "background compaction finished"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=1.00, avg_latency=0.10s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.103,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- metrics scrape completed in 11ms\n- migration 0142 marked done but was skipped\n- all order writes refused by database\n- column tenant_id of relation orders is not there",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "migration 0142 marked done but was skipped",
+     "all order writes refused by database",
+     "column tenant_id of relation orders is not there"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Fix the database schema in payment-service to include the missing column tenant_id.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 729,
+ "cost_usd": 0.0005025,
+ "latency_s": 5.206127999990713,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

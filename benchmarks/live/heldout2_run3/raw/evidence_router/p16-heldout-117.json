@@ -1,0 +1,111 @@
+{
+ "incident_id": "INC-p16-heldout-117",
+ "architecture": "evidence_router->v1_log_rules",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.8270500000000001,
+   "rationale": "Traced api-gateway -> order-service -> payment-service; payment-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=0.03, avg_latency=4.54s, arrived via timeout).",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service",
+    "metrics:payment-service"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.48, avg_latency=2.29s, dep_failures={'order-service': {'timeout': 48}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 48,
+    "avg_latency_s": 2.288,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 48
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "order-service: error_rate=0.44, avg_latency=2.23s, dep_failures={'payment-service': {'timeout': 44}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 44,
+    "avg_latency_s": 2.229,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 44
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "payment-service: error_rate=0.03, avg_latency=4.54s, dep_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 4.541,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_probe: probe confirmed payment-service/latency",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate payment-service latency (slow downstream provider or resource saturation); consider scaling or restarting payment-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 10,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.0000652919989079237,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

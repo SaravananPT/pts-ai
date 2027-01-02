@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from opspilot_ai.evaluation import hard_cases, heldout_v2
+from opspilot_ai.evaluation import hard_cases, hard_cases_v2, heldout_v2
 from opspilot_ai.evaluation.devops_catalog import DevOpsCase
 from opspilot_ai.evaluation.live_store import LiveResultStore
 from opspilot_ai.evaluation.report import aggregate
@@ -79,12 +79,12 @@ _QUOTA = re.compile(r"\b429\b|RESOURCE_EXHAUSTED|RateLimitError|quota", re.IGNOR
 MAX_CASE_FAILURES = 3
 
 
-_SUITES: dict[str, Any] = {"heldout2": heldout_v2, "hard": hard_cases}
+_SUITES: dict[str, Any] = {"heldout2": heldout_v2, "hard": hard_cases, "hard2": hard_cases_v2}
 
 
 def cases_for(split: str) -> list[DevOpsCase]:
-    """``heldout2`` is the 150-case suite, ``hard`` the 100 hard cases; the others are
-    the Phase-15 splits."""
+    """``heldout2`` is the 150-case suite, ``hard`` and ``hard2`` are 100 hard cases each;
+    the others are the Phase-15 splits."""
     suite = _SUITES.get(split)
     return suite.build_cases() if suite else build_split(split)
 
@@ -408,7 +408,7 @@ def all_runs() -> list[tuple[str, int, Path]]:
         runs.append(("dev", 1, out_dir("dev", 1)))
     if LIVE.exists():
         for d in sorted(LIVE.iterdir()):
-            m = re.fullmatch(r"(dev|heldout2?|hard)_run(\d+)", d.name)
+            m = re.fullmatch(r"(dev|heldout2?|hard2?)_run(\d+)", d.name)
             if m and (d / "outcomes.jsonl").exists():
                 runs.append((m.group(1), int(m.group(2)), d))
     return runs
@@ -417,7 +417,9 @@ def all_runs() -> list[tuple[str, int, Path]]:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--archs", default="v4e,router_e")
-    p.add_argument("--split", choices=("dev", "heldout", "heldout2", "hard"), default="dev")
+    p.add_argument(
+        "--split", choices=("dev", "heldout", "heldout2", "hard", "hard2"), default="dev"
+    )
     p.add_argument("--run", type=int, default=1)
     p.add_argument("--budget", type=int, default=300, help="max attempts for this (split, run)")
     p.add_argument("--session-cap", type=int, default=10_000, help="max attempts this invocation")

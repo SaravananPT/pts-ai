@@ -5,20 +5,21 @@ The earlier routers (``router.py``) are kept unchanged for comparison. They
 escalate on the V1 probe's confidence plus corroboration. This router first runs
 a **deterministic evidence assessment** (the same one the v4e/v5e gate uses), then:
 
-1. ``system_state == healthy`` and no contradictions → answer HEALTHY with **0 LLM
-   calls**. Healthy systems are the most common input and the main source of
-   false positives.
-2. A V1+ (log-rules) probe whose claim is confident, corroborated, passes the
-   evidence gate, and is the **only** independent abnormal service, with no
-   contradictions → accept it (0 LLM calls).
-3. Otherwise escalate. The tier depends on *why*:
-   * several independent root candidates, contradictions, or missing
-     telemetry → **heavy** (v4e: parallel specialists + critic + gate; or v5e
-     distributed);
-   * a single candidate the probe could not confirm → **mid** (one LLM call),
-     when a mid tier is configured. The mid answer is accepted only if the gate
-     passes it AND corroborates its fault; otherwise the router escalates once
-     more to heavy.
+1. ``system_state == healthy`` → answer HEALTHY with **0 LLM calls**. An alarming log
+   line does not change this: the gate rejects every claim made without customer
+   impact, so a model could not change the answer either. The line is still reported.
+2. A V1+ (log-rules) probe that is confident, corroborated, passes the gate and names
+   the **only** independent abnormal service is *confirmed*. It is accepted with 0 LLM
+   calls, unless that service wrote logs the rules do not recognise. Metrics alone say
+   "slow", not why, so then one LLM call reads the logs (**mid**). If its answer does
+   not fit the evidence, the confirmed probe answer stands. If the LLM is down, the
+   probe answer is shown as unconfirmed and nothing is acted on.
+3. Everything else gets one LLM call first. Its answer is accepted if the evidence
+   supports it (:func:`supported_by_evidence`); otherwise the router escalates once to
+   **heavy** (v4e: parallel specialists + critic + gate; or v5e distributed).
+
+An accepted answer whose fault type only the LLM saw keeps a confidence below the
+remediation threshold: it is shown to the engineer but never triggers an action.
 
 The decision function :func:`decide_route` is pure and deterministic, so routing
 accuracy is evaluated offline without any LLM (``evaluation/routing_eval.py``).
@@ -39,7 +40,14 @@ from opspilot_ai.guardrails.evidence_validation import (
 )
 from opspilot_ai.logging import get_logger
 from opspilot_ai.remediation.planner import evidence_corroborates
-from opspilot_ai.schemas.incident import Diagnosis, DiagnosisStatus, Evidence, Incident, Verdict
+from opspilot_ai.schemas.incident import (
+    Diagnosis,
+    DiagnosisStatus,
+    Evidence,
+    Hypothesis,
+    Incident,
+    Verdict,
+)
 from opspilot_ai.tools.topology import Topology
 
 TIER_HEALTHY = "deterministic_healthy"
@@ -53,6 +61,8 @@ TIER_HEAVY = "heavy"
 class RouteDecision:
     tier: str
     reason: str
+    # The free rules already have a good answer; the LLM is only asked to improve it.
+    probe_confirmed: bool = False
 
 
 def root_candidates(assessment: EvidenceAssessment) -> list[str]:
@@ -64,33 +74,58 @@ def root_candidates(assessment: EvidenceAssessment) -> list[str]:
     )
 
 
+def unfamiliar_logs(service: str, assessment: EvidenceAssessment, evidence: list[Evidence]) -> bool:
+    """Did this running service write logs, none of which the rules recognise?"""
+    a = assessment.services[service]
+    if a.log_signature is not None or a.status == "unreachable":
+        return False
+    return any(e.attributed_service == service and e.data.get("logs") for e in evidence)
+
+
+def supported_by_evidence(top: Hypothesis | None, assessment: EvidenceAssessment) -> bool:
+    """May one LLM answer stand without the agent team? It must name an independent
+    abnormal service, pass the gate, and not be contradicted by that service's metrics."""
+    if top is None or top.service not in root_candidates(assessment):
+        return False
+    if top.fault_type == "crash" and assessment.services[top.service].status == "anomalous":
+        return False  # it is still answering requests, so it has not crashed
+    check = validate_claim(top.service, top.fault_type, assessment)
+    return check.passed and not check.fault_contradicted
+
+
 def decide_route(
     assessment: EvidenceAssessment,
     probe: Diagnosis | None,
     *,
+    evidence: list[Evidence] | None = None,
     confidence_threshold: float = 0.7,
     has_mid: bool = True,
 ) -> RouteDecision:
-    """Pure routing decision. ``probe`` is None when the probe was not run (healthy)."""
-    if assessment.system_state == "healthy" and not assessment.contradictions:
-        return RouteDecision(TIER_HEALTHY, "no customer impact, no contradictions")
+    """Pure routing decision. ``probe`` is None when the probe was not run (healthy).
+    ``evidence`` carries the logs; without it every log counts as familiar."""
+    if assessment.system_state == "healthy":
+        note = "; ".join(assessment.contradictions)
+        return RouteDecision(TIER_HEALTHY, "no customer impact" + (f" ({note})" if note else ""))
     candidates = root_candidates(assessment)
     if assessment.system_state == "insufficient_telemetry":
         return RouteDecision(TIER_HEAVY, "insufficient telemetry")
+    unclear = TIER_MID if has_mid else TIER_HEAVY
     if assessment.contradictions:
-        return RouteDecision(TIER_HEAVY, f"{len(assessment.contradictions)} contradiction(s)")
+        return RouteDecision(unclear, f"{len(assessment.contradictions)} contradiction(s)")
     if len(candidates) > 1:
-        return RouteDecision(TIER_HEAVY, f"{len(candidates)} independent root candidates")
+        return RouteDecision(unclear, f"{len(candidates)} independent root candidates")
     top = probe.top_hypothesis if probe is not None else None
     if top is not None:
         confident = top.fault_type != "unknown" and top.confidence >= confidence_threshold
         corroborated = evidence_corroborates(top, probe.evidence if probe else [])
         gate = validate_claim(top.service, top.fault_type, assessment)
         if confident and corroborated and gate.passed and candidates == [top.service]:
+            if has_mid and unfamiliar_logs(top.service, assessment, evidence or []):
+                return RouteDecision(
+                    TIER_MID, f"{top.service} wrote logs the rules do not recognise", True
+                )
             return RouteDecision(TIER_PROBE, f"probe confirmed {top.service}/{top.fault_type}")
-    if has_mid:
-        return RouteDecision(TIER_MID, "single candidate, probe not confirmed")
-    return RouteDecision(TIER_HEAVY, "single candidate, probe not confirmed (no mid tier)")
+    return RouteDecision(unclear, "single candidate, probe not confirmed")
 
 
 class EvidenceRouter(Architecture):
@@ -146,10 +181,14 @@ class EvidenceRouter(Architecture):
             )
 
         probe: Diagnosis | None = None
-        if not (assessment.system_state == "healthy" and not assessment.contradictions):
+        if assessment.system_state != "healthy":
             probe = await self._probe.investigate(incident)
         decision = decide_route(
-            assessment, probe, confidence_threshold=self._threshold, has_mid=self._mid is not None
+            assessment,
+            probe,
+            evidence=evidence,
+            confidence_threshold=self._threshold,
+            has_mid=self._mid is not None,
         )
         self.last_decision = decision
 
@@ -164,9 +203,22 @@ class EvidenceRouter(Architecture):
             )
         elif decision.tier == TIER_PROBE:
             assert probe is not None
-            diag = probe
-            diag.architecture = f"{self.name}->{self._probe.name}"
-            diag.verdict = Verdict.INCIDENT
+            diag = self._confirmed(probe)
+            diag.tool_calls += tool_calls
+        elif decision.probe_confirmed:
+            assert probe is not None and self._mid is not None
+            try:
+                mid = await self._mid.investigate(incident)
+            except Exception as exc:  # unread logs mean the cause is not certain: do not act
+                diag = self._degraded(incident, probe, evidence, type(exc).__name__)
+                _fold(diag, probe)
+            else:
+                if supported_by_evidence(mid.top_hypothesis, assessment):
+                    diag = self._accept_mid(mid, assessment)
+                    _fold(diag, probe)
+                else:
+                    diag = self._confirmed(probe)
+                    _fold(diag, mid)
             diag.tool_calls += tool_calls
         else:
             spent: list[Diagnosis] = []
@@ -186,6 +238,20 @@ class EvidenceRouter(Architecture):
             Evidence(source="router", observation=f"route={decision.tier}: {decision.reason}")
         )
         return diag
+
+    def _confirmed(self, probe: Diagnosis) -> Diagnosis:
+        probe.architecture = f"{self.name}->{self._probe.name}"
+        probe.verdict = Verdict.INCIDENT
+        return probe
+
+    def _accept_mid(self, mid: Diagnosis, assessment: EvidenceAssessment) -> Diagnosis:
+        top = mid.top_hypothesis
+        assert top is not None
+        cap = validate_claim(top.service, top.fault_type, assessment).confidence_cap()
+        top.confidence = min(top.confidence, cap)
+        mid.architecture = f"{self.name}->{self._mid.name if self._mid else TIER_MID}"
+        mid.verdict = Verdict.INCIDENT
+        return mid
 
     def _degraded(
         self,
@@ -219,16 +285,8 @@ class EvidenceRouter(Architecture):
     ) -> Diagnosis:
         if decision.tier == TIER_MID and self._mid is not None:
             mid = await self._mid.investigate(incident)
-            top = mid.top_hypothesis
-            check = (
-                validate_claim(top.service, top.fault_type, assessment) if top is not None else None
-            )
-            # Acceptance needs the fault CORROBORATED, not merely "passed": the gate
-            # passes an uncorroborated claim with a confidence cap (fine for v4e's
-            # final answer), but the router should not stop at a weak one-call answer.
-            if check is not None and check.passed and check.fault_corroborated:
-                mid.architecture = f"{self.name}->{self._mid.name}"
-                return mid
+            if supported_by_evidence(mid.top_hypothesis, assessment):
+                return self._accept_mid(mid, assessment)
             # Mid answer unsupported by evidence: escalate once to heavy.
             spent.append(mid)
             heavy = await self._heavy.investigate(incident)

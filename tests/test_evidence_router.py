@@ -8,12 +8,12 @@ from typing import Any
 
 from opspilot_ai.architectures.base import Architecture
 from opspilot_ai.architectures.v1b_log_rules import V1PlusLogRules
-from opspilot_ai.evaluation import routing_eval
+from opspilot_ai.evaluation import hard_cases, heldout_v2, routing_eval
 from opspilot_ai.evaluation.devops_catalog import FixtureTelemetry
 from opspilot_ai.evaluation.split_catalog import build_split
+from opspilot_ai.remediation.planner import plan_remediation
 from opspilot_ai.routing.evidence_router import (
     TIER_HEALTHY,
-    TIER_HEAVY,
     TIER_MID,
     TIER_PROBE,
     EvidenceRouter,
@@ -76,13 +76,45 @@ async def test_probe_confirmed_fault_uses_zero_llm_calls() -> None:
     raise AssertionError("no dev case routed to the probe")
 
 
-async def test_conflicting_or_multi_cause_goes_heavy() -> None:
-    for family in ("multi-cause", "conflicting-evidence", "missing-telemetry"):
-        mid, heavy = _Tier("mid"), _Tier("heavy")
-        r, _ = await _route(_case(family), mid, heavy)
-        assert r.last_decision is not None
-        if r.last_decision.tier == TIER_HEAVY:
-            assert heavy.calls == 1 and mid.calls == 0, family
+async def test_alarming_log_on_a_healthy_system_costs_nothing_but_is_reported() -> None:
+    mid, heavy = _Tier("mid"), _Tier("heavy")
+    r, d = await _route(_case("healthy-noisy"), mid, heavy)
+    assert d.verdict is Verdict.HEALTHY and mid.calls == heavy.calls == 0
+    assert r.last_decision is not None and "log signature" in r.last_decision.reason
+
+
+def _unfamiliar() -> Any:
+    """A memory failure the rules can only see as slowness."""
+    return next(c for c in hard_cases.build_cases() if c.mechanism == "session-hoarding")
+
+
+async def test_unfamiliar_logs_get_one_llm_call_and_never_trigger_an_action() -> None:
+    case = _unfamiliar()
+    root = case.expected_root_cause.service
+    mid, heavy = _Tier("mid", root, "memory"), _Tier("heavy")
+    _, d = await _route(case, mid, heavy)
+    assert (mid.calls, heavy.calls, d.llm_calls) == (1, 0, 1)
+    assert d.top_hypothesis is not None and d.top_hypothesis.fault_type == "memory"
+    assert d.top_hypothesis.confidence <= 0.5  # only the LLM saw it
+    assert plan_remediation(d).action is None
+
+
+async def test_rules_answer_stands_when_the_llm_answer_does_not_fit() -> None:
+    case = _unfamiliar()
+    others = [s for s in TOPO.names() if s != case.expected_root_cause.service]
+    for wrong in (*others, None):  # a symptom or healthy service, or no answer
+        mid, heavy = _Tier("mid", wrong, "error"), _Tier("heavy")
+        _, d = await _route(case, mid, heavy)
+        assert d.top_hypothesis is not None
+        assert d.top_hypothesis.service == case.expected_root_cause.service
+        assert (heavy.calls, d.llm_calls) == (0, 1)
+
+
+async def test_a_service_that_still_answers_is_not_accepted_as_crashed() -> None:
+    case = next(c for c in heldout_v2.build_cases() if c.mechanism == "config-error")
+    mid, heavy = _Tier("mid", case.expected_root_cause.service, "crash"), _Tier("heavy")
+    _, d = await _route(case, mid, heavy)
+    assert d.top_hypothesis is None or d.top_hypothesis.fault_type != "crash"
 
 
 async def test_mid_answer_rejected_by_gate_escalates_to_heavy_and_folds_cost() -> None:
@@ -90,7 +122,8 @@ async def test_mid_answer_rejected_by_gate_escalates_to_heavy_and_folds_cost() -
     for case in build_split("dev"):
         mid, heavy = _Tier("mid", "api-gateway", "crash"), _Tier("heavy")
         r, d = await _route(case, mid, heavy)
-        if r.last_decision is not None and r.last_decision.tier == TIER_MID:
+        decision = r.last_decision
+        if decision and decision.tier == TIER_MID and not decision.probe_confirmed:
             assert mid.calls == 1 and heavy.calls == 1
             assert d.llm_calls == 2  # mid's cost is charged to the final diagnosis
             assert "->mid->heavy" in d.architecture

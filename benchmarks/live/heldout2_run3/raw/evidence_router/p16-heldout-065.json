@@ -1,0 +1,120 @@
+{
+ "incident_id": "INC-p16-heldout-065",
+ "architecture": "evidence_router->v1_log_rules",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.9,
+   "rationale": "Traced api-gateway -> order-service; order-service is the deepest service whose failure is not explained by a failing downstream dependency (error_rate=1.00, avg_latency=0.12s, arrived via 5xx).",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "metrics:order-service"
+   ],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "api-gateway: error_rate=0.62, avg_latency=0.15s, dep_failures={'order-service': {'5xx': 62}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 62,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 62
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "order-service: error_rate=1.00, avg_latency=0.12s, dep_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.119,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "payment-service: error_rate=0.00, avg_latency=0.05s, dep_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- metrics scrape completed in 11ms\n- migration 0143 not applied on this replica\n- deserialization error: unknown field in order payload v7\n- config checksum unchanged; no reload\n- column \"discount_code\" does not exist",
+   "data": {
+    "logs": [
+     "metrics scrape completed in 11ms",
+     "migration 0143 not applied on this replica",
+     "deserialization error: unknown field in order payload v7",
+     "config checksum unchanged; no reload",
+     "column \"discount_code\" does not exist"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=deterministic_probe: probe confirmed order-service/error",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Roll back the most recent order-service change and/or restart order-service; inspect its error logs.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 0,
+ "tool_calls": 10,
+ "tokens": 0,
+ "cost_usd": 0.0,
+ "latency_s": 0.00020300000323913991,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p18-hard-084",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.5,
+   "rationale": "payment-service is consuming 3.9 GB of 4 GB (near OOM/memory exhaustion), leading to allocator retries and high latency (3.84s). This causes timeouts in order-service (which then times out api-gateway). Therefore, payment-service is the root cause with a memory issue.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.12, avg_latency=3.11s, dependency_failures={'order-service': {'timeout': 42}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 12,
+    "avg_latency_s": 3.111,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 42
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- oldest unread message is 94 s old\n- readiness probe ok\n- consumer group has 1 active member, expected 12\n- partition rebalance repeated 14 times\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "oldest unread message is 94 s old",
+     "readiness probe ok",
+     "consumer group has 1 active member, expected 12",
+     "partition rebalance repeated 14 times",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.35, avg_latency=4.37s, dependency_failures={'payment-service': {'timeout': 35}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 35,
+    "avg_latency_s": 4.37,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 35
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.05, avg_latency=3.84s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 5,
+    "avg_latency_s": 3.838,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- local cache holds 9.4M entries, no eviction policy set\n- 3.9 GB of 4 GB in use\n- allocator retries before each request is served",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "local cache holds 9.4M entries, no eviction policy set",
+     "3.9 GB of 4 GB in use",
+     "allocator retries before each request is served"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Increase memory limit for payment-service or implement a cache eviction policy to prevent memory exhaustion.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 712,
+ "cost_usd": 0.0005040000000000001,
+ "latency_s": 3.0470283750037197,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

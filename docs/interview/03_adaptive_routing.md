@@ -1,5 +1,12 @@
 # 3. Adaptive evidence routing (`router_e`, `router_e5`). Status: implemented
 
+> **Updated 2 January 2027.** The rules below are the December version, which the recorded
+> 54-case results used. Now: a healthy system costs 0 calls even with an alarming log line;
+> a confirmed probe still gets one LLM call when its service wrote logs the rules do not
+> know; every unclear case tries one LLM call before the agent team, and that answer is
+> accepted when the evidence supports it. Result on 100 new hard cases: 94 correct on the
+> first attempt, against 87 for one LLM call and 64 for rules.
+
 **Problem.** The thesis of the project is to show *when* multi-agent is worth its
 cost. Running a 4-call multi-agent graph on every incident wastes money on easy
 cases. The historical router decided escalation on the probe's confidence alone,

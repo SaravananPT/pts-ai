@@ -37,7 +37,11 @@
       "failed": 15
     },
     "2027-01-01": {
-      "attempts": 375,
+      "attempts": 474,
+      "failed": 3
+    },
+    "2027-01-02": {
+      "attempts": 194,
       "failed": 3
     }
   },
@@ -54,6 +58,10 @@
       "attempts": 520,
       "failed": 4
     },
+    "hard2_run1": {
+      "attempts": 169,
+      "failed": 1
+    },
     "hard_run1": {
       "attempts": 234,
       "failed": 2
@@ -62,11 +70,19 @@
       "attempts": 141,
       "failed": 1
     },
+    "heldout2_run2": {
+      "attempts": 53,
+      "failed": 0
+    },
+    "heldout2_run3": {
+      "attempts": 71,
+      "failed": 2
+    },
     "heldout_run1": {
       "attempts": 1683,
       "failed": 22
     }
   },
-  "total_attempts": 4609,
-  "total_failed": 90
+  "total_attempts": 4902,
+  "total_failed": 93
 }

@@ -1,0 +1,145 @@
+{
+ "incident_id": "INC-p18-hard-072",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.9,
+   "rationale": "payment-service is experiencing high latency (avg_latency=4.56s, and logs indicate seven round trips per request taking 310ms each, plus cross-region routing issues: upstream resolved to eu-west while caller is in ap-south). This causes downstream timeouts in order-service (timeout=33, avg_latency=7.68s), which in turn causes timeouts in api-gateway (timeout=45). Thus, payment-service is the root cause with latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=1.00, avg_latency=0.09s, dependency_failures={'order-service': {'timeout': 45}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.093,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 45
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- mobile app 8.4 released this morning\n- unrecognised payment method UPI_LITE\n- message rejected by decoder, field method\n- background compaction finished\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "mobile app 8.4 released this morning",
+     "unrecognised payment method UPI_LITE",
+     "message rejected by decoder, field method",
+     "background compaction finished",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.33, avg_latency=7.68s, dependency_failures={'payment-service': {'timeout': 33}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 33,
+    "avg_latency_s": 7.676,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 33
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.01, avg_latency=4.56s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 4.556,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- round trip 310 ms, seven trips per request\n- config checksum unchanged; no reload\n- upstream endpoint resolved to eu-west, caller is in ap-south\n- regional endpoint removed from service list at 09:12",
+   "data": {
+    "logs": [
+     "round trip 310 ms, seven trips per request",
+     "config checksum unchanged; no reload",
+     "upstream endpoint resolved to eu-west, caller is in ap-south",
+     "regional endpoint removed from service list at 09:12"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Fix regional endpoint routing for payment-service to avoid cross-region calls (ap-south to eu-west) and optimize the number of round trips per request.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 776,
+ "cost_usd": 0.0006398,
+ "latency_s": 3.9820078750053653,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,1 @@
+{"arch": "evidence_router", "case": "p18-hard-046", "family": "misleading-logs", "error": "Degraded: AI unavailable (ServiceUnavailableError); this is the free rules' unconfirmed answer", "attempts": 1, "failed_attempts": 1, "latency_s": 5.07, "at": "2027-01-02T13:38:28"}

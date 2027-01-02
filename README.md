@@ -44,7 +44,43 @@ benchmark answers, no setup)
 
 ![Incident demo](docs/images/demo.png)
 
-## Results: held-out benchmark
+## Results: 100 new hard cases (latest)
+
+Hard on purpose: failures the rules have never seen, misleading logs, missing data and
+two failures at once. The cases and the test plan were committed before any LLM saw them.
+
+| Design | Correct (first attempt) | Right service (85 incidents) | Wrong on healthy | LLM calls / case |
+|---|---|---|---|---|
+| **Final version** (evidence router) | **94/100** (95 after one retry) | 85/85 | 0/15 | 0.68 |
+| One plain LLM call | 87/100 | 81/85 | 3/15 | 1.00 |
+| Simple rules, no AI (V1+) | 64/100 | 78/85 | 0/15 | 0 |
+
+- **Main question, final version vs rules: a clear win** (gained 31, lost 1, exact McNemar
+  p < 0.0001).
+- **Final version vs one LLM call:** gained 8, lost 1 (p = 0.04), with a third fewer calls.
+- **Rules and AI together beat either one alone.** The rules settle healthy systems and
+  failures they know; the LLM reads the logs they do not know; the evidence check stops
+  answers that do not fit.
+- **All 5 remaining misses** name the right service but call a CPU problem "latency".
+- One call failed on a provider outage (503), which counts as wrong on the first attempt.
+- Two of the 20 failures resemble ones in the 150-case set. Without them the score is 88/89
+  (after the retry) against 62/89 for the rules.
+
+![Benchmark results](docs/images/dashboard.png)
+
+**Read this with care:** synthetic cases, three services, one model, one run, and the same
+author wrote the router and the cases. This says "better on hard cases", not "better on
+every incident". Cases: [`evaluation_data/hard_cases_v2/`](evaluation_data/hard_cases_v2/).
+Raw outputs: [`benchmarks/live/hard2_run1/`](benchmarks/live/hard2_run1/).
+
+**How it got here.** The earlier tests below used an older router, which scored 69 on the
+first 100 hard cases while one LLM call scored 87. Three changes fixed that: ask the LLM
+when the logs are unfamiliar, trust one answer the evidence supports before paying for the
+agent team, and spend nothing on healthy systems. On the 150-case set the new router gets
+**142** on the first attempt (144 after two retries) with 71 calls, up from 125 (126) with
+141. That set was used to check the change, so it is a regression check, not proof.
+
+## Earlier results: held-out benchmark (older router)
 
 54 synthetic cases (37 incidents, 17 healthy systems), frozen before any live
 call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
@@ -57,8 +93,6 @@ call. Each LLM design ran **once** on Gemini `gemini-flash-lite-latest`.
 | One LLM call | 44/54 (81.5%) | 69.2–89.6 | 2/17 | 1.00 |
 | One agent with tools (V2) | 34/54 (63.0%) | 49.6–74.6 | 17/17 | 4.52 |
 | Agent team, no evidence check (V4) | 30/54 (55.6%) | 42.4–68.0 | 17/17 | 4.19 |
-
-![Held-out benchmark](docs/images/dashboard.png)
 
 All 14 designs are on the [dashboard](https://saravananpt.github.io/pts-ai/);
 raw outputs are in [`benchmarks/live/heldout_run1/`](benchmarks/live/heldout_run1/).
@@ -115,7 +149,7 @@ service, with ten new failure types. It was committed before anything was run on
 Cases: [`evaluation_data/heldout_v2/`](evaluation_data/heldout_v2/). Raw outputs:
 [`benchmarks/live/heldout2_run1/`](benchmarks/live/heldout2_run1/).
 
-### 100 hard cases: where the LLM does help
+### First 100 hard cases: what exposed the problem
 
 These cases are hard on purpose: unfamiliar failures, misleading logs, missing data and
 two failures at once. They are **not** a fair sample of normal incidents. The cases and
@@ -134,8 +168,8 @@ the test plan were committed before anything was run on them.
 - **All of that gain is naming CPU and memory problems from unfamiliar log lines:** 27 of
   33, against 0 for the rules. On the other 67 cases the LLM call got 60 and the rules 64.
 - **The router hides this strength.** It accepted the rules' answer in 62 cases, 21 of them
-  wrong, because "slow" was true but not the whole story. The next change is to ask the
-  LLM when the logs say something the rules do not recognise. It needs a new, unseen test.
+  wrong, because "slow" was true but not the whole story. That is
+  what the latest version fixes (see the top of the results).
 
 Cases: [`evaluation_data/hard_cases/`](evaluation_data/hard_cases/). Raw outputs:
 [`benchmarks/live/hard_run1/`](benchmarks/live/hard_run1/).
