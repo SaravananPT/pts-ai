@@ -556,7 +556,7 @@ export default function App() {
         <Section
           id="bench"
           title="Proof: how well does it work?"
-          note="54 synthetic cases: 37 incidents and 17 healthy systems. The split was frozen before any live call, and each LLM design ran once on Gemini Flash-Lite."
+          note="All problems are synthetic. Each set was locked before any AI saw it, and each design ran once on Gemini Flash-Lite."
         >
           <div
             className="rounded-[10px] border p-[18px] mb-5 max-w-[76ch]"
@@ -593,7 +593,7 @@ export default function App() {
               rules are bad at, so this does not mean AI wins on every incident.
             </p>
           </div>
-          <h3 className="text-[15px] font-semibold mb-3">First test: 54 cases, older router</h3>
+          <h3 className="text-[15px] font-semibold mb-3">First test: 54 cases (37 incidents, 17 healthy), older router</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5">
             {[
               { k: "51 / 54", l: "correct with the final version · agent team alone (V4): 30", accent: true },
