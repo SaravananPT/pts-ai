@@ -1,0 +1,133 @@
+{
+ "incident_id": "INC-p17-hard-054",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "order-service is showing severe memory pressure symptoms: 'direct buffer pool 2.9 GB, never returned', 'process footprint at 98% of its quota', and 'native allocations up 40 MB per minute', which are classic indications of a memory exhaustion or leak issue (memory fault type). This causes requests to fail or time out at the api-gateway (which reports 45 timeouts calling order-service), making order-service the root-cause service.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.45, avg_latency=4.17s, dependency_failures={'order-service': {'timeout': 45}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 45,
+    "avg_latency_s": 4.17,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 45
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.13, avg_latency=1.93s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 1.927,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- direct buffer pool 2.9 GB, never returned\n- feature flag snapshot refreshed\n- process footprint at 98% of its quota\n- native allocations up 40 MB per minute\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "direct buffer pool 2.9 GB, never returned",
+     "feature flag snapshot refreshed",
+     "process footprint at 98% of its quota",
+     "native allocations up 40 MB per minute",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed\n- load test last week reached cpu throttling at 9k rps",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "load test last week reached cpu throttling at 9k rps"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate direct buffer pool usage, heap/native memory leaks, and increase the memory quota or restart order-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 712,
+ "cost_usd": 0.0005854,
+ "latency_s": 6.2737719580036355,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

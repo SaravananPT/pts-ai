@@ -1,0 +1,140 @@
+{
+ "incident_id": "INC-p17-hard-041",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "latency",
+   "confidence": 1.0,
+   "rationale": "api-gateway shows high average latency of 2.23s, and logs indicate it is waiting for an AccessExclusiveLock held by a maintenance job during a table rewrite.",
+   "supporting_evidence": [
+    "metrics:api-gateway",
+    "logs:api-gateway"
+   ],
+   "model_confidence": 1.0
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.02, avg_latency=2.23s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 2.229,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- table rewrite of ledger_entries still running\n- metrics scrape completed in 11ms\n- 41 sessions queued behind pid 8812\n- waiting 2.4 s for AccessExclusiveLock held by maintenance job",
+   "data": {
+    "logs": [
+     "table rewrite of ledger_entries still running",
+     "metrics scrape completed in 11ms",
+     "41 sessions queued behind pid 8812",
+     "waiting 2.4 s for AccessExclusiveLock held by maintenance job"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished\n- yesterday 03:10: out of memory in nightly report job, resolved",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "yesterday 03:10: out of memory in nightly report job, resolved"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "order-service"
+ ],
+ "validation_notes": [
+  "system_state=anomalous"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 16,
+ "tokens": 3053,
+ "cost_usd": 0.0014989,
+ "latency_s": 23.706948624996585,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

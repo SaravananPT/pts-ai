@@ -1,0 +1,137 @@
+{
+ "incident_id": "INC-p17-hard-023",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.9,
+   "rationale": "The payment-service has cores fully busy with string formatting / debug logging formats 90k lines per second, consuming high CPU resources and causing timeouts downstream. order-service times out calling payment-service, and api-gateway times out calling order-service. The deepest service with CPU saturation causing timeouts is payment-service.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.37, avg_latency=2.40s, dependency_failures={'order-service': {'timeout': 37}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 37,
+    "avg_latency_s": 2.405,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 37
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.34, avg_latency=2.77s, dependency_failures={'payment-service': {'timeout': 34}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 34,
+    "avg_latency_s": 2.769,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 34
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.06, avg_latency=2.31s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 6,
+    "avg_latency_s": 2.305,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload\n- processor time mostly in string formatting\n- cores fully busy; no disk or network wait\n- debug logging formats 90k lines per second\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload",
+     "processor time mostly in string formatting",
+     "cores fully busy; no disk or network wait",
+     "debug logging formats 90k lines per second",
+     "readiness probe ok"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Reduce debug logging volume or optimize string formatting in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 676,
+ "cost_usd": 0.0004778,
+ "latency_s": 3.5394706670049345,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

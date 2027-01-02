@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p17-hard-071",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service has high avg_latency (3.89s) due to database table locks and waiting on AccessExclusiveLock, causing timeouts in order-service (which calls payment-service) and consequently api-gateway.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.46, avg_latency=5.33s, dependency_failures={'order-service': {'timeout': 46}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 46,
+    "avg_latency_s": 5.334,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 46
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=1.00, avg_latency=0.10s, dependency_failures={'payment-service': {'timeout': 41}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.097,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 41
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- cannot convert '12.50 EUR' to decimal\n- GET /checkout 200 in 42ms\n- response field amount is now a string, expected a number\n- partner API moved to version 9 today",
+   "data": {
+    "logs": [
+     "cannot convert '12.50 EUR' to decimal",
+     "GET /checkout 200 in 42ms",
+     "response field amount is now a string, expected a number",
+     "partner API moved to version 9 today"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.12, avg_latency=3.89s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 12,
+    "avg_latency_s": 3.886,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- table rewrite of ledger_entries still running\n- readiness probe ok\n- waiting 2.4 s for AccessExclusiveLock held by maintenance job\n- 41 sessions queued behind pid 8812",
+   "data": {
+    "logs": [
+     "table rewrite of ledger_entries still running",
+     "readiness probe ok",
+     "waiting 2.4 s for AccessExclusiveLock held by maintenance job",
+     "41 sessions queued behind pid 8812"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 673,
+ "cost_usd": 0.0003955,
+ "latency_s": 6.210205333001795,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

@@ -1,0 +1,149 @@
+{
+ "incident_id": "INC-p17-hard-054",
+ "architecture": "evidence_router->v4e_evidence_gated",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.5,
+   "rationale": "order-service is anomalous with elevated error rate (0.13) and latency (1.93s), causing dependency timeouts at api-gateway. Logs in order-service indicate memory/allocation pressure (direct buffer pool, quota at 98%, native allocations growing).",
+   "supporting_evidence": [
+    "metrics:order-service",
+    "logs:order-service",
+    "metrics:api-gateway",
+    "logs:api-gateway"
+   ],
+   "model_confidence": 1.0
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- [metrics:api-gateway] error_rate=0.45, avg_latency=4.17s, reachable=True, requests=100, dependency_failures={'order-service': {'timeout': 45}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 45,
+    "avg_latency_s": 4.17,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 45
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- [metrics:order-service] error_rate=0.13, avg_latency=1.93s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 1.927,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- [metrics:payment-service] error_rate=0.00, avg_latency=0.05s, reachable=True, requests=100, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- background compaction finished",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- direct buffer pool 2.9 GB, never returned\n- feature flag snapshot refreshed\n- process footprint at 98% of its quota\n- native allocations up 40 MB per minute\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "direct buffer pool 2.9 GB, never returned",
+     "feature flag snapshot refreshed",
+     "process footprint at 98% of its quota",
+     "native allocations up 40 MB per minute",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- feature flag snapshot refreshed\n- load test last week reached cpu throttling at 9k rps",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "load test last week reached cpu throttling at 9k rps"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=heavy: 1 contradiction(s)",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "validated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [
+  "payment-service"
+ ],
+ "validation_notes": [
+  "system_state=anomalous",
+  "fault 'memory' at order-service not deterministically corroborated"
+ ],
+ "llm_calls": 4,
+ "tool_calls": 16,
+ "tokens": 3599,
+ "cost_usd": 0.0018387000000000002,
+ "latency_s": 23.73111437499756,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

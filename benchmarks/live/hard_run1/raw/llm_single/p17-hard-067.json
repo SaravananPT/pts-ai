@@ -1,0 +1,121 @@
+{
+ "incident_id": "INC-p17-hard-067",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.95,
+   "rationale": "payment-service shows high CPU usage (4 of 4 cores at 99%) due to intensive serialization (toJson() taking 88% of samples, 1.8s per request). This causes high latency (1.36s avg latency) which propagates upstream. Although api-gateway logs timeout when calling order-service, order-service itself is fast and healthy (0.05s latency, 0.00 error rate), indicating the slowness is further down the chain or the metrics show payment-service is the bottleneck with high CPU and latency. Wait, let's verify: api-gateway calls order-service, order-service calls payment-service. Wait, if order-service calls payment-service, why did api-gateway see a timeout on order-service? Because order-service calls payment-service, and payment-service has high latency due to CPU bottlenecks (1.36s latency, 100% CPU on 4 cores). Thus payment-service is the root cause with fault_type 'cpu'.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.32, avg_latency=3.56s, dependency_failures={'order-service': {'timeout': 32}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 32,
+    "avg_latency_s": 3.557,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 32
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.03, avg_latency=1.36s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 3,
+    "avg_latency_s": 1.359,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- sampling profile: 88% of samples in toJson()\n- serializer busy 1.8 s per request on nested payload\n- config checksum unchanged; no reload\n- 4 of 4 cores at 99%",
+   "data": {
+    "logs": [
+     "sampling profile: 88% of samples in toJson()",
+     "serializer busy 1.8 s per request on nested payload",
+     "config checksum unchanged; no reload",
+     "4 of 4 cores at 99%"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize JSON serialization in payment-service or scale up CPU resources.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 807,
+ "cost_usd": 0.0008581000000000001,
+ "latency_s": 6.802064082992729,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

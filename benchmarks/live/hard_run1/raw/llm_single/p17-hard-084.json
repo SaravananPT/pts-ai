@@ -1,0 +1,140 @@
+{
+ "incident_id": "INC-p17-hard-084",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "memory",
+   "confidence": 0.95,
+   "rationale": "The payment-service logs show severe memory pressure: major page faults 9200 per second, working set larger than RAM, and swap in use at 97%. This causes high latency (3.31s) and timeouts in its caller (order-service), which propagates up to api-gateway. Thus, payment-service is experiencing a memory fault as the root cause.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.13, avg_latency=3.15s, dependency_failures={'order-service': {'timeout': 39}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 3.148,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 39
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- lazy loading enabled for order items\n- GET /health 200 in 2ms\n- database round trips per request: 412, was 3\n- GET /checkout 200 in 42ms\n- request issued 412 separate SELECT statements",
+   "data": {
+    "logs": [
+     "lazy loading enabled for order items",
+     "GET /health 200 in 2ms",
+     "database round trips per request: 412, was 3",
+     "GET /checkout 200 in 42ms",
+     "request issued 412 separate SELECT statements"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.35, avg_latency=3.83s, dependency_failures={'payment-service': {'timeout': 35}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 35,
+    "avg_latency_s": 3.831,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 35
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.07, avg_latency=3.31s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 3.306,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- major page faults 9200 per second\n- working set larger than RAM given to the pod\n- readiness probe ok\n- swap in use 97%; pages moved in and out constantly",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "major page faults 9200 per second",
+     "working set larger than RAM given to the pod",
+     "readiness probe ok",
+     "swap in use 97%; pages moved in and out constantly"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Increase container memory limits, optimize the application memory footprint, or address memory leaks in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 749,
+ "cost_usd": 0.0005481,
+ "latency_s": 5.8724949169991305,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

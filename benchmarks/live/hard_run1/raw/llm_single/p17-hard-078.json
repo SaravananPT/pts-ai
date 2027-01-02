@@ -1,0 +1,140 @@
+{
+ "incident_id": "INC-p17-hard-078",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "payment-service is failing completely with error_rate=1.00 and logs showing database write refusal ('cannot execute INSERT in a read-only transaction'). Its callers (order-service and api-gateway) are failing due to these downstream 5xx errors.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.13, avg_latency=3.78s, dependency_failures={'order-service': {'5xx': 57}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 13,
+    "avg_latency_s": 3.776,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 57
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- collector pauses 1.4 s, frees almost nothing\n- 2.1M sessions kept in process, none released since start\n- GET /health 200 in 2ms\n- RSS grew from 600 MB to 3.8 GB in 5 hours; limit 4 GB\n- background compaction finished",
+   "data": {
+    "logs": [
+     "collector pauses 1.4 s, frees almost nothing",
+     "2.1M sessions kept in process, none released since start",
+     "GET /health 200 in 2ms",
+     "RSS grew from 600 MB to 3.8 GB in 5 hours; limit 4 GB",
+     "background compaction finished"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.61, avg_latency=0.15s, dependency_failures={'payment-service': {'5xx': 61}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 61,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 61
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: 5xx\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: 5xx",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=1.00, avg_latency=0.11s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.112,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- connected to replica after failover; writes refused\n- cannot execute INSERT in a read-only transaction\n- GET /health 200 in 2ms\n- primary role moved to zone b",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "connected to replica after failover; writes refused",
+     "cannot execute INSERT in a read-only transaction",
+     "GET /health 200 in 2ms",
+     "primary role moved to zone b"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Restore the database primary role or switch the database connection string to a writable instance for payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 737,
+ "cost_usd": 0.00048070000000000003,
+ "latency_s": 5.430163457989693,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

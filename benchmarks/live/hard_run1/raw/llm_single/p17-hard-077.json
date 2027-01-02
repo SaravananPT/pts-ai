@@ -1,0 +1,139 @@
+{
+ "incident_id": "INC-p17-hard-077",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "error",
+   "confidence": 1.0,
+   "rationale": "The payment-service is returning 1.00 error rate because inserts are rejected due to 'sequence reached its maximum / value 2147483648 is out of range for column id'. This causes 5xx errors in order-service (which calls payment-service) and subsequently in api-gateway. Thus payment-service is the root cause with an error fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.58, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 58}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 58,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 58
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=2.97s, dependency_failures={'payment-service': {'5xx': 60}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 2.97,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "5xx": 60
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- cores fully busy; no disk or network wait\n- background compaction finished\n- GET /checkout 200 in 42ms\n- processor time mostly in string formatting\n- debug logging formats 90k lines per second",
+   "data": {
+    "logs": [
+     "cores fully busy; no disk or network wait",
+     "background compaction finished",
+     "GET /checkout 200 in 42ms",
+     "processor time mostly in string formatting",
+     "debug logging formats 90k lines per second"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=1.00, avg_latency=0.12s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.115,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- every new row fails, reads still work\n- GET /checkout 200 in 42ms\n- insert rejected: sequence reached its maximum\n- value 2147483648 is out of range for column id",
+   "data": {
+    "logs": [
+     "every new row fails, reads still work",
+     "GET /checkout 200 in 42ms",
+     "insert rejected: sequence reached its maximum",
+     "value 2147483648 is out of range for column id"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Alter the ID column type to a larger integer (e.g., BIGINT) or reset/re-sequence the primary key generator in the database.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 761,
+ "cost_usd": 0.0005759,
+ "latency_s": 5.9194300420058426,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

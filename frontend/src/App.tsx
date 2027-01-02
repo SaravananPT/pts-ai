@@ -595,6 +595,15 @@ export default function App() {
             the 45 healthy systems. It named the right service in 100 of 105 incidents; most misses
             called a CPU or memory problem &ldquo;latency&rdquo;.
           </p>
+          <p
+            className="text-[13.5px] mb-5 max-w-[76ch] rounded-[10px] border p-[15px]"
+            style={{ background: C.surface, borderColor: C.border }}
+          >
+            <b>Where AI does help.</b> On 100 deliberately hard cases, one plain AI call got 87 right
+            and free rules got 64, a clear difference (p = 0.0002). The gain came from naming CPU and
+            memory problems in unfamiliar logs. My final version got only 69, because it trusted the
+            rules too often. That is the next thing to fix.
+          </p>
           <HeldoutTable />
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>
             A failed call counts as a wrong answer. Cost is the list price; the runs used the free
