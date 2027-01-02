@@ -1,0 +1,122 @@
+{
+ "incident_id": "INC-p19-hard-067",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "cpu",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing high latency (avg_latency=2.71s, elapsed_ms=2211) and profiler warnings showing ICU ucol_strcoll accounted for 91% of on-core samples, indicating high CPU usage causing the slowdown. This causes order-service (which calls payment-service, though not listed as direct dep in the prompt's summary metrics, api-gateway calls order-service which times out waiting) to time out at the api-gateway level. Wait, let's verify topology: api-gateway->order-service->payment-service. api-gateway dependency_failures={'order-service': {'timeout': 36}}. But order-service has error_rate=0.00, avg_latency=0.05s. Ah, wait, if order-service is fast (0.05s), why does api-gateway time out? Wait, order-service calls payment-service. If order-service calls payment-service synchronously, order-service would also be slow unless it timed out or didn't wait. But regardless, payment-service has high latency (2.71s) due to CPU (ICU ucol_strcoll 91% on-core samples). Thus the root cause is payment-service with fault_type=cpu.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.36, avg_latency=3.02s, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 3.019,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 0,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.09, avg_latency=2.71s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 9,
+    "avg_latency_s": 2.71,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- keepalive ping to peer ok\n- INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211\n- INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0\n- GET /health 200 in 2ms\n- WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "INFO GET /catalog status=200 thread_cpu_ms=2168 elapsed_ms=2211",
+     "INFO catalog sort locale=de-DE entries=48000 cached_sort_keys=0",
+     "GET /health 200 in 2ms",
+     "WARN profiler ICU ucol_strcoll accounted for 91% of on-core samples"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Optimize ICU collation sorting or add caching for sort keys in payment-service.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 919,
+ "cost_usd": 0.0010303,
+ "latency_s": 1.8715810840076301,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

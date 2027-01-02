@@ -1,0 +1,122 @@
+{
+ "incident_id": "INC-p19-hard-100",
+ "architecture": "llm_single",
+ "hypotheses": [],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.02, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 2,
+    "avg_latency_s": 0.049,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- keepalive ping to peer ok\n- GET /checkout 200 in 42ms\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "keepalive ping to peer ok",
+     "GET /checkout 200 in 42ms",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.01, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.057,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- background compaction finished\n- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "background compaction finished",
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.01, avg_latency=0.06s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 1,
+    "avg_latency_s": 0.058,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms\n- readiness probe ok\n- metrics scrape completed in 11ms\n- WARN primary lease revoked for planned handoff, successor already serving\n- INFO resolved alert: worker heap exhausted yesterday at 03:14 UTC",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms",
+     "readiness probe ok",
+     "metrics scrape completed in 11ms",
+     "WARN primary lease revoked for planned handoff, successor already serving",
+     "INFO resolved alert: worker heap exhausted yesterday at 03:14 UTC"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": null,
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 661,
+ "cost_usd": 0.00042270000000000003,
+ "latency_s": 4.698926791010308,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

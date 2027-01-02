@@ -566,13 +566,13 @@ export default function App() {
             }}
           >
             <div className="text-[13.5px] font-semibold mb-3">
-              Latest test: 100 new, deliberately hard problems
+              Latest test: 200 new, deliberately hard problems
             </div>
             <div className="grid grid-cols-3 gap-3.5">
               {[
-                { k: "94", l: "final version: rules and AI together", accent: true },
-                { k: "87", l: "one plain AI call" },
-                { k: "64", l: "free rules, no AI" },
+                { k: "179", l: "final version: rules and AI together", accent: true },
+                { k: "162", l: "one plain AI call" },
+                { k: "132", l: "free rules, no AI" },
               ].map((t) => (
                 <div key={t.l}>
                   <div
@@ -588,9 +588,11 @@ export default function App() {
               ))}
             </div>
             <p className="text-[12.5px] mt-3" style={{ color: C.muted }}>
-              Correct out of 100 on the first attempt. A clear win over rules (p &lt; 0.0001), with no
-              mistakes on the 15 healthy systems. The problems are synthetic and over-represent what
-              rules are bad at, so this does not mean AI wins on every incident.
+              Correct out of 200 on the first attempt. A clear win over rules (p &lt; 0.0001) and over
+              plain AI (p = 0.0002), with no mistakes on the 30 healthy systems. I wrote one half (94 of
+              100 right); another AI that never saw the app wrote the failures in the other half (85 of
+              100). All are synthetic and over-represent what rules are bad at, so this does not mean AI
+              wins on every incident.
             </p>
           </div>
           <h3 className="text-[15px] font-semibold mb-3">First test: 54 cases (37 incidents, 17 healthy), older router</h3>
@@ -638,7 +640,7 @@ export default function App() {
             <b>Then I fixed what was wrong.</b> A first set of 100 hard cases showed my router
             trusting the rules too often: it got 69, one plain AI call got 87. Now it asks the AI
             whenever the logs say something the rules do not know. The result at the top of this
-            section is on 100 other cases, locked before any AI saw them.
+            section is on 200 other cases, locked before any AI saw them.
           </p>
           <HeldoutTable />
           <p className="text-[12.5px] mb-8 max-w-[76ch]" style={{ color: C.muted }}>

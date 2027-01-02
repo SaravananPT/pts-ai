@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p19-hard-014",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "error",
+   "confidence": 0.95,
+   "rationale": "order-service is returning 5xx errors (error_rate=0.76) with no downstream dependencies failing (payment-service is healthy with 0 error rate). The order-service logs show it's rejecting requests with status 415 (unsupported Content-Encoding: zstd). Thus order-service is the root cause with an error fault type.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.53, avg_latency=0.15s, dependency_failures={'order-service': {'5xx': 53}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 53,
+    "avg_latency_s": 0.15,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "5xx": 53
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: 5xx\n- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: 5xx",
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.76, avg_latency=0.11s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 76,
+    "avg_latency_s": 0.106,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- background compaction finished\n- INFO ingest window=1m identity_ok=304 zstd_rejected=896 p95_ms=4\n- WARN POST /ingest unsupported Content-Encoding: zstd status=415\n- INFO decoder registry initialized codecs=[identity] plugins_loaded=0\n- keepalive ping to peer ok",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "INFO ingest window=1m identity_ok=304 zstd_rejected=896 p95_ms=4",
+     "WARN POST /ingest unsupported Content-Encoding: zstd status=415",
+     "INFO decoder registry initialized codecs=[identity] plugins_loaded=0",
+     "keepalive ping to peer ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: order-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Check order-service configuration and supported Content-Encoding codecs to ensure zstd is properly supported or callers stop sending zstd.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 727,
+ "cost_usd": 0.0005459,
+ "latency_s": 3.9854890839924337,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

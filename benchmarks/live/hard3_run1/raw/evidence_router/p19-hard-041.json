@@ -1,0 +1,133 @@
+{
+ "incident_id": "INC-p19-hard-041",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "api-gateway",
+   "fault_type": "latency",
+   "confidence": 0.85,
+   "rationale": "The api-gateway is experiencing high latency (avg_latency=2.42s). The logs show 'WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701' and 'DEBUG pg backend=4812 waiting on advisory lock key=72109', indicating internal database locking/contention within api-gateway itself rather than a downstream dependency failure.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.08, avg_latency=2.42s, dependency_failures={}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 8,
+    "avg_latency_s": 2.419,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- INFO POST /settle status=200 db_exec_ms=8 elapsed_ms=2403\n- WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701\n- DEBUG pg backend=4812 waiting on advisory lock key=72109\n- feature flag snapshot refreshed",
+   "data": {
+    "logs": [
+     "INFO POST /settle status=200 db_exec_ms=8 elapsed_ms=2403",
+     "WARN lock acquired key=72109 wait_ms=2381 holder_pid=4701",
+     "DEBUG pg backend=4812 waiting on advisory lock key=72109",
+     "feature flag snapshot refreshed"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- feature flag snapshot refreshed\n- WARN incident replay event_age=36h primary database unreachable for 42s",
+   "data": {
+    "logs": [
+     "feature flag snapshot refreshed",
+     "WARN incident replay event_age=36h primary database unreachable for 42s"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- config checksum unchanged; no reload",
+   "data": {
+    "logs": [
+     "config checksum unchanged; no reload"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: api-gateway wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate database locking and advisory lock contention on the api-gateway database backend.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 720,
+ "cost_usd": 0.0005548,
+ "latency_s": 3.5830270419974113,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

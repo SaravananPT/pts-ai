@@ -1,0 +1,138 @@
+{
+ "incident_id": "INC-p19-hard-032",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "order-service",
+   "fault_type": "memory",
+   "confidence": 0.5,
+   "rationale": "order-service is experiencing memory pressure and allocation stalls (cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246, alloc_stall_ms=2259), causing high latency (avg_latency=2.59s) which leads to timeouts at the api-gateway. order-service error rate is 0 because requests eventually complete (or are delayed) rather than returning HTTP 5xx errors, but the memory pressure causes the latency.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.44, avg_latency=2.30s, dependency_failures={'order-service': {'timeout': 44}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 44,
+    "avg_latency_s": 2.299,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 44
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- metrics scrape completed in 11ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "metrics scrape completed in 11ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.00, avg_latency=2.59s, dependency_failures={}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 2.59,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- INFO POST /render status=200 alloc_stall_ms=2259 elapsed_ms=2308\n- readiness probe ok\n- WARN allocator live=684MiB resident=1976MiB retained_arenas=128\n- WARN cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "INFO POST /render status=200 alloc_stall_ms=2259 elapsed_ms=2308",
+     "readiness probe ok",
+     "WARN allocator live=684MiB resident=1976MiB retained_arenas=128",
+     "WARN cgroup current=2041MiB high=1920MiB direct_reclaim_ms=2246",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=0.05s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 0.05,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- GET /health 200 in 2ms",
+   "data": {
+    "logs": [
+     "GET /health 200 in 2ms"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: order-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Scale up memory limits or optimize memory allocation in order-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 772,
+ "cost_usd": 0.0006056,
+ "latency_s": 3.500726999991457,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

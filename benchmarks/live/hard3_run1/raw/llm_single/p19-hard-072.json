@@ -1,0 +1,139 @@
+{
+ "incident_id": "INC-p19-hard-072",
+ "architecture": "llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "payment-service is experiencing high latency (avg_latency=3.50s, slow DNS resolution to ledger), which causes timeouts in order-service. order-service's timeouts in turn cause failures in api-gateway. Therefore, the deepest root-cause service is payment-service with latency issues.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=1.00, avg_latency=0.10s, dependency_failures={'order-service': {'timeout': 36}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 100,
+    "avg_latency_s": 0.097,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- background compaction finished\n- INFO decoder registry initialized codecs=[identity] plugins_loaded=0\n- INFO ingest window=1m identity_ok=304 zstd_rejected=896 p95_ms=4\n- feature flag snapshot refreshed\n- WARN POST /ingest unsupported Content-Encoding: zstd status=415",
+   "data": {
+    "logs": [
+     "background compaction finished",
+     "INFO decoder registry initialized codecs=[identity] plugins_loaded=0",
+     "INFO ingest window=1m identity_ok=304 zstd_rejected=896 p95_ms=4",
+     "feature flag snapshot refreshed",
+     "WARN POST /ingest unsupported Content-Encoding: zstd status=415"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.48, avg_latency=4.17s, dependency_failures={'payment-service': {'timeout': 48}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 48,
+    "avg_latency_s": 4.171,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 48
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- readiness probe ok",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "readiness probe ok"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.00, avg_latency=3.50s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 0,
+    "avg_latency_s": 3.499,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal\n- readiness probe ok\n- WARN DNS search candidate timed out after 2360ms, trying absolute name\n- INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401",
+   "data": {
+    "logs": [
+     "DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal",
+     "readiness probe ok",
+     "WARN DNS search candidate timed out after 2360ms, trying absolute name",
+     "INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401"
+    ]
+   },
+   "service": "payment-service"
+  }
+ ],
+ "recommended_remediation": "Investigate DNS resolution performance or network connectivity to ledger.prod.svc.cluster.local.corp.internal.",
+ "status": "unvalidated",
+ "verdict": null,
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 6,
+ "tokens": 768,
+ "cost_usd": 0.000523,
+ "latency_s": 4.106547709001461,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}

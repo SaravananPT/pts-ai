@@ -44,34 +44,42 @@ benchmark answers, no setup)
 
 ![Incident demo](docs/images/demo.png)
 
-## Results: 100 new hard cases (latest)
+## Results: 200 new hard cases (latest)
 
 Hard on purpose: failures the rules have never seen, misleading logs, missing data and
-two failures at once. The cases and the test plan were committed before any LLM saw them.
+two failures at once. Two sets of 100, each committed with its test plan before any LLM
+saw it. The router did not change between them.
 
-| Design | Correct (first attempt) | Right service (85 incidents) | Wrong on healthy | LLM calls / case |
-|---|---|---|---|---|
-| **Final version** (evidence router) | **94/100** (95 after one retry) | 85/85 | 0/15 | 0.68 |
-| One plain LLM call | 87/100 | 81/85 | 3/15 | 1.00 |
-| Simple rules, no AI (V1+) | 64/100 | 78/85 | 0/15 | 0 |
+| Design | Set A (written by me) | Set B (written by another AI) | **Both** | Wrong on healthy | LLM calls / case |
+|---|---|---|---|---|---|
+| **Final version** (evidence router) | 94/100 | 85/100 | **179/200 (89.5%)** | 0/30 | 0.68 |
+| One plain LLM call | 87/100 | 75/100 | 162/200 (81.0%) | 5/30 | 1.00 |
+| Simple rules, no AI (V1+) | 64/100 | 68/100 | 132/200 (66.0%) | 0/30 | 0 |
 
-- **Main question, final version vs rules: a clear win** (gained 31, lost 1, exact McNemar
-  p < 0.0001).
-- **Final version vs one LLM call:** gained 8, lost 1 (p = 0.04), with a third fewer calls.
-- **Rules and AI together beat either one alone.** The rules settle healthy systems and
-  failures they know; the LLM reads the logs they do not know; the evidence check stops
-  answers that do not fit.
-- **All 5 remaining misses** name the right service but call a CPU problem "latency".
-- One call failed on a provider outage (503), which counts as wrong on the first attempt.
-- Two of the 20 failures resemble ones in the 150-case set. Without them the score is 88/89
-  (after the retry) against 62/89 for the rules.
+Scores are first attempts: a provider outage or rate limit counts as wrong. After one retry
+of 3 such cases the totals are 181, 163 and 132. 95% interval for 179/200: 84.5 to 93.0%.
+
+- **Final version vs rules: a clear win** in each set and together (gained 49, lost 2, exact
+  McNemar p < 0.0001).
+- **Final version vs one LLM call: also a win** (gained 19, lost 2, p = 0.0002; set A
+  p = 0.04, set B p = 0.006), with a third fewer calls.
+- **One LLM call alone did not clearly beat the rules on set B** (75 vs 68, p = 0.25). The
+  gain comes from combining them: the rules settle healthy systems and failures they know,
+  the LLM reads the logs they do not know, and the evidence check stops answers that do not fit.
+- **The right service was named in all 170 incidents** (rules 156, one LLM call 158).
+- **CPU and memory are still the weakness.** All 19 remaining misses name the right service but
+  call a CPU (15) or memory (4) problem "latency".
+- **Set B was harder, so 94 was optimistic.** Its failures and misleading lines came from
+  OpenAI Codex, which saw only [this prompt](evaluation_data/hard_cases_v3/author_prompt.txt),
+  not the router, the rules or earlier cases. Its answer is used unedited.
 
 ![Benchmark results](docs/images/dashboard.png)
 
-**Read this with care:** synthetic cases, three services, one model, one run, and the same
-author wrote the router and the cases. This says "better on hard cases", not "better on
-every incident". Cases: [`evaluation_data/hard_cases_v2/`](evaluation_data/hard_cases_v2/).
-Raw outputs: [`benchmarks/live/hard2_run1/`](benchmarks/live/hard2_run1/).
+**Read this with care:** synthetic cases, three services, one model, one run each. Set B's
+author is an AI, and neither set is a real outage. This says "better on hard cases", not "better on
+every incident". Cases:
+[`set A`](evaluation_data/hard_cases_v2/), [`set B`](evaluation_data/hard_cases_v3/). Raw outputs:
+[`set A`](benchmarks/live/hard2_run1/), [`set B`](benchmarks/live/hard3_run1/).
 
 **How it got here.** The earlier tests below used an older router, which scored 69 on the
 first 100 hard cases while one LLM call scored 87. Three changes fixed that: ask the LLM

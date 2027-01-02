@@ -1,0 +1,143 @@
+{
+ "incident_id": "INC-p19-hard-046",
+ "architecture": "evidence_router->llm_single",
+ "hypotheses": [
+  {
+   "service": "payment-service",
+   "fault_type": "latency",
+   "confidence": 0.95,
+   "rationale": "The payment-service is experiencing high latency (~2.69s avg latency) due to slow DNS resolution (DNS search candidate timed out, ledger resolved in 2364ms). This slow dependency causes timeouts up the call chain: order-service times out calling payment-service (dependency_failures={'payment-service': {'timeout': 36}}), and api-gateway times out calling order-service. Therefore, payment-service is the root cause with a latency fault.",
+   "supporting_evidence": [],
+   "model_confidence": null
+  }
+ ],
+ "evidence": [
+  {
+   "source": "metrics:api-gateway",
+   "observation": "- api-gateway: error_rate=0.46, avg_latency=2.75s, dependency_failures={'order-service': {'timeout': 46}}",
+   "data": {
+    "service": "api-gateway",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 46,
+    "avg_latency_s": 2.746,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "order-service": {
+      "timeout": 46
+     }
+    }
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "logs:api-gateway",
+   "observation": "- dependency call to order-service failed: timeout\n- GET /checkout 200 in 42ms",
+   "data": {
+    "logs": [
+     "dependency call to order-service failed: timeout",
+     "GET /checkout 200 in 42ms"
+    ]
+   },
+   "service": "api-gateway"
+  },
+  {
+   "source": "metrics:order-service",
+   "observation": "- order-service: error_rate=0.36, avg_latency=3.11s, dependency_failures={'payment-service': {'timeout': 36}}",
+   "data": {
+    "service": "order-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 36,
+    "avg_latency_s": 3.109,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {
+     "payment-service": {
+      "timeout": 36
+     }
+    }
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "logs:order-service",
+   "observation": "- dependency call to payment-service failed: timeout\n- metrics scrape completed in 11ms\n- WARN incident replay event_age=36h primary database unreachable for 42s",
+   "data": {
+    "logs": [
+     "dependency call to payment-service failed: timeout",
+     "metrics scrape completed in 11ms",
+     "WARN incident replay event_age=36h primary database unreachable for 42s"
+    ]
+   },
+   "service": "order-service"
+  },
+  {
+   "source": "metrics:payment-service",
+   "observation": "- payment-service: error_rate=0.07, avg_latency=2.69s, dependency_failures={}",
+   "data": {
+    "service": "payment-service",
+    "reachable": true,
+    "unreadable": false,
+    "cpu_seconds": null,
+    "cpu_cores": null,
+    "total_requests": 100,
+    "error_requests": 7,
+    "avg_latency_s": 2.685,
+    "latency_sum_s": 0.0,
+    "latency_count": 0.0,
+    "start_time_s": null,
+    "dependency_failures": {}
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "logs:payment-service",
+   "observation": "- DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal\n- WARN DNS search candidate timed out after 2360ms, trying absolute name\n- feature flag snapshot refreshed\n- INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401",
+   "data": {
+    "logs": [
+     "DEBUG resolver querying ledger.prod.svc.cluster.local.corp.internal",
+     "WARN DNS search candidate timed out after 2360ms, trying absolute name",
+     "feature flag snapshot refreshed",
+     "INFO ledger resolved in 2364ms connect_ms=3 status=200 total_ms=2401"
+    ]
+   },
+   "service": "payment-service"
+  },
+  {
+   "source": "router",
+   "observation": "route=mid: payment-service wrote logs the rules do not recognise",
+   "data": {},
+   "service": null
+  }
+ ],
+ "recommended_remediation": "Investigate DNS resolution performance for ledger.prod.svc.cluster.local.corp.internal or configure proper caching/internal DNS records to eliminate the 2.3s lookup delay in payment-service.",
+ "status": "unvalidated",
+ "verdict": "incident",
+ "abstention_reason": null,
+ "degraded_reason": null,
+ "also_check": [],
+ "validation_notes": [],
+ "llm_calls": 1,
+ "tool_calls": 16,
+ "tokens": 800,
+ "cost_usd": 0.0006558,
+ "latency_s": 3.9139879159920383,
+ "a2a_calls": 0,
+ "a2a_failures": 0,
+ "a2a_retries": 0,
+ "a2a_timeouts": 0,
+ "a2a_overhead_s": 0.0,
+ "a2a_tasks_completed": 0,
+ "spans": [],
+ "a2a_timing": {}
+}
